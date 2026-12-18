@@ -1,0 +1,21 @@
+# dependencies
+node_modules/
+
+# expo
+.expo/
+dist/
+web-build/
+*.log
+
+# native builds
+ios/
+android/
+
+# misc
+.DS_Store
+*.pem
+*.tsbuildinfo
+
+# env
+.env
+.env.*

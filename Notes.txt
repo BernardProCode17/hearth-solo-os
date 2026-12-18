@@ -1,0 +1,7 @@
+Read PROJECT_SPEC.md, STATE.md, and CONTRACTS.md (they already exist — do NOT overwrite or recreate them). We are completing the rest of Chunk [C0] of Hearth — Solo OS.
+
+Goal: Set up Expo + TypeScript (strict) + Expo Router + NativeWind/Gluestack UI inside this existing folder without deleting or overwriting the 3 .md memory files or any git files. Load the Inter font, define our exact Hearth utilitarian tokens (#2563EB primary, #EFF6FF soft, #16A34A success, #D97706 amber, #DC2626 red, #FFFFFF surface, #F8FAFC secondary, #E2E8F0 hairline, #CBD5E1 strong border, #0F172A / #475569 text), and add a formatCAD helper.
+
+Do NOT build Supabase auth or tab screens yet.
+
+When finished: run npx tsc --noEmit, update STATE.md (mark [C0] done and list files created), and commit with prefix "[C0] setup expo, nativewind, tokens, and 3-file repo memory".

@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Hearth",
+    "slug": "hearth-solo-os",
+    "version": "0.1.0",
+    "scheme": "hearth",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.hearth.solo-os",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.hearth.solo-os",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF"
+      }
+    },
+    "plugins": ["expo-router"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
