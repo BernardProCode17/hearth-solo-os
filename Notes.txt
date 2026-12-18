@@ -1,7 +1,5 @@
-Read PROJECT_SPEC.md, STATE.md, and CONTRACTS.md first. Execute Chunk [C1] of Hearth — Solo OS.
+Read PROJECT_SPEC.md, STATE.md, and CONTRACTS.md first. Execute Chunk [C3] of Hearth — Solo OS.
 
-Goal: Configure Supabase client with AsyncStorage, create AuthContext, and write supabase/migrations/001_initial_schema.sql defining all 11 tables (profiles, home_profile, tasks, task_logs, calendar_events, budget_bills, expenses, notes, consumables, documents, emergency_card) with exact foreign keys and RLS policies (auth.uid() = user_id). Mirror all row/insert/update interfaces in src/types/contracts.ts and CONTRACTS.md.
+Goal: Implement Screen #1 Onboarding — Home Setup (30-second 3-step wizard: home type, laundry, pets). Persist to Supabase home_profile and run an idempotent seeder to populate starter tasks and consumables matching the user's selections. Route to Today (#2) when complete.
 
-Do NOT build feature UI screens yet.
-
-When finished: verify tsc passes, update CONTRACTS.md and STATE.md, and commit with prefix "[C1] supabase auth, 11-table schema, rls, and contracts".
+When finished: verify tsc + duplicate-seed safety, update STATE.md, and commit with prefix "[C3] onboarding home setup wizard and starter seeder".
