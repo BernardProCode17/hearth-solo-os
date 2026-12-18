@@ -1,0 +1,42 @@
+import { Text, View } from "react-native";
+
+import { cn } from "@/lib/cn";
+
+export type BadgeTone = "neutral" | "primary" | "success" | "warning" | "error";
+
+export type BadgeProps = {
+  label: string;
+  tone?: BadgeTone;
+  className?: string;
+};
+
+const toneContainerClassName: Record<BadgeTone, string> = {
+  neutral: "border-border bg-surface-secondary",
+  primary: "border-transparent bg-primary-soft",
+  success: "border-transparent bg-[#DCFCE7]",
+  warning: "border-transparent bg-[#FEF3C7]",
+  error: "border-transparent bg-[#FEE2E2]",
+};
+
+const toneTextClassName: Record<BadgeTone, string> = {
+  neutral: "text-text-secondary",
+  primary: "text-primary",
+  success: "text-success",
+  warning: "text-warning",
+  error: "text-error",
+};
+
+/** Small status pill (e.g. "Paid", "Soon") used across Hearth screens. */
+export function Badge({ label, tone = "neutral", className }: BadgeProps) {
+  return (
+    <View
+      className={cn(
+        "self-start rounded-full border px-2 py-0.5",
+        toneContainerClassName[tone],
+        className
+      )}
+    >
+      <Text className={cn("font-inter-semibold text-xs", toneTextClassName[tone])}>{label}</Text>
+    </View>
+  );
+}

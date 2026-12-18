@@ -1,7 +1,7 @@
 # Hearth — Solo OS | Chunk State
 
 ## Current Focus
-[C2] Nav Shell & Design System — In Progress
+[C3] Onboarding — Not Started
 
 ## Completed Chunks
 - [C0] Repo & Tokens — Done
@@ -23,14 +23,30 @@
   - Contracts: `src/types/contracts.ts` has `*Fields`/`*Row`/`*Insert`/`*Update` + enums + `TableContracts`/`TableName`/`RowOf`/`InsertOf`/`UpdateOf`; TS client verified typed (unknown column/table and missing required insert fields rejected)
   - `npx tsc --noEmit` passes
 
+- [C2] Nav Shell & Design System — Done
+  - Files created/updated:
+    - Navigation: `app/_layout.tsx` (root Stack + `quick-create` modal + surface-secondary content bg), `app/index.tsx` (`<Redirect href="/today" />`), `app/(tabs)/_layout.tsx`, `app/(tabs)/today.tsx`, `app/(tabs)/plan.tsx`, `app/(tabs)/create.tsx`, `app/(tabs)/budget.tsx`, `app/(tabs)/more.tsx`, `app/quick-create.tsx`, `app/supplies.tsx`, `app/notes.tsx`, `app/vault.tsx`, `app/safety.tsx`, `app/onboarding.tsx`, `app/settings/index.tsx`, `app/settings/profile.tsx`
+    - UI primitives: `src/components/ui/Card.tsx`, `Badge.tsx`, `EnergyPill.tsx`, `ScreenHeader.tsx`, `EmptyState.tsx`, `index.ts` (barrel)
+    - Navigation components/helpers: `src/components/navigation/QuickCreateButton.tsx`, `src/components/navigation/SettingsGearButton.tsx`, `src/lib/cn.ts`, `src/lib/navigation.ts` (`goBackOr(fallback)`)
+    - Config/deps: `tailwind.config.js` (weight-specific Inter families `font-inter-regular/medium/semibold/bold` synced to `hearthTokens.fonts`), `package.json` (removed `"type": "module"`, added `expo-asset` ~11.0.5 + `query-string` ^7.1.3), `app.json` (`expo-asset` config plugin), `package-lock.json`
+    - Docs: `CONTRACTS.md` (route paths + back-button rules), `STATE.md`
+  - 5-tab bar (`app/(tabs)/_layout.tsx`): Today / Plan / centered big blue + (`QuickCreateButton` → `/quick-create` modal) / Budget / More; Ionicons, Inter Medium labels, Hearth tints
+  - Exact back-button rules: Today + More have top-right gear → `/settings`; Supplies/Notes/Vault/Safety have top-left `< More` → `/more`; Settings (`/settings`, root Stack so tab bar hidden) has top-left `< Back` returning to previous screen (Today or More, fallback `/today`); Profile (`/settings/profile`, root Stack, tab bar hidden) has top-left `< Settings` → `/settings`
+  - Stack screens use `ScreenHeader` (safe-area top inset, optional `‹ Label` back link, title row, right slot); all tab/stack screens are placeholders via `EmptyState` (no feature data wiring yet; Quick Create placeholder sheet lists the 5 future actions with "Soon" badges)
+  - UI primitives: `Card` (flat bordered surface, optional pressable), `Badge` (neutral/primary/success/warning/error tones), `EnergyPill` (low/medium/high using `EnergyLevel`, optional pressable/selected for future energy filters), `ScreenHeader`, `EmptyState` (optional action button)
+  - Verified: `npx tsc --noEmit` passes; `npx expo export --platform web` bundles all routes cleanly (temp output removed); static audit of every href/back link
+  - Dependency fixes found during C2 verification: [C0] `"type": "module"` broke CJS `metro.config.js`/`babel.config.js` (removed); `expo-asset` was nested under `expo/node_modules` so Metro couldn't resolve it from root (added direct dep + plugin); `expo-router@4.0.22` fork requires `query-string` but omits it from deps (added `query-string@^7.1.3`, CJS)
+
 ## Known Issues / Blockers
 - Migration `001_initial_schema.sql` has NOT been applied to a live Supabase project (no project/CLI configured here) — apply via Supabase SQL editor or `supabase db push` once a project exists.
 - App fails fast at launch until `.env` defines `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (copy `.env.example`).
 - Vault `documents` Storage bucket + `storage.objects` RLS policies are deferred to [C9].
 - Pre-existing trailing-newline-only diffs on some [C0] files were left untouched/unstaged (CRLF noise).
+- Onboarding and auth gating are not wired yet: `/` always redirects to `/today`; `app/onboarding.tsx` and all feature screens are placeholders.
+- `expo export --platform web` creates `.expo/` (gitignored); typed routes (`.expo/types/router.d.ts`) only generate during `expo start`, so `npx tsc --noEmit` currently validates hrefs against the loose `Href` type.
 
 ## Next Step
-Start [C2] Nav Shell & Design System (bottom tabs Today/Plan/QuickCreate/Budget/More, stack routes Onboarding/Supplies/Vault/Safety/Notes/Settings/Profile per CONTRACTS.md; no feature data wiring yet).
+Start [C3] Onboarding — 3-step Home Setup (home type, laundry, pets) that seeds tasks & supplies, per PROJECT_SPEC.md/CONTRACTS.md (replace the placeholder `app/onboarding.tsx`).
 
 ---
 
@@ -40,7 +56,7 @@ Start [C2] Nav Shell & Design System (bottom tabs Today/Plan/QuickCreate/Budget/
 |-------|------|--------|
 | [C0] | Repo & Tokens | Done |
 | [C1] | Auth & 11-Table DB Schema | Done |
-| [C2] | Nav Shell & Design System | In Progress |
+| [C2] | Nav Shell & Design System | Done |
 | [C3] | Onboarding | Not Started |
 | [C4] | Tasks & Today | Not Started |
 | [C5] | Calendar & Agenda | Not Started |

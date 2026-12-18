@@ -20,6 +20,12 @@ module.exports = {
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "sans-serif"],
+        // Weight-specific Inter families loaded in app/_layout.tsx via @expo-google-fonts/inter.
+        // Keep in sync with src/theme/tokens.ts (hearthTokens.fonts).
+        "inter-regular": ["Inter_400Regular"],
+        "inter-medium": ["Inter_500Medium"],
+        "inter-semibold": ["Inter_600SemiBold"],
+        "inter-bold": ["Inter_700Bold"],
       },
     },
   },

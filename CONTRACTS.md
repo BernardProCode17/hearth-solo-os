@@ -195,21 +195,25 @@ Index: `(user_id, doc_type)`. Vault file bucket + `storage.objects` policies are
 
 ## Navigation Routes
 
-### Bottom Tab Routes (5)
-1. `Today` — Today screen
-2. `Plan` — Plan (Tasks / Calendar views)
-3. `QuickCreate` — Quick Create Bottom Sheet (FAB center)
-4. `Budget` — Budget screen
-5. `More` — More hub
+Route paths are part of this contract — do not rename without updating screens, back links, and this file.
 
-### Stack Routes (7)
-- `Onboarding` — Onboarding Home Setup
-- `Supplies` — Supplies screen
-- `Vault` — Vault screen
-- `Safety` — Safety & ICE Card
-- `Notes` — Notes screen
-- `Settings` — Settings screen
-- `Profile` — Profile sub-page
+### Bottom Tab Routes (5) — `app/(tabs)/`
+1. `Today` (`/today`) — Today screen; top-right Settings gear → `/settings`
+2. `Plan` (`/plan`) — Plan (Tasks / Calendar views)
+3. `QuickCreate` (`/create` stub → opens `/quick-create`) — centered big blue + in the tab bar; opens the Quick Create modal/sheet (`app/quick-create.tsx`, placeholder for [C7])
+4. `Budget` (`/budget`) — Budget screen
+5. `More` (`/more`) — More hub; top-right Settings gear → `/settings`
+
+### Stack Routes (7) — root Stack, outside `(tabs)` so the bottom tab bar is hidden
+- `Onboarding` (`/onboarding`) — Onboarding Home Setup
+- `Supplies` (`/supplies`) — Supplies screen; top-left `< More` back link → `/more`
+- `Vault` (`/vault`) — Vault screen; top-left `< More` back link → `/more`
+- `Safety` (`/safety`) — Safety & ICE Card; top-left `< More` back link → `/more`
+- `Notes` (`/notes`) — Notes screen; top-left `< More` back link → `/more`
+- `Settings` (`/settings`) — Settings screen; top-left `< Back` arrow returns to the previous screen (Today or More); bottom tab bar hidden
+- `Profile` (`/settings/profile`) — Profile sub-page; top-left `< Settings` back link → `/settings`; bottom tab bar hidden
+
+`/` redirects to `/today`. Back links use `router.back()` when history exists and fall back to a sensible route when deep-linked (`src/lib/navigation.ts`).
 
 ---
 

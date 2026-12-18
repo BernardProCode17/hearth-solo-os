@@ -11,6 +11,7 @@ import {
 } from "@expo-google-fonts/inter";
 
 import { AuthProvider } from "@/context/AuthContext";
+import { hearthTokens } from "@/theme/tokens";
 
 export default function RootLayout() {
   const [fontsLoaded, fontsError] = useFonts({
@@ -28,8 +29,17 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }} />
+      <Stack
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
+        }}
+      >
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="quick-create" options={{ presentation: "modal" }} />
+      </Stack>
     </AuthProvider>
   );
 }
+
 
