@@ -28,3 +28,4 @@ export const hearthTokens = {
 export type HearthTokens = typeof hearthTokens;
 
 export type HearthColor = (typeof hearthTokens.colors)[keyof typeof hearthTokens.colors];
+

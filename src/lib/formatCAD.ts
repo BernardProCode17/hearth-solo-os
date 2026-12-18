@@ -10,3 +10,4 @@ const cadFormatter = new Intl.NumberFormat("en-CA", {
 export function formatCAD(amount: number): string {
   return cadFormatter.format(amount);
 }
+
