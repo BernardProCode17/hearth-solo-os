@@ -33,7 +33,7 @@ export interface TasksContextValue {
   actionError: string | null;
   clearActionError: () => void;
   pendingIds: string[];
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   createTask: (input: TaskCreateInput) => Promise<TaskRow>;
   updateTask: (taskId: string, patch: TaskUpdateInput) => Promise<TaskRow>;
   deleteTask: (taskId: string) => Promise<void>;
@@ -94,21 +94,23 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [ready, user]);
+  }, [ready, user?.id]);
 
-  const refresh = useCallback(async () => {
-    if (!user || onboardingStatus !== "complete") return;
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!user || onboardingStatus !== "complete") return false;
     setRefreshing(true);
     setError(null);
     try {
       const rows = await fetchTasks(user.id);
       setTasks(rows);
+      return true;
     } catch (loadError) {
       setError(getTaskErrorMessage(loadError));
+      return false;
     } finally {
       setRefreshing(false);
     }
-  }, [user, onboardingStatus]);
+  }, [user?.id, onboardingStatus]);
 
   const clearActionError = useCallback(() => {
     setActionError(null);

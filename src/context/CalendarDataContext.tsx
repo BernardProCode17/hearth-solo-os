@@ -30,7 +30,7 @@ export interface CalendarDataContextValue {
   /** Latest event-mutation failure message (dismissible banner). */
   actionError: string | null;
   clearActionError: () => void;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   createEvent: (input: CalendarEventCreateInput) => Promise<CalendarEventRow>;
   updateEvent: (eventId: string, patch: CalendarEventUpdateInput) => Promise<CalendarEventRow>;
   deleteEvent: (eventId: string) => Promise<void>;
@@ -88,21 +88,23 @@ export function CalendarDataProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [ready, user]);
+  }, [ready, user?.id]);
 
-  const refresh = useCallback(async () => {
-    if (!user || onboardingStatus !== "complete") return;
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!user || onboardingStatus !== "complete") return false;
     setRefreshing(true);
     setError(null);
     try {
       const eventRows = await fetchCalendarEvents(user.id);
       setEvents(eventRows);
+      return true;
     } catch (loadError) {
       setError(getCalendarErrorMessage(loadError));
+      return false;
     } finally {
       setRefreshing(false);
     }
-  }, [user, onboardingStatus]);
+  }, [user?.id, onboardingStatus]);
 
   const clearActionError = useCallback(() => {
     setActionError(null);

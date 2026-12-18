@@ -25,8 +25,8 @@ export interface OnboardingContextValue {
   status: OnboardingStatus;
   profile: HomeProfileRow | null;
   errorMessage: string | null;
-  /** Re-run the `home_profile` lookup (retry after an error). */
-  refresh: () => void;
+  /** Re-run the `home_profile` lookup (retry after an error); true on success. */
+  refresh: () => Promise<boolean>;
   /** Optimistically mark onboarding complete after `completeOnboarding` succeeds. */
   markCompleted: () => void;
   /** Persist `home_profile.has_pets` and update the shared profile state. */
@@ -45,10 +45,10 @@ const OnboardingContext = createContext<OnboardingContextValue | undefined>(unde
  */
 export function OnboardingProvider({ children }: { children: ReactNode }) {
   const { user, initializing } = useAuth();
+  const userId = user?.id ?? null;
   const [status, setStatus] = useState<OnboardingStatus>("loading");
   const [profile, setProfile] = useState<HomeProfileRow | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -61,7 +61,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
       };
     }
 
-    if (!user) {
+    if (!userId) {
       setStatus("signed-out");
       setProfile(null);
       setErrorMessage(null);
@@ -73,7 +73,7 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setStatus("loading");
     setErrorMessage(null);
 
-    fetchHomeProfile(user.id)
+    fetchHomeProfile(userId)
       .then((nextProfile) => {
         if (!active) return;
         setProfile(nextProfile);
@@ -88,11 +88,22 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [initializing, user, refreshToken]);
+  }, [initializing, userId]);
 
-  const refresh = useCallback(() => {
-    setRefreshToken((token) => token + 1);
-  }, []);
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!userId) return false;
+    setErrorMessage(null);
+    try {
+      const nextProfile = await fetchHomeProfile(userId);
+      setProfile(nextProfile);
+      setStatus(nextProfile && nextProfile.onboarding_completed ? "complete" : "incomplete");
+      return true;
+    } catch (error: unknown) {
+      setStatus("error");
+      setErrorMessage(getOnboardingErrorMessage(error));
+      return false;
+    }
+  }, [userId]);
 
   const markCompleted = useCallback(() => {
     setProfile((current) => (current ? { ...current, onboarding_completed: true } : current));

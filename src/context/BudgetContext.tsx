@@ -43,7 +43,7 @@ export interface BudgetContextValue {
   actionError: string | null;
   clearActionError: () => void;
   pendingBillIds: string[];
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   setMonthlyIncome: (amount: number) => Promise<number>;
   markBillPaid: (bill: BudgetBillRow) => Promise<BudgetBillRow | null>;
   createBill: (input: BillCreateInput) => Promise<BudgetBillRow>;
@@ -118,10 +118,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [ready, user]);
+  }, [ready, user?.id]);
 
-  const refresh = useCallback(async () => {
-    if (!user || onboardingStatus !== "complete") return;
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!user || onboardingStatus !== "complete") return false;
     setRefreshing(true);
     setError(null);
     try {
@@ -131,12 +131,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       ]);
       setBills(billRows);
       setExpenses(expenseRows);
+      return true;
     } catch (loadError) {
       setError(getBudgetErrorMessage(loadError));
+      return false;
     } finally {
       setRefreshing(false);
     }
-  }, [user, onboardingStatus]);
+  }, [user?.id, onboardingStatus]);
 
   const clearActionError = useCallback(() => {
     setActionError(null);

@@ -64,23 +64,31 @@ export default function SignInScreen() {
     setErrorMessage(null);
     setInfoMessage(null);
 
-    const authError =
-      mode === "sign-in"
-        ? await signInWithEmail(trimmedEmail, password)
-        : await signUpWithEmail(trimmedEmail, password);
+    try {
+      const authError =
+        mode === "sign-in"
+          ? await signInWithEmail(trimmedEmail, password)
+          : await signUpWithEmail(trimmedEmail, password);
 
-    if (authError) {
-      setErrorMessage(authError.message);
-      setSubmitting(false);
-      return;
-    }
+      if (authError) {
+        setErrorMessage(authError.message);
+        return;
+      }
 
-    if (mode === "sign-up") {
-      setInfoMessage(
-        "Account created. If email confirmation is enabled, check your inbox and then sign in.",
+      if (mode === "sign-up") {
+        setInfoMessage(
+          "Account created. If email confirmation is enabled, check your inbox and then sign in.",
+        );
+      }
+    } catch (submitError) {
+      setErrorMessage(
+        submitError instanceof Error && submitError.message
+          ? submitError.message
+          : "Could not complete sign in. Please try again.",
       );
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   };
 
   return (

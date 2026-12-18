@@ -43,7 +43,7 @@ export interface DocumentsContextValue {
   actionError: string | null;
   clearActionError: () => void;
   pendingIds: string[];
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   createDocument: (input: DocumentCreateInput) => Promise<DocumentRow>;
   /** Upload a picked file to the private `vault` bucket, then insert metadata. */
   uploadDocument: (input: UploadDocumentInput) => Promise<DocumentRow>;
@@ -104,20 +104,22 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [ready, user]);
+  }, [ready, user?.id]);
 
-  const refresh = useCallback(async () => {
-    if (!user || onboardingStatus !== "complete") return;
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!user || onboardingStatus !== "complete") return false;
     setRefreshing(true);
     setError(null);
     try {
       setDocuments(await fetchDocuments(user.id));
+      return true;
     } catch (loadError) {
       setError(getDocumentErrorMessage(loadError));
+      return false;
     } finally {
       setRefreshing(false);
     }
-  }, [user, onboardingStatus]);
+  }, [user?.id, onboardingStatus]);
 
   const clearActionError = useCallback(() => {
     setActionError(null);

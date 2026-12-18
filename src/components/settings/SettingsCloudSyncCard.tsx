@@ -9,6 +9,7 @@ import { useCalendarData } from "@/context/CalendarDataContext";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { useDocuments } from "@/context/DocumentsContext";
 import { useNotes } from "@/context/NotesContext";
+import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useTasks } from "@/context/TasksContext";
 import { cn } from "@/lib/cn";
@@ -17,6 +18,7 @@ import { hearthTokens } from "@/theme/tokens";
 /** Cloud Sync card: signed-in account, manual refresh of every data context. */
 export function SettingsCloudSyncCard() {
   const { user } = useAuth();
+  const { refresh: refreshOnboarding } = useOnboarding();
   const { refresh: refreshTasks } = useTasks();
   const { refresh: refreshBudget } = useBudget();
   const { refresh: refreshCalendar } = useCalendarData();
@@ -35,7 +37,8 @@ export function SettingsCloudSyncCard() {
     setError(null);
     setNotice(null);
     try {
-      await Promise.all([
+      const results = await Promise.all([
+        refreshOnboarding(),
         refreshTasks(),
         refreshBudget(),
         refreshCalendar(),
@@ -44,9 +47,13 @@ export function SettingsCloudSyncCard() {
         refreshDocuments(),
         refreshSafety(),
       ]);
-      setNotice("Synced just now.");
+      if (results.every((succeeded) => succeeded)) {
+        setNotice("Synced just now.");
+      } else {
+        setError("Some data could not be refreshed.");
+      }
     } catch {
-      setError("Some data could not be refreshed. Check your connection and try again.");
+      setError("Some data could not be refreshed.");
     } finally {
       setSyncing(false);
     }
@@ -99,14 +106,23 @@ export function SettingsSignOutCard() {
     if (signingOut) return;
     setSigningOut(true);
     setError(null);
-    const authError = await signOut();
-    setSigningOut(false);
-    if (authError) {
-      setError(authError.message || "Could not sign out. Please try again.");
-      return;
+    try {
+      const authError = await signOut();
+      if (authError) {
+        setError(authError.message || "Could not sign out. Please try again.");
+        return;
+      }
+      setConfirming(false);
+      router.replace("/sign-in");
+    } catch (signOutError) {
+      setError(
+        signOutError instanceof Error && signOutError.message
+          ? signOutError.message
+          : "Could not sign out. Please try again.",
+      );
+    } finally {
+      setSigningOut(false);
     }
-    setConfirming(false);
-    router.replace("/sign-in");
   };
 
   return (

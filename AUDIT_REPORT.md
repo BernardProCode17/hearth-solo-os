@@ -2,14 +2,14 @@
 
 - **Audit date:** 2026-12-18
 - **Baseline:** `0d9c731` (`[C10] fix Android notification channel null error and Expo Go guard`)
-- **Scope:** read-only production-readiness audit across secrets/Git hygiene, TypeScript/build/dependencies, Supabase schema/RLS/Storage, cross-screen logic, and error handling/performance. High findings were fixed in the follow-up `[AUDIT]` commit; Medium/Low items are recorded for approval.
+- **Scope:** read-only production-readiness audit across secrets/Git hygiene, TypeScript/build/dependencies, Supabase schema/RLS/Storage, cross-screen logic, and error handling/performance. High findings were fixed in the follow-up `[AUDIT]` commit; Medium #1, #2, #5, #6 were fixed in `[AUDIT] fix medium items #1, #2, #5, #6`, and remaining Medium/Low items are recorded for approval.
 - **Limitations:** no live Supabase project/session, Android/iOS device, or emulator was available in this environment. Live RLS, Storage uploads, notification delivery, and native runtime behavior remain manual-QA items (see `STATE.md`).
 
 ## Verification commands
 
 | Check | Result |
 |---|---|
-| `npx tsc --noEmit` | **PASS** (after High fixes) |
+| `npx tsc --noEmit` | **PASS** (after High fixes and Medium #1/#2/#5/#6 fixes) |
 | `npx expo-doctor` | **PASS** — 20/20 checks passed |
 | Secret / hardcoded credential scan (`git grep` across tracked files) | **PASS** — no hardcoded URLs/keys/tokens |
 | `.env` ignore + Git history check | **PASS** — `.env` ignored, never tracked; history contains only `.env.example` |
@@ -38,7 +38,7 @@
   - `uploadVaultFile` now validates MIME/size **before** reading the URI (`src/lib/vaultStorage.ts:34-40`), rejects actual bytes over 20 MB after reading (`vaultStorage.ts:50-55`), uploads with the normalized MIME (`vaultStorage.ts:57-63`), and stores the real byte length as `size_bytes` (`vaultStorage.ts:65-69`).
   - `SupplyDocumentQuickForm.handlePickFile` validates the picked asset before accepting it and clears stale errors (`src/components/quick-create/SupplyDocumentQuickForm.tsx:80-95`).
 - **Verification:** `npx tsc --noEmit` passed; node check confirmed `application/pdf` accepted, `text/html` rejected, >20 MB rejected, missing MIME normalized to `application/octet-stream`.
-- **Residual note (Low/Medium):** the `vault` bucket still lacks a server-side `allowed_mime_types` list (see Open items); client validation is now enforced before upload.
+- **Residual note:** the server-side `vault` bucket MIME allowlist is now added by Medium #6 (`supabase/migrations/006_vault_mime_allowlist.sql`); apply it to live Supabase during QA.
 
 ### H2 — Onboarding gate query error fell through to protected tabs — **FIXED**
 - **Checklist area:** Logic / Auth & Onboarding redirects.
@@ -50,17 +50,15 @@
 
 ---
 
-## Medium (Open — awaiting approval)
+## Medium (Items #1, #2, #5, #6 resolved; #3, #4, #7 open — awaiting approval)
 
-1. **Cloud Sync can report success when one or more refreshes failed.**
-   - `src/components/settings/SettingsCloudSyncCard.tsx:38-49` awaits `Promise.all([...context.refresh()])`, but each context `refresh()` catches its own errors and resolves (e.g. `src/context/TasksContext.tsx:99-111`, `BudgetContext.tsx:123-139`), so “Synced just now.” always shows even when a context set `error`.
-   - It also refreshes Tasks/Budget/Calendar/Notes/Consumables/Documents/Safety but not `OnboardingContext` home-profile preferences.
-   - Suggested fix: return a success/failure result from context refreshes (or inspect error states) and show “Some data could not be refreshed.” when any failed; optionally call `refresh()` from onboarding too.
+1. **Cloud Sync can report success when one or more refreshes failed. — RESOLVED**
+   - Evidence: `src/components/settings/SettingsCloudSyncCard.tsx:38-49` awaited `Promise.all([...context.refresh()])`, but each context `refresh()` caught errors and resolved, so “Synced just now.” always showed; `OnboardingContext` was not refreshed.
+   - **Resolution:** All data context `refresh()` functions now return `Promise<boolean>` (true/false): `TasksContext.tsx:36,99-113`; `BudgetContext.tsx:46,123-141`; `CalendarDataContext.tsx:33,93-107`; `NotesContext.tsx:31,87-100`; `ConsumablesContext.tsx:34,99-112`; `DocumentsContext.tsx:46,109-122`; `SafetyContext.tsx:39,103-122`. `OnboardingContext.refresh` is now an async boolean refresh (`OnboardingContext.tsx:29,93-106`). `SettingsCloudSyncCard.tsx:21,39-57` refreshes onboarding + all seven data contexts and shows “Synced just now.” only when `results.every(...)` is true, otherwise “Some data could not be refreshed.” (same message in catch).
 
-2. **Duplicate table fetches on auth token refresh.**
-   - Context loader effects depend on the `user` object identity rather than `user?.id` / ready state: `src/context/TasksContext.tsx:97`, `BudgetContext.tsx:121`, `CalendarDataContext.tsx:91`, `NotesContext.tsx:85`, `ConsumablesContext.tsx:97`, `DocumentsContext.tsx:107`, `SafetyContext.tsx:101`, `OnboardingContext.tsx:91` (`[initializing, user, refreshToken]`).
-   - Supabase emits a new session/user object on `TOKEN_REFRESHED`, refetching all 11 tables unnecessarily.
-   - Suggested fix: key effects on `user?.id` (plus `ready` / `initializing`) instead of the full object.
+2. **Duplicate table fetches on auth token refresh. — RESOLVED**
+   - Evidence: loader effects depended on the `user` object identity instead of `user?.id`/ready state.
+   - **Resolution:** Loader effects now depend on `ready` + `user?.id` (`TasksContext.tsx:97`, `BudgetContext.tsx:121`, `CalendarDataContext.tsx:91`, `NotesContext.tsx:85`, `ConsumablesContext.tsx:97`, `DocumentsContext.tsx:107`, `SafetyContext.tsx:101`) and refresh callbacks also key on `user?.id` + `onboardingStatus` (`TasksContext.tsx:113`, `BudgetContext.tsx:141`, `CalendarDataContext.tsx:107`, `NotesContext.tsx:100`, `ConsumablesContext.tsx:112`, `DocumentsContext.tsx:122`, `SafetyContext.tsx:122`). `OnboardingContext` derives `userId` and keys its loader on `[initializing, userId]` (`OnboardingContext.tsx:48,91`). Auth token refresh creates a new user object with the same id, so tables no longer refetch.
 
 3. **Bill-payment compensation ignores the revert failure.**
    - `src/lib/bills.ts:175-196`: if the linked expense insert fails, the revert `.update({ is_paid: false, last_paid_at: null })` at lines 190-195 is not checked; a failed revert leaves the bill `is_paid = true` with no expense row.
@@ -71,14 +69,13 @@
    - `src/context/DocumentsContext.tsx:227-230`: `deleteDocument` removes the Storage object before deleting the DB row; a row-delete failure leaves metadata pointing to a deleted object.
    - Suggested fix: best-effort compensation or reorder where safe (e.g. delete row first for Vault or tolerate missing object on Open with cleanup).
 
-5. **Auth submit/sign-out lack try/finally around awaited auth calls.**
-   - `app/sign-in.tsx:50-84` sets `submitting` true and awaits `signInWithEmail`/`signUpWithEmail` without try/finally; `src/components/settings/SettingsCloudSyncCard.tsx:98-110` awaits `signOut()` without try/finally.
-   - Supabase normally resolves `{ error }`, but a thrown transport error would leave the spinner stuck / produce an unhandled rejection.
-   - Suggested fix: wrap await in try/catch and reset submitting in `finally`.
+5. **Auth submit/sign-out lack try/finally around awaited auth calls. — RESOLVED**
+   - Evidence: `app/sign-in.tsx:50-84` awaited sign-in/sign-up without try/finally; `SettingsCloudSyncCard.tsx:98-110` awaited `signOut()` without try/finally.
+   - **Resolution:** `app/sign-in.tsx:67-91` wraps the awaited auth call in `try/catch/finally`, shows a friendly error on thrown transport failures, and always resets `submitting` in `finally`. `SettingsCloudSyncCard.tsx:105-125` wraps `signOut()` in `try/catch/finally`, sets an inline error on AuthError/throw, redirects on success, and always resets `signingOut` in `finally`.
 
-6. **Vault bucket server-side MIME allowlist missing.**
-   - `supabase/migrations/004_vault_storage.sql:9-10` defines `file_size_limit` but not `allowed_mime_types`; client validation is now enforced (H1), but the bucket still accepts any content type from a direct API call.
-   - Suggested fix: follow-up migration setting `allowed_mime_types` on `storage.buckets` for `vault` (matching `validateVaultFile`).
+6. **Vault bucket server-side MIME allowlist missing. — RESOLVED**
+   - Evidence: `supabase/migrations/004_vault_storage.sql:9-10` defined `file_size_limit` but no `allowed_mime_types`.
+   - **Resolution:** Added `supabase/migrations/006_vault_mime_allowlist.sql:10-34`, updating `storage.buckets.allowed_mime_types` for `id = 'vault'` to the same 20 MIME types as `VAULT_ALLOWED_MIME_TYPES` in `src/lib/vaultRules.ts:176-197` (PDF/images/text/Office/ZIP/octet-stream; HTML/SVG/JS/executable excluded). Bucket stays private with its existing 20 MB limit. **Migration not yet applied live** — run migrations during QA.
 
 7. **Root gate “Continue to Today” fallback on query error.**
    - `app/index.tsx:33-41` offers a “Continue to Today” link when the gate query fails; with H2 fixed, tabs will show the retry screen instead of data, so impact is limited, but the link lets users bypass onboarding while status is unknown.
@@ -145,7 +142,7 @@
 |---|---|---|
 | 1 | Secrets & Git Hygiene | **PASS** |
 | 2 | TypeScript, Build & Dependencies | **PASS** (Low note: `expo-linking`) |
-| 3 | Supabase Security & Storage | **PASS after H1** (server-side Vault MIME allowlist remains Medium #6) |
+| 3 | Supabase Security & Storage | **PASS after H1 + Medium #6** (migration `006_vault_mime_allowlist.sql` to apply live) |
 | 4 | Logic, Edge Cases & Cross-Screen Connections | **PASS after H2** |
 | 5 | Error Handling & Performance | **PASS with open Medium/Low follow-ups** |
 

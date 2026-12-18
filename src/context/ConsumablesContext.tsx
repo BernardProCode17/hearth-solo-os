@@ -31,7 +31,7 @@ export interface ConsumablesContextValue {
   actionError: string | null;
   clearActionError: () => void;
   pendingIds: string[];
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   createConsumable: (input: ConsumableCreateInput) => Promise<ConsumableRow>;
   updateConsumable: (
     consumableId: string,
@@ -94,20 +94,22 @@ export function ConsumablesProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [ready, user]);
+  }, [ready, user?.id]);
 
-  const refresh = useCallback(async () => {
-    if (!user || onboardingStatus !== "complete") return;
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!user || onboardingStatus !== "complete") return false;
     setRefreshing(true);
     setError(null);
     try {
       setConsumables(await fetchConsumables(user.id));
+      return true;
     } catch (loadError) {
       setError(getConsumableErrorMessage(loadError));
+      return false;
     } finally {
       setRefreshing(false);
     }
-  }, [user, onboardingStatus]);
+  }, [user?.id, onboardingStatus]);
 
   const clearActionError = useCallback(() => {
     setActionError(null);

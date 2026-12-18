@@ -36,7 +36,7 @@ export interface SafetyContextValue {
   error: string | null;
   actionError: string | null;
   clearActionError: () => void;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   saveCard: (input: SafetyCardSaveInput) => Promise<SafetySaveResult>;
   /** Save the shared `profiles` row and refresh the ICE default-contact prefill. */
   saveProfile: (patch: ProfileUpdateInput) => Promise<ProfileRow>;
@@ -98,10 +98,10 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [ready, user]);
+  }, [ready, user?.id]);
 
-  const refresh = useCallback(async () => {
-    if (!user || onboardingStatus !== "complete") return;
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!user || onboardingStatus !== "complete") return false;
     setRefreshing(true);
     setError(null);
     try {
@@ -112,12 +112,14 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
       const baseCard: SafetyCardLike = cardRow ?? emptySafetyCard();
       setCard(applyProfileDefaultContact(baseCard, profileRow));
       setProfile(profileRow);
+      return true;
     } catch (loadError) {
       setError(getSafetyErrorMessage(loadError));
+      return false;
     } finally {
       setRefreshing(false);
     }
-  }, [user, onboardingStatus]);
+  }, [user?.id, onboardingStatus]);
 
   const clearActionError = useCallback(() => {
     setActionError(null);

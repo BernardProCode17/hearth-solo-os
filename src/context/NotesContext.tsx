@@ -28,7 +28,7 @@ export interface NotesContextValue {
   error: string | null;
   actionError: string | null;
   clearActionError: () => void;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
   createNote: (input: NoteCreateInput) => Promise<NoteRow>;
   updateNote: (noteId: string, patch: NoteUpdateInput) => Promise<NoteRow>;
   deleteNote: (noteId: string) => Promise<void>;
@@ -82,20 +82,22 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [ready, user]);
+  }, [ready, user?.id]);
 
-  const refresh = useCallback(async () => {
-    if (!user || onboardingStatus !== "complete") return;
+  const refresh = useCallback(async (): Promise<boolean> => {
+    if (!user || onboardingStatus !== "complete") return false;
     setRefreshing(true);
     setError(null);
     try {
       setNotes(await fetchNotes(user.id));
+      return true;
     } catch (loadError) {
       setError(getNoteErrorMessage(loadError));
+      return false;
     } finally {
       setRefreshing(false);
     }
-  }, [user, onboardingStatus]);
+  }, [user?.id, onboardingStatus]);
 
   const clearActionError = useCallback(() => {
     setActionError(null);
