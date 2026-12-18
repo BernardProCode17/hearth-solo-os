@@ -10,3 +10,7 @@ export { EmptyState } from "./EmptyState";
 export type { EmptyStateProps } from "./EmptyState";
 export { SelectableCard } from "./SelectableCard";
 export type { SelectableCardProps } from "./SelectableCard";
+export { InlineError } from "./InlineError";
+export type { InlineErrorProps } from "./InlineError";
+export { SegmentedControl } from "./SegmentedControl";
+export type { SegmentedControlOption, SegmentedControlProps } from "./SegmentedControl";

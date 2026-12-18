@@ -12,6 +12,7 @@ import {
 
 import { AuthProvider } from "@/context/AuthContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
+import { TasksProvider } from "@/context/TasksContext";
 import { hearthTokens } from "@/theme/tokens";
 
 export default function RootLayout() {
@@ -30,16 +31,18 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <OnboardingProvider>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
-          }}
-        >
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="quick-create" options={{ presentation: "modal" }} />
-        </Stack>
+        <TasksProvider>
+          <StatusBar style="dark" />
+          <Stack
+            screenOptions={{
+              headerShown: false,
+              contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
+            }}
+          >
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="quick-create" options={{ presentation: "modal" }} />
+          </Stack>
+        </TasksProvider>
       </OnboardingProvider>
     </AuthProvider>
   );
