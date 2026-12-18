@@ -9,7 +9,11 @@ import {
 } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { fetchHomeProfile, getOnboardingErrorMessage } from "@/lib/onboarding";
+import {
+  fetchHomeProfile,
+  getOnboardingErrorMessage,
+  updateHasPets as updateHasPetsRequest,
+} from "@/lib/onboarding";
 import type { HomeProfileRow } from "@/types/contracts";
 
 export type OnboardingStatus = "loading" | "signed-out" | "incomplete" | "complete" | "error";
@@ -23,6 +27,8 @@ export interface OnboardingContextValue {
   refresh: () => void;
   /** Optimistically mark onboarding complete after `completeOnboarding` succeeds. */
   markCompleted: () => void;
+  /** Persist `home_profile.has_pets` and update the shared profile state. */
+  updateHasPets: (enabled: boolean) => Promise<HomeProfileRow>;
 }
 
 const OnboardingContext = createContext<OnboardingContextValue | undefined>(undefined);
@@ -90,9 +96,19 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     setStatus((current) => (current === "signed-out" ? "signed-out" : "complete"));
   }, []);
 
+  const updateHasPets = useCallback(
+    async (enabled: boolean): Promise<HomeProfileRow> => {
+      if (!user) throw new Error("Sign in to change your pet care setting.");
+      const updated = await updateHasPetsRequest(user.id, enabled);
+      setProfile(updated);
+      return updated;
+    },
+    [user],
+  );
+
   const value = useMemo<OnboardingContextValue>(
-    () => ({ status, profile, errorMessage, refresh, markCompleted }),
-    [status, profile, errorMessage, refresh, markCompleted],
+    () => ({ status, profile, errorMessage, refresh, markCompleted, updateHasPets }),
+    [status, profile, errorMessage, refresh, markCompleted, updateHasPets],
   );
 
   return <OnboardingContext.Provider value={value}>{children}</OnboardingContext.Provider>;

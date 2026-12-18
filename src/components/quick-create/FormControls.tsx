@@ -115,16 +115,27 @@ export type QuickToggleRowProps = {
   description?: string;
   value: boolean;
   onChange: (value: boolean) => void;
+  disabled?: boolean;
 };
 
-export function QuickToggleRow({ label, description, value, onChange }: QuickToggleRowProps) {
+export function QuickToggleRow({
+  label,
+  description,
+  value,
+  onChange,
+  disabled = false,
+}: QuickToggleRowProps) {
   return (
     <Pressable
       onPress={() => onChange(!value)}
+      disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
-      accessibilityState={{ checked: value }}
-      className="mt-3 flex-row items-center rounded-xl border border-border bg-surface px-3 py-2.5 active:opacity-80"
+      accessibilityState={{ checked: value, disabled }}
+      className={cn(
+        "mt-3 flex-row items-center rounded-xl border border-border bg-surface px-3 py-2.5 active:opacity-80",
+        disabled && "opacity-60",
+      )}
     >
       <View
         className={cn(

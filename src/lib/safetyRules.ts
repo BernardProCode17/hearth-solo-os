@@ -198,13 +198,20 @@ export interface BuildIceCardHtmlInput {
   card: SafetyCardPayload | SafetyCardLike;
   profile: SafetyProfileLike | null;
   generatedAt?: Date;
+  /** Show the Pet care section (from `home_profile.has_pets`). Defaults to false. */
+  hasPets?: boolean;
 }
 
-/** Self-contained print HTML for the offline Safety & ICE Card PDF export. */
+/**
+ * Self-contained print HTML for the offline Safety & ICE Card PDF export.
+ * The Pet care section is only rendered when `hasPets` is true, even if
+ * `pet_care_notes` has stored text.
+ */
 export function buildIceCardHtml({
   card,
   profile,
   generatedAt = new Date(),
+  hasPets = false,
 }: BuildIceCardHtmlInput): string {
   const contacts = normalizeEmergencyContacts(card.emergency_contacts);
 
@@ -238,6 +245,13 @@ export function buildIceCardHtml({
     memberRows.length > 0
       ? `<section><h2>Household member</h2>${memberRows}</section>`
       : "";
+
+  const petCareSection = hasPets
+    ? `<section>
+    <h2>Pet care</h2>
+    ${renderRow("Pet care notes", card.pet_care_notes)}
+  </section>`
+    : "";
 
   return `<!DOCTYPE html>
 <html>
@@ -276,10 +290,7 @@ export function buildIceCardHtml({
     <h2>Emergency contacts</h2>
     ${contactsHtml}
   </section>
-  <section>
-    <h2>Pet care</h2>
-    ${renderRow("Pet care notes", card.pet_care_notes)}
-  </section>
+  ${petCareSection}
   <section>
     <h2>Entry notes</h2>
     ${renderRow("Entry notes", card.entry_notes)}

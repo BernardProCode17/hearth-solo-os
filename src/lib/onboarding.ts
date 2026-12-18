@@ -164,6 +164,27 @@ export async function updateMonthlyIncome(
   return data;
 }
 
+/**
+ * Toggle whether the household has pets (`home_profile.has_pets`). Gates the
+ * Pet care section on the Safety & ICE Card and its PDF export.
+ */
+export async function updateHasPets(userId: string, hasPets: boolean): Promise<HomeProfileRow> {
+  if (typeof hasPets !== "boolean") {
+    throw new Error("Pet setting must be true or false.");
+  }
+
+  const { data, error } = await supabase
+    .from("home_profile")
+    .update({ has_pets: hasPets })
+    .eq("user_id", userId)
+    .select("*")
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Home profile not found or pet setting could not be saved.");
+  return data;
+}
+
 /** Normalize unknown thrown values into a user-facing message. */
 export function getOnboardingErrorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "message" in error) {

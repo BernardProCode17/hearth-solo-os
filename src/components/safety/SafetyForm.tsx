@@ -41,6 +41,7 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
   const [exporting, setExporting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const hasPets = homeProfile?.has_pets ?? false;
   const petNames = (homeProfile?.pets ?? [])
     .map((pet) => pet.name.trim())
     .filter((name) => name.length > 0);
@@ -127,7 +128,7 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
     setFormError(null);
     setExporting(true);
     try {
-      const html = buildIceCardHtml({ card: result.payload, profile });
+      const html = buildIceCardHtml({ card: result.payload, profile, hasPets });
       await exportIceCardPdf(html);
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Could not export the PDF.");
@@ -257,21 +258,23 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
         </Pressable>
       </Card>
 
-      <Card className="mt-4">
-        <Text className="mb-1 font-inter-semibold text-base text-text-primary">Pet care</Text>
-        {petNames.length > 0 ? (
-          <Text className="font-inter-regular text-xs text-text-secondary">
-            Pets on file: {petNames.join(", ")}
-          </Text>
-        ) : null}
-        <QuickTextField
-          label="Pet care notes"
-          value={petCareNotes}
-          onChangeText={setPetCareNotes}
-          placeholder="Feeding, medications, vet contact, hiding spots"
-          multiline
-        />
-      </Card>
+      {hasPets ? (
+        <Card className="mt-4">
+          <Text className="mb-1 font-inter-semibold text-base text-text-primary">Pet care</Text>
+          {petNames.length > 0 ? (
+            <Text className="font-inter-regular text-xs text-text-secondary">
+              Pets on file: {petNames.join(", ")}
+            </Text>
+          ) : null}
+          <QuickTextField
+            label="Pet care notes"
+            value={petCareNotes}
+            onChangeText={setPetCareNotes}
+            placeholder="Feeding, medications, vet contact, hiding spots"
+            multiline
+          />
+        </Card>
+      ) : null}
 
       <Card className="mt-4">
         <Text className="mb-1 font-inter-semibold text-base text-text-primary">Entry notes</Text>
