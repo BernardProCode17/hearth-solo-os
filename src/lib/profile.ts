@@ -8,9 +8,13 @@ import type { ProfileRow, ProfileUpdate } from "@/types/contracts";
 
 /**
  * Profile data + private avatar Storage access (`avatars` bucket from
- * `005_avatars_storage.sql`). `profiles.avatar_url` stores the object path;
- * screens resolve a short-lived signed URL for display.
+ * `005_avatars_storage.sql`, kept `public = false`). `profiles.avatar_url`
+ * stores the object path; screens resolve a 1-hour signed URL via
+ * `createSignedUrl` for display (never `getPublicUrl`).
  */
+
+/** Signed avatar URLs are valid for 1 hour and refreshed on focus/refresh/upload. */
+export const AVATAR_SIGNED_URL_EXPIRES_IN = 3600;
 
 export type ProfileUpdateInput = Pick<
   ProfileUpdate,
@@ -75,7 +79,10 @@ export async function uploadAvatar(userId: string, file: AvatarFileInput): Promi
   return storagePath;
 }
 
-export async function getAvatarSignedUrl(storagePath: string, expiresIn = 3600): Promise<string> {
+export async function getAvatarSignedUrl(
+  storagePath: string,
+  expiresIn: number = AVATAR_SIGNED_URL_EXPIRES_IN,
+): Promise<string> {
   const { data, error } = await supabase.storage
     .from(AVATAR_BUCKET)
     .createSignedUrl(storagePath, expiresIn);

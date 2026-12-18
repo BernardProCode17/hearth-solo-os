@@ -13,47 +13,60 @@ export type ProfileAvatarProps = {
   name?: string | null;
   email?: string | null;
   size?: number;
+  /** Bump to refresh the 1-hour signed URL (focus, pull-to-refresh, after upload). */
+  refreshKey?: number | string;
 };
 
-/** Circular avatar that resolves private Storage paths to signed URLs. */
+interface ResolvedAvatar {
+  path: string;
+  uri: string;
+}
+
+/** Circular avatar that resolves private Storage paths to 1-hour signed URLs. */
 export function ProfileAvatar({
   avatarPath,
   previewUri,
   name,
   email,
   size = 44,
+  refreshKey = 0,
 }: ProfileAvatarProps) {
-  const [resolvedUri, setResolvedUri] = useState<string | null>(null);
+  const [resolved, setResolved] = useState<ResolvedAvatar | null>(null);
+  const path = avatarPath?.trim() ?? "";
 
   useEffect(() => {
     let active = true;
-    const path = avatarPath?.trim() ?? "";
+
     if (path.length === 0) {
-      setResolvedUri(null);
+      setResolved(null);
       return () => {
         active = false;
       };
     }
     if (isExternalAvatarUrl(path)) {
-      setResolvedUri(path);
+      setResolved({ path, uri: path });
       return () => {
         active = false;
       };
     }
 
     getAvatarSignedUrl(path)
-      .then((url) => {
-        if (active) setResolvedUri(url);
+      .then((uri) => {
+        if (active) setResolved({ path, uri });
       })
       .catch(() => {
-        if (active) setResolvedUri(null);
+        if (!active) return;
+        // Keep a same-path URL while it may still be valid; drop a different-path
+        // URL so a removed/replaced photo never lingers.
+        setResolved((current) => (current && current.path === path ? current : null));
       });
 
     return () => {
       active = false;
     };
-  }, [avatarPath]);
+  }, [path, refreshKey]);
 
+  const resolvedUri = resolved && resolved.path === path ? resolved.uri : null;
   const uri = previewUri ?? resolvedUri;
 
   return (

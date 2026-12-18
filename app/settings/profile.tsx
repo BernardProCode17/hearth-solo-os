@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
@@ -65,12 +66,20 @@ export default function ProfileScreen() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [savingPets, setSavingPets] = useState(false);
   const [petError, setPetError] = useState<string | null>(null);
+  const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
 
   const signedIn = user !== null;
   const hasPets = homeProfile?.has_pets ?? false;
   const showSpinner = loading && profile === null && !error;
   const avatarPath = avatarRemoved ? null : (profile?.avatar_url ?? null);
   const hasAvatarToRemove = Boolean(avatarFile) || Boolean(profile?.avatar_url && !avatarRemoved);
+
+  // Refresh the 1-hour avatar signed URL whenever the Profile screen gains focus.
+  useFocusEffect(
+    useCallback(() => {
+      setAvatarRefreshKey((key) => key + 1);
+    }, []),
+  );
 
   useEffect(() => {
     if (!profile) return;
@@ -146,6 +155,12 @@ export default function ProfileScreen() {
     if (profile?.avatar_url) setAvatarRemoved(true);
     setFormError(null);
     setSavedNotice(false);
+    setAvatarRefreshKey((key) => key + 1);
+  };
+
+  const handleRefresh = async () => {
+    setAvatarRefreshKey((key) => key + 1);
+    await refresh();
   };
 
   const handleSave = async () => {
@@ -193,6 +208,7 @@ export default function ProfileScreen() {
       if (nextAvatarPath !== undefined) {
         setAvatarFile(null);
         setAvatarRemoved(false);
+        setAvatarRefreshKey((key) => key + 1);
       }
       setDraft(buildProfileDraft(updated, fallbackEmail));
       setSavedNotice(true);
@@ -221,7 +237,7 @@ export default function ProfileScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => void refresh()}
+            onRefresh={() => void handleRefresh()}
             tintColor={hearthTokens.colors.primary}
             colors={[hearthTokens.colors.primary]}
           />
@@ -231,7 +247,7 @@ export default function ProfileScreen() {
           <InlineError
             message={error}
             actionLabel="Retry"
-            onAction={() => void refresh()}
+            onAction={() => void handleRefresh()}
             className="mb-3"
           />
         ) : null}
@@ -266,6 +282,7 @@ export default function ProfileScreen() {
                   name={draft.fullName || profile?.full_name}
                   email={draft.email || fallbackEmail}
                   size={92}
+                  refreshKey={avatarRefreshKey}
                 />
                 <View className="mt-3 flex-row gap-2">
                   <Pressable

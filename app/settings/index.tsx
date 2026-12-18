@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import {
@@ -28,6 +28,14 @@ export default function SettingsScreen() {
   const { profile: homeProfile, updateHomeProfile } = useOnboarding();
   const { profile, error, refresh } = useSafety();
   const [refreshing, setRefreshing] = useState(false);
+  const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
+
+  // Refresh the 1-hour avatar signed URL when Settings gains focus (e.g. returning from Profile).
+  useFocusEffect(
+    useCallback(() => {
+      setAvatarRefreshKey((key) => key + 1);
+    }, []),
+  );
 
   const signedIn = user !== null;
   const displayName = profile?.full_name?.trim() || user?.email || "Your profile";
@@ -35,6 +43,7 @@ export default function SettingsScreen() {
 
   const handleRefresh = async () => {
     setRefreshing(true);
+    setAvatarRefreshKey((key) => key + 1);
     try {
       await refresh();
     } finally {
@@ -77,6 +86,7 @@ export default function SettingsScreen() {
             name={profile?.full_name}
             email={displayEmail}
             size={48}
+            refreshKey={avatarRefreshKey}
           />
           <View className="ml-3 flex-1">
             <Text className="font-inter-semibold text-base text-text-primary" numberOfLines={1}>
