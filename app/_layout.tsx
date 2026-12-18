@@ -13,6 +13,9 @@ import {
 import { AuthProvider } from "@/context/AuthContext";
 import { BudgetProvider } from "@/context/BudgetContext";
 import { CalendarDataProvider } from "@/context/CalendarDataContext";
+import { ConsumablesProvider } from "@/context/ConsumablesContext";
+import { DocumentsProvider } from "@/context/DocumentsContext";
+import { NotesProvider } from "@/context/NotesContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
 import { TasksProvider } from "@/context/TasksContext";
 import { hearthTokens } from "@/theme/tokens";
@@ -36,16 +39,25 @@ export default function RootLayout() {
         <TasksProvider>
           <BudgetProvider>
             <CalendarDataProvider>
-              <StatusBar style="dark" />
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
-                }}
-              >
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="quick-create" options={{ presentation: "modal" }} />
-              </Stack>
+              <NotesProvider>
+                <ConsumablesProvider>
+                  <DocumentsProvider>
+                    <StatusBar style="dark" />
+                    <Stack
+                      screenOptions={{
+                        headerShown: false,
+                        contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
+                      }}
+                    >
+                      <Stack.Screen name="(tabs)" />
+                      <Stack.Screen
+                        name="quick-create"
+                        options={{ presentation: "modal", animation: "slide_from_bottom" }}
+                      />
+                    </Stack>
+                  </DocumentsProvider>
+                </ConsumablesProvider>
+              </NotesProvider>
             </CalendarDataProvider>
           </BudgetProvider>
         </TasksProvider>
