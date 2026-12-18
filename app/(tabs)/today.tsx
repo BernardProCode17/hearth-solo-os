@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { router } from "expo-router";
 
 import { SettingsGearButton } from "@/components/navigation/SettingsGearButton";
 import { EnergyFilterBar } from "@/components/tasks/EnergyFilterBar";
 import { TaskItem } from "@/components/tasks/TaskItem";
 import { NextBillSlot } from "@/components/today/NextBillSlot";
 import { EmptyState, InlineError, ScreenHeader } from "@/components/ui";
+import { useBudget } from "@/context/BudgetContext";
 import { useTasks } from "@/context/TasksContext";
+import { selectNextUpcomingBill } from "@/lib/budgetRules";
 import {
   formatLongDate,
+  getDueDateLabel,
   getLocalTodayIso,
   selectTodayTasks,
   type EnergyFilter,
@@ -18,7 +22,7 @@ import type { TaskRow } from "@/types/contracts";
 
 /**
  * Today (#2): Low/Medium/High energy filter, tasks due today/overdue (plus a
- * "Done today" group), completion toggles, and the reserved next-bill slot.
+ * "Done today" group), completion toggles, and the next upcoming bill card.
  */
 export default function TodayScreen() {
   const {
@@ -33,6 +37,14 @@ export default function TodayScreen() {
     toggleTask,
   } = useTasks();
 
+  const {
+    bills,
+    loading: budgetLoading,
+    refreshing: budgetRefreshing,
+    error: budgetError,
+    refresh: refreshBudget,
+  } = useBudget();
+
   const [energyFilter, setEnergyFilter] = useState<EnergyFilter>("all");
   const todayIso = getLocalTodayIso();
   const { active, completedToday } = selectTodayTasks(tasks, todayIso, energyFilter);
@@ -44,6 +56,14 @@ export default function TodayScreen() {
       const unfiltered = selectTodayTasks(tasks, todayIso, "all");
       return unfiltered.active.length > 0 || unfiltered.completedToday.length > 0;
     })();
+
+  const nextBill = selectNextUpcomingBill(bills, todayIso);
+  const nextBillDueLabel = nextBill ? getDueDateLabel(nextBill.dueDate, todayIso) : null;
+  const loadError = error ?? budgetError;
+
+  const handleRefresh = () => {
+    void Promise.all([refresh(), refreshBudget()]);
+  };
 
   const handleToggle = (task: TaskRow) => {
     void toggleTask(task).catch(() => undefined);
@@ -97,10 +117,8 @@ export default function TodayScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              void refresh();
-            }}
+            refreshing={refreshing || budgetRefreshing}
+            onRefresh={handleRefresh}
             tintColor={hearthTokens.colors.primary}
             colors={[hearthTokens.colors.primary]}
           />
@@ -116,13 +134,11 @@ export default function TodayScreen() {
           className="mt-3"
         />
 
-        {error ? (
+        {loadError ? (
           <InlineError
-            message={error}
+            message={loadError}
             actionLabel="Retry"
-            onAction={() => {
-              void refresh();
-            }}
+            onAction={handleRefresh}
             className="mt-4"
           />
         ) : null}
@@ -157,7 +173,13 @@ export default function TodayScreen() {
         )}
 
         <View className="mt-6">
-          <NextBillSlot />
+          <NextBillSlot
+            bill={nextBill?.bill ?? null}
+            dueDate={nextBill?.dueDate ?? null}
+            dueLabel={nextBillDueLabel}
+            loading={budgetLoading}
+            onPress={() => router.push("/budget")}
+          />
         </View>
       </ScrollView>
     </View>

@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { CalendarAgenda } from "@/components/plan/CalendarAgenda";
 import { CalendarGrid } from "@/components/plan/CalendarGrid";
 import { InlineError } from "@/components/ui";
+import { useBudget } from "@/context/BudgetContext";
 import { useCalendarData } from "@/context/CalendarDataContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useTasks } from "@/context/TasksContext";
@@ -38,7 +39,6 @@ export function PlanCalendarView() {
 
   const {
     events,
-    bills,
     loading: calendarLoading,
     refreshing: calendarRefreshing,
     error: calendarError,
@@ -46,6 +46,16 @@ export function PlanCalendarView() {
     clearActionError: clearCalendarActionError,
     refresh: refreshCalendar,
   } = useCalendarData();
+
+  const {
+    bills,
+    loading: budgetLoading,
+    refreshing: budgetRefreshing,
+    error: budgetError,
+    actionError: budgetActionError,
+    clearActionError: clearBudgetActionError,
+    refresh: refreshBudget,
+  } = useBudget();
 
   const { profile } = useOnboarding();
 
@@ -67,10 +77,10 @@ export function PlanCalendarView() {
   const agendaItems = selectedCell?.items ?? [];
   const tasksById = new Map(tasks.map((task) => [task.id, task]));
 
-  const loading = tasksLoading || calendarLoading;
-  const refreshing = tasksRefreshing || calendarRefreshing;
-  const loadError = tasksError ?? calendarError;
-  const actionError = tasksActionError ?? calendarActionError;
+  const loading = tasksLoading || calendarLoading || budgetLoading;
+  const refreshing = tasksRefreshing || calendarRefreshing || budgetRefreshing;
+  const loadError = tasksError ?? calendarError ?? budgetError;
+  const actionError = tasksActionError ?? calendarActionError ?? budgetActionError;
   const hasAnyData = tasks.length > 0 || events.length > 0 || bills.length > 0;
   const showBackToToday = monthKey !== todayMonthKey || selectedDate !== todayIso;
 
@@ -87,7 +97,7 @@ export function PlanCalendarView() {
   };
 
   const handleRefresh = () => {
-    void Promise.all([refreshTasks(), refreshCalendar()]);
+    void Promise.all([refreshTasks(), refreshCalendar(), refreshBudget()]);
   };
 
   const handleToggleTask = (task: TaskRow) => {
@@ -97,6 +107,7 @@ export function PlanCalendarView() {
   const clearActionError = () => {
     clearTasksActionError();
     clearCalendarActionError();
+    clearBudgetActionError();
   };
 
   return (

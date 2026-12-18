@@ -1,7 +1,7 @@
 # Hearth — Solo OS | Chunk State
 
 ## Current Focus
-[C6] Budget CAD — Not Started
+[C7] Quick Create FAB — Not Started
 
 ## Completed Chunks
 - [C0] Repo & Tokens — Done
@@ -70,8 +70,19 @@
   - Plan tab (`app/(tabs)/plan.tsx`): segmented `Tasks` / `Calendar` switcher; Tasks View extracted unchanged into `PlanTasksView`; Calendar View (`PlanCalendarView`): month nav (`‹ Month Year ›` + "Back to today"), `CalendarGrid` (weekday header honoring `home_profile.week_starts_on` default `sunday`, accessible day buttons, today/selected/out-of-month styling, type-colored dot indicators, legend), selected-day `CalendarAgenda` (tasks via shared `TaskItem` + completion toggles, read-only event rows with all-day/time/location, bill rows with CAD amount, recurrence label, Paid/Due badge, "Nothing scheduled" empty state), adjacent-month day tap jumps months, pull-to-refresh refreshes tasks + calendar data, load/action error banners
   - Verified: `npx tsc --noEmit` passes; temporary Node 24 script exercised `calendarRules.ts` — month grids (Dec 2026 Sun/Mon starts, Feb 2027 5-week Sun / 4-week Mon, Feb 28 clamping, Aug 2026 6-week), month shifting with year rollover, cross-month task/event/bill aggregation in leading/trailing cells (incl. Nov 30 & Jan 1–2 occurrences), unique bill ids across months, null due_date/due_day and invalid events excluded, dot indicators, day ordering and labels (script deleted); `npx expo export --platform web` bundles all tabs cleanly (temp output removed)
 
+- [C6] Budget CAD — Done
+  - Files created/updated: `supabase/migrations/003_budget_income.sql`, `src/types/contracts.ts` (`HomeProfileFields.monthly_income`), `src/lib/budgetRules.ts`, `src/lib/bills.ts` (full CRUD + `markBillPaid`), `src/lib/expenses.ts`, `src/lib/onboarding.ts` (`updateMonthlyIncome`), `src/lib/calendarRules.ts` (`getBillDotState`), `src/context/BudgetContext.tsx`, `src/context/CalendarDataContext.tsx` (events-only), `src/components/budget/BudgetSummaryCard.tsx`, `src/components/budget/BillRow.tsx`, `src/components/budget/ExpenseItem.tsx`, `src/components/today/NextBillSlot.tsx` (wired), `src/components/plan/PlanCalendarView.tsx`, `src/components/plan/CalendarGrid.tsx` (paid bill dots + legend), `app/(tabs)/budget.tsx`, `app/(tabs)/today.tsx`, `app/_layout.tsx` (`BudgetProvider` between `TasksProvider` and `CalendarDataProvider`), `CONTRACTS.md`, `STATE.md`
+  - Schema: migration `003_budget_income.sql` adds `home_profile.monthly_income numeric(12,2) NOT NULL DEFAULT 0 CHECK (>= 0)` (additive, keeps 11 tables); `HomeProfileFields` mirrors it
+  - Pure budget rules (`src/lib/budgetRules.ts`, zero runtime deps): integer-cent currency math (`toCents`/`fromCents`/`roundCurrency`); `getNextBillOccurrenceDate` (clamped `min(due_day, daysInMonth)`, today-or-later, year rollover); `selectNextUpcomingBill` (earliest unpaid bill with due day); `selectBudgetBills` (all bills with next occurrence, paid keep chronological slot, undated last); `calculateBudgetSummary` (Income = monthly_income, Spent = current-month expenses in cents incl. bill payments, Remaining = Income − Spent, can be negative); `selectMonthExpenses`; `selectRecentExpenses` (latest 5, `spent_on desc → created_at desc → id`); `buildBillPaymentExpense`; `getBudgetErrorMessage`
+  - Data access: `src/lib/bills.ts` — `fetchBills`, `createBill`, `updateBill`, `deleteBill`, `markBillPaid` (conditional `is_paid=false → true` claim for idempotency, sets `last_paid_at`, inserts linked `expenses` row with `bill_id`/title/amount/category/`spent_on` local today, reverts bill to unpaid if expense insert fails); `src/lib/expenses.ts` — `fetchExpenses`, `createExpense`, `updateExpense`, `deleteExpense`; `updateMonthlyIncome` in `src/lib/onboarding.ts`; all user-scoped + row-verified
+  - Shared state (`BudgetProvider` / `useBudget()`): loads bills + expenses when onboarding complete + signed in; `monthlyIncome` from `profile.monthly_income` with local override after edits; exposes `bills`, `expenses`, `monthlyIncome`, `loading`, `refreshing`, `error`, `actionError`, `clearActionError`, `pendingBillIds`, `refresh`, `setMonthlyIncome`, `markBillPaid`, bill CRUD, expense CRUD. Single source for bills → Mark Paid updates Budget, Today slot, and Calendar dots immediately
+  - Budget screen (#9): `BudgetSummaryCard` (month title, Income/Spent/Remaining with negative Remaining in error tone, inline Edit income with decimal input + validation, hidden when signed out); Upcoming Bills via `BillRow` (amount, category, recurrence, next due label, Mark Paid button with pending spinner → green `✓ Paid` success badge); Recent Expenses via `ExpenseItem` (latest 5, date/category/bill-payment badge/amount); empty states; pull-to-refresh; load + action error banners
+  - Today (#2): `NextBillSlot` wired to `selectNextUpcomingBill` (bill name, CAD amount, due label, Due badge; loading + no-upcoming-bills states; tap opens `/budget`); Today refreshes/errors combine tasks + budget
+  - Calendar (#8): bills read from `BudgetContext`; `getBillDotState` drives bill dot color (amber “due” if any unpaid bill that day, green “paid” if all paid); legend now “Tasks / Events / Bills due / Bills paid”; `PlanCalendarView` combines tasks + events + budget loading/refresh/errors
+  - Verified: `npx tsc --noEmit` passes; temporary Node 24 script exercised `budgetRules.ts` + `getBillDotState` — occurrence clamping (Feb 28/leap Feb 29, today-equals-due, next-month rollover, Dec→Jan), next-bill selection skipping paid/undated and advancing after paid, bill list ordering, summary cent math (0.1 + 0.2 drift guard, month boundaries, negative remaining), recent/month expense ordering, and simulated Mark Paid cross-tab sync (summary Spent up/Remaining down, Today slot advances, Calendar bill dot `due` → `paid`, mixed-day bills stay `due` until all paid; script deleted); `npx expo export --platform web` bundles all tabs cleanly (temp output removed)
+
 ## Known Issues / Blockers
-- Migrations `001_initial_schema.sql` and `002_seed_idempotency.sql` have NOT been applied to a live Supabase project (no project/CLI configured here) — apply via Supabase SQL editor or `supabase db push` once a project exists. Without `002`, the seeder still diffs before inserting (sequential duplicates are prevented) but lacks the DB-level unique indexes for concurrent runs.
+- Migrations `001_initial_schema.sql`, `002_seed_idempotency.sql`, and `003_budget_income.sql` have NOT been applied to a live Supabase project (no project/CLI configured here) — apply via Supabase SQL editor or `supabase db push` once a project exists. Without `002`, the seeder still diffs before inserting (sequential duplicates are prevented) but lacks the DB-level unique indexes for concurrent runs. Without `003`, `fetchHomeProfile` falls back to income `0` and saving income surfaces a Supabase column error via the Budget action banner.
 - App fails fast at launch until `.env` defines `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (copy `.env.example`).
 - Vault `documents` Storage bucket + `storage.objects` RLS policies are deferred to [C9].
 - Pre-existing trailing-newline-only diffs on some [C0] files were left untouched/unstaged (CRLF noise).
@@ -80,12 +91,14 @@
 - NativeWind `4.2.7` is the latest stable v4 (docs state SDK 57 support; v5 is still RC) — verified working on SDK 58 via `tsc` + web export; revisit when NativeWind v5 is stable.
 - Native runtime not exercised in this environment (no Android/iOS emulator) — target is Expo Go SDK 58 on Android; New Architecture + Worklets are handled automatically by `babel-preset-expo` / Reanimated 4.
 - Task create/edit/delete UI is not built yet: `useTasks()` exposes `createTask` / `updateTask` / `deleteTask` (typed against `Database` with row-return verification) for Quick Create [C7]; Today/Plan currently offer completion toggles only. Live authenticated CRUD + `task_logs` inserts were not exercised here (no session credentials in this environment).
-- Guest onboarding preview has no session, so Today/Plan (Tasks + Calendar) show empty states; `NextBillSlot` is a placeholder until Budget wires the next bill in [C6].
-- Calendar bills are projected purely from `budget_bills.due_day` (the schema has no due month): every month intersecting the visible grid range gets `min(due_day, daysInMonth)`, including `weekly`/`yearly`/`one_time` rows until [C6] refines bill scheduling. Multi-day events appear on their start date only. Event CRUD UI lands with Quick Create [C7]; event/bill rows in the agenda are read-only for now (task rows keep their completion toggle). Live authenticated calendar data was not exercised here (no session credentials in this environment).
+- Guest onboarding preview has no session, so Today/Plan/Budget show empty states (`NextBillSlot` shows “No upcoming bills”, income Edit is hidden, Mark Paid/income saves surface a sign-in error); bill/expense creation UI lands with Quick Create [C7].
+- Calendar bills are projected purely from `budget_bills.due_day` (the schema has no due month): every month intersecting the visible grid range gets `min(due_day, daysInMonth)`, including `weekly`/`yearly`/`one_time` rows — the day-of-month projection is the C6 behavior. Multi-day events appear on their start date only. Event/bill rows in the agenda are read-only (task rows keep their completion toggle). Live authenticated calendar/budget data was not exercised here (no session credentials in this environment).
+- Mark Paid is one-way and not auto-reset monthly: `budget_bills.is_paid` stays `true` (with `last_paid_at`) until changed, so paid bills keep their green ✓ Paid badge, are skipped by Today's NextBillSlot, and show a green Calendar bill dot. A future chunk/settings reset (or editing) is needed before the next billing cycle.
+- Budget/expense creation forms are not built yet: `BudgetContext` exposes bill + expense CRUD (typed against `Database`, row-verified) for Quick Create [C7]; Budget currently supports income editing and Mark Paid. Live `markBillPaid`/expense inserts were not exercised here (no session credentials).
 - `home_profile.week_starts_on` is read from `OnboardingContext.profile` when Month grid builds; changing it in Settings [C10] will need `OnboardingContext.refresh()` (or local state) to reflect immediately without re-sign-in.
 
 ## Next Step
-Start [C6] Budget CAD — Budget screen (#9): CAD summary card (Income/Spent/Remaining), Upcoming Bills with Mark Paid → green Paid badge, Recent Expenses, and wire the Today `NextBillSlot` to the next upcoming bill, per PROJECT_SPEC.md/CONTRACTS.md.
+Start [C7] Quick Create FAB — centered blue + opens the Quick Create bottom sheet with New Task, New Event, New Expense/Bill, New Note, and Add Supply/Document, wiring the existing task/event/bill/expense engines and adding notes/consumables flows, per PROJECT_SPEC.md/CONTRACTS.md.
 
 ---
 
@@ -99,7 +112,7 @@ Start [C6] Budget CAD — Budget screen (#9): CAD summary card (Income/Spent/Rem
 | [C3] | Onboarding | Done |
 | [C4] | Tasks & Today | Done |
 | [C5] | Calendar & Agenda | Done |
-| [C6] | Budget CAD | Not Started |
+| [C6] | Budget CAD | Done |
 | [C7] | Quick Create FAB | Not Started |
 | [C8] | Supplies & Notes | Not Started |
 | [C9] | Vault & Safety/ICE | Not Started |

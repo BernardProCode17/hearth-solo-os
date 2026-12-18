@@ -11,6 +11,7 @@ import {
 } from "@expo-google-fonts/inter";
 
 import { AuthProvider } from "@/context/AuthContext";
+import { BudgetProvider } from "@/context/BudgetContext";
 import { CalendarDataProvider } from "@/context/CalendarDataContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
 import { TasksProvider } from "@/context/TasksContext";
@@ -33,18 +34,20 @@ export default function RootLayout() {
     <AuthProvider>
       <OnboardingProvider>
         <TasksProvider>
-          <CalendarDataProvider>
-            <StatusBar style="dark" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
-              }}
-            >
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="quick-create" options={{ presentation: "modal" }} />
-            </Stack>
-          </CalendarDataProvider>
+          <BudgetProvider>
+            <CalendarDataProvider>
+              <StatusBar style="dark" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
+                }}
+              >
+                <Stack.Screen name="(tabs)" />
+                <Stack.Screen name="quick-create" options={{ presentation: "modal" }} />
+              </Stack>
+            </CalendarDataProvider>
+          </BudgetProvider>
         </TasksProvider>
       </OnboardingProvider>
     </AuthProvider>

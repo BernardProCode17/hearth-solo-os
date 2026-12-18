@@ -10,7 +10,6 @@ import {
 
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
-import { fetchBills } from "@/lib/bills";
 import {
   createCalendarEvent,
   deleteCalendarEvent,
@@ -20,11 +19,10 @@ import {
   type CalendarEventUpdateInput,
 } from "@/lib/calendarEvents";
 import { getCalendarErrorMessage } from "@/lib/calendarRules";
-import type { BudgetBillRow, CalendarEventRow } from "@/types/contracts";
+import type { CalendarEventRow } from "@/types/contracts";
 
 export interface CalendarDataContextValue {
   events: CalendarEventRow[];
-  bills: BudgetBillRow[];
   loading: boolean;
   refreshing: boolean;
   /** Load/refresh failure message. */
@@ -41,16 +39,15 @@ export interface CalendarDataContextValue {
 const CalendarDataContext = createContext<CalendarDataContextValue | undefined>(undefined);
 
 /**
- * Shared calendar data for Plan — Calendar View (#8): `calendar_events` plus
- * read-only `budget_bills` for the unified monthly agenda. Loads once
- * onboarding is complete + a user is signed in (guest preview stays empty).
+ * Shared calendar events state for Plan — Calendar View (#8). Bills live in
+ * `BudgetContext` (single source for Budget, Today, and the Calendar bill
+ * dots). Loads once onboarding is complete + a user is signed in.
  */
 export function CalendarDataProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { status: onboardingStatus } = useOnboarding();
 
   const [events, setEvents] = useState<CalendarEventRow[]>([]);
-  const [bills, setBills] = useState<BudgetBillRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +60,6 @@ export function CalendarDataProvider({ children }: { children: ReactNode }) {
 
     if (!ready || !user) {
       setEvents([]);
-      setBills([]);
       setLoading(false);
       setRefreshing(false);
       setError(null);
@@ -75,11 +71,10 @@ export function CalendarDataProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
 
-    Promise.all([fetchCalendarEvents(user.id), fetchBills(user.id)])
-      .then(([eventRows, billRows]) => {
+    fetchCalendarEvents(user.id)
+      .then((eventRows) => {
         if (!active) return;
         setEvents(eventRows);
-        setBills(billRows);
       })
       .catch((loadError: unknown) => {
         if (!active) return;
@@ -100,12 +95,8 @@ export function CalendarDataProvider({ children }: { children: ReactNode }) {
     setRefreshing(true);
     setError(null);
     try {
-      const [eventRows, billRows] = await Promise.all([
-        fetchCalendarEvents(user.id),
-        fetchBills(user.id),
-      ]);
+      const eventRows = await fetchCalendarEvents(user.id);
       setEvents(eventRows);
-      setBills(billRows);
     } catch (loadError) {
       setError(getCalendarErrorMessage(loadError));
     } finally {
@@ -172,7 +163,6 @@ export function CalendarDataProvider({ children }: { children: ReactNode }) {
   const value = useMemo<CalendarDataContextValue>(
     () => ({
       events,
-      bills,
       loading,
       refreshing,
       error,
@@ -185,7 +175,6 @@ export function CalendarDataProvider({ children }: { children: ReactNode }) {
     }),
     [
       events,
-      bills,
       loading,
       refreshing,
       error,

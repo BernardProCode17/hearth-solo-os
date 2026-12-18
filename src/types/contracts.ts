@@ -105,6 +105,8 @@ export interface HomeProfileFields {
   default_energy: EnergyLevel;
   currency: CurrencyCode;
   week_starts_on: WeekStart;
+  /** Monthly budget income in CAD (migration 003_budget_income.sql). */
+  monthly_income: number;
   onboarding_completed: boolean;
 }
 export interface HomeProfileRow extends BaseRow, HomeProfileFields {}

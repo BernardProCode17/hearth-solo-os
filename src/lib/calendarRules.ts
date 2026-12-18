@@ -383,6 +383,19 @@ export function getDotsForTypes(items: CalendarItem[]): CalendarItemType[] {
   return DOT_TYPE_ORDER.filter((type) => present.has(type));
 }
 
+export type BillDotState = "paid" | "due";
+
+/**
+ * Paid-state for a day's bill dot: `"paid"` when every bill on the day is
+ * marked paid, `"due"` when at least one is unpaid, `null` when there are no
+ * bills on that day. Drives the Calendar grid's amber/green bill dot.
+ */
+export function getBillDotState(items: CalendarItem[]): BillDotState | null {
+  const bills = items.filter((item): item is CalendarBillItem => item.type === "bill");
+  if (bills.length === 0) return null;
+  return bills.every((bill) => bill.is_paid) ? "paid" : "due";
+}
+
 /**
  * Build the monthly calendar grid (5 or 6 weeks × 7 days) honoring the
  * Sunday/Monday week start. Items are aggregated across the full visible

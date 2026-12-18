@@ -142,6 +142,28 @@ export async function completeOnboarding(
   }
 }
 
+/** Persist the monthly budget income (CAD) on `home_profile` and return the row. */
+export async function updateMonthlyIncome(
+  userId: string,
+  monthlyIncome: number,
+): Promise<HomeProfileRow> {
+  if (!Number.isFinite(monthlyIncome) || monthlyIncome < 0) {
+    throw new Error("Income must be a number of 0 or more.");
+  }
+  const rounded = Math.round(monthlyIncome * 100) / 100;
+
+  const { data, error } = await supabase
+    .from("home_profile")
+    .update({ monthly_income: rounded })
+    .eq("user_id", userId)
+    .select("*")
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Home profile not found or income could not be saved.");
+  return data;
+}
+
 /** Normalize unknown thrown values into a user-facing message. */
 export function getOnboardingErrorMessage(error: unknown): string {
   if (typeof error === "object" && error !== null && "message" in error) {

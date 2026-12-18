@@ -1,10 +1,11 @@
 import { Pressable, Text, View } from "react-native";
 
 import { cn } from "@/lib/cn";
-import type {
-  CalendarDayCell,
-  CalendarItemType,
-  CalendarMonthModel,
+import {
+  getBillDotState,
+  type CalendarDayCell,
+  type CalendarItemType,
+  type CalendarMonthModel,
 } from "@/lib/calendarRules";
 import { formatLongDate } from "@/lib/taskRules";
 import type { IsoDate } from "@/types/contracts";
@@ -21,10 +22,11 @@ const DOT_CLASS: Record<CalendarItemType, string> = {
   bill: "bg-warning",
 };
 
-const LEGEND: { type: CalendarItemType; label: string }[] = [
-  { type: "task", label: "Tasks" },
-  { type: "event", label: "Events" },
-  { type: "bill", label: "Bills" },
+const LEGEND: { label: string; dotClassName: string }[] = [
+  { label: "Tasks", dotClassName: "bg-primary" },
+  { label: "Events", dotClassName: "bg-success" },
+  { label: "Bills due", dotClassName: "bg-warning" },
+  { label: "Bills paid", dotClassName: "bg-success" },
 ];
 
 /** Monthly calendar grid (5/6 weeks) with type-colored dot indicators. */
@@ -52,10 +54,10 @@ export function CalendarGrid({ model, selectedDate, onSelectDate }: CalendarGrid
         </View>
       ))}
 
-      <View className="mt-2 flex-row items-center justify-center gap-4 border-t border-border pt-2.5">
+      <View className="mt-2 flex-row flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-border pt-2.5">
         {LEGEND.map((item) => (
-          <View key={item.type} className="flex-row items-center">
-            <View className={cn("mr-1.5 h-1.5 w-1.5 rounded-full", DOT_CLASS[item.type])} />
+          <View key={item.label} className="flex-row items-center">
+            <View className={cn("mr-1.5 h-1.5 w-1.5 rounded-full", item.dotClassName)} />
             <Text className="font-inter-regular text-xs text-text-secondary">{item.label}</Text>
           </View>
         ))}
@@ -76,6 +78,7 @@ function DayCell({ cell, selected, onPress }: DayCellProps) {
       ? "no items"
       : `${cell.totalCount} item${cell.totalCount === 1 ? "" : "s"}`;
   const emphasized = selected || cell.isToday;
+  const billDotState = getBillDotState(cell.items);
 
   const dayTextClassName = emphasized
     ? "font-inter-bold text-sm text-primary"
@@ -102,7 +105,17 @@ function DayCell({ cell, selected, onPress }: DayCellProps) {
         <Text className={dayTextClassName}>{cell.dayNumber}</Text>
         <View className="mt-0.5 h-1.5 flex-row items-center gap-0.5">
           {cell.dots.map((type) => (
-            <View key={type} className={cn("h-1 w-1 rounded-full", DOT_CLASS[type])} />
+            <View
+              key={type}
+              className={cn(
+                "h-1 w-1 rounded-full",
+                type === "bill"
+                  ? billDotState === "paid"
+                    ? "bg-success"
+                    : "bg-warning"
+                  : DOT_CLASS[type],
+              )}
+            />
           ))}
         </View>
       </View>
