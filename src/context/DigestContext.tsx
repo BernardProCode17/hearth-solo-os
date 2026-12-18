@@ -16,9 +16,13 @@ import { useTasks } from "@/context/TasksContext";
 import { buildDailyDigestPlan } from "@/lib/digestRules";
 import {
   DIGEST_NOTIFICATIONS_SUPPORTED,
+  DIGEST_SCHEDULING_AVAILABLE,
+  EXPO_GO_ANDROID_DIGEST_NOTICE,
+  IS_EXPO_GO_ANDROID,
   cancelScheduledDigest,
   getDigestErrorMessage,
   getDigestPermissionGranted,
+  isDigestSchedulingUnavailableError,
   readDigestPrefs,
   requestDigestPermission,
   scheduleDigestNotification,
@@ -27,9 +31,13 @@ import {
 
 export interface DigestContextValue {
   supported: boolean;
+  /** False on Android Expo Go (native channel/scheduling is unavailable there). */
+  schedulingAvailable: boolean;
   enabled: boolean;
   busy: boolean;
   error: string | null;
+  /** Subtle info note when scheduling is unavailable (Expo Go Android or native failure). */
+  infoNote: string | null;
   clearError: () => void;
   /** Scheduled local delivery time, or null when nothing needs attention. */
   nextDigestAt: Date | null;
@@ -51,9 +59,11 @@ export function DigestProvider({ children }: { children: ReactNode }) {
   const { bills, loading: budgetLoading } = useBudget();
 
   const supported = DIGEST_NOTIFICATIONS_SUPPORTED;
+  const schedulingAvailable = DIGEST_SCHEDULING_AVAILABLE;
   const [enabled, setEnabledState] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [runtimeInfoNote, setRuntimeInfoNote] = useState<string | null>(null);
   const [nextDigestAt, setNextDigestAt] = useState<Date | null>(null);
   const [syncToken, setSyncToken] = useState(0);
   const activeUserIdRef = useRef<string | null>(null);
@@ -83,6 +93,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
     activeUserIdRef.current = nextUserId;
     setNextDigestAt(null);
     setError(null);
+    setRuntimeInfoNote(null);
 
     if (!nextUserId || !supported) {
       setEnabledState(false);
@@ -105,7 +116,9 @@ export function DigestProvider({ children }: { children: ReactNode }) {
 
   // Recompute and resync the single scheduled digest whenever inputs change.
   useEffect(() => {
-    if (!ready || !user || !enabled || !supported || tasksLoading || budgetLoading) return;
+    if (!ready || !user || !enabled || !supported || !schedulingAvailable || tasksLoading || budgetLoading) {
+      return;
+    }
 
     let active = true;
     generationRef.current += 1;
@@ -136,6 +149,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
             lastScheduledKey: null,
           });
           if (active) {
+            setRuntimeInfoNote(null);
             setError(
               "Notifications are off for Hearth. Enable them in device settings to get the digest.",
             );
@@ -150,7 +164,10 @@ export function DigestProvider({ children }: { children: ReactNode }) {
             scheduledId: null,
             lastScheduledKey: null,
           });
-          if (active) setError(null);
+          if (active) {
+            setRuntimeInfoNote(null);
+            setError(null);
+          }
           return;
         }
 
@@ -166,9 +183,33 @@ export function DigestProvider({ children }: { children: ReactNode }) {
           scheduledId,
           lastScheduledKey: plan.dedupeKey,
         });
-        if (active) setError(null);
+        if (active) {
+          setRuntimeInfoNote(null);
+          setError(null);
+        }
       } catch (scheduleError) {
-        if (active) setError(getDigestErrorMessage(scheduleError));
+        if (!active) return;
+        if (isDigestSchedulingUnavailableError(scheduleError)) {
+          // Keep the saved preference enabled and show a subtle note instead of a red banner.
+          try {
+            const existingPrefs = await readDigestPrefs(user.id);
+            await writeDigestPrefs(user.id, {
+              ...existingPrefs,
+              enabled: true,
+              scheduledId: null,
+              lastScheduledKey: null,
+            });
+          } catch {
+            // State remains enabled even if AsyncStorage cleanup fails.
+          }
+          if (active) {
+            setRuntimeInfoNote(scheduleError.message);
+            setError(null);
+            setNextDigestAt(null);
+          }
+          return;
+        }
+        setError(getDigestErrorMessage(scheduleError));
       }
     };
 
@@ -181,6 +222,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
     user,
     enabled,
     supported,
+    schedulingAvailable,
     tasks,
     bills,
     tasksLoading,
@@ -203,6 +245,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
 
       setBusy(true);
       setError(null);
+      setRuntimeInfoNote(null);
       try {
         const prefs = await readDigestPrefs(user.id);
         if (!next) {
@@ -215,6 +258,21 @@ export function DigestProvider({ children }: { children: ReactNode }) {
           });
           setEnabledState(false);
           setNextDigestAt(null);
+          setRuntimeInfoNote(null);
+          return;
+        }
+
+        if (!schedulingAvailable) {
+          // Android Expo Go: save the preference in state/AsyncStorage without touching native APIs.
+          await writeDigestPrefs(user.id, {
+            ...prefs,
+            enabled: true,
+            scheduledId: null,
+            lastScheduledKey: null,
+          });
+          setEnabledState(true);
+          setNextDigestAt(null);
+          setRuntimeInfoNote(null);
           return;
         }
 
@@ -234,7 +292,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-    [supported, user],
+    [supported, user, schedulingAvailable],
   );
 
   const clearError = useCallback(() => {
@@ -245,18 +303,37 @@ export function DigestProvider({ children }: { children: ReactNode }) {
     setSyncToken((token) => token + 1);
   }, []);
 
+  const infoNote = !supported
+    ? null
+    : IS_EXPO_GO_ANDROID
+      ? EXPO_GO_ANDROID_DIGEST_NOTICE
+      : runtimeInfoNote;
+
   const value = useMemo<DigestContextValue>(
     () => ({
       supported,
+      schedulingAvailable,
       enabled,
       busy,
       error,
+      infoNote,
       clearError,
       nextDigestAt,
       setEnabled,
       refreshSchedule,
     }),
-    [supported, enabled, busy, error, clearError, nextDigestAt, setEnabled, refreshSchedule],
+    [
+      supported,
+      schedulingAvailable,
+      enabled,
+      busy,
+      error,
+      infoNote,
+      clearError,
+      nextDigestAt,
+      setEnabled,
+      refreshSchedule,
+    ],
   );
 
   return <DigestContext.Provider value={value}>{children}</DigestContext.Provider>;

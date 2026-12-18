@@ -1,17 +1,60 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import Constants, { AppOwnership, ExecutionEnvironment } from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
 /**
  * Device-local daily digest notifications: AsyncStorage prefs (per user),
  * permission helpers, and one-shot scheduling through expo-notifications.
- * Web is intentionally unsupported (returns false/no-op).
+ * Web is intentionally unsupported (returns false/no-op). Android Expo Go is
+ * detected up front so preferences still save without touching the channel
+ * manager that rejects with a native NullPointerException there.
  */
 
 export const DIGEST_NOTIFICATIONS_SUPPORTED = Platform.OS === "ios" || Platform.OS === "android";
 export const DIGEST_CHANNEL_ID = "daily-digest";
+export const DIGEST_CHANNEL_NAME = "Daily digest";
+export const EXPO_GO_ANDROID_DIGEST_NOTICE =
+  "Scheduled notifications need a development build on Android Expo Go.";
 
 const PREFS_PREFIX = "hearth:digest:v1:";
+
+function detectExpoGo(): boolean {
+  try {
+    const isStoreClient = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+    if (!isStoreClient) return false;
+    return Constants.appOwnership === AppOwnership.Expo || Constants.expoGoConfig != null;
+  } catch {
+    return false;
+  }
+}
+
+export const IS_EXPO_GO = detectExpoGo();
+export const IS_EXPO_GO_ANDROID = Platform.OS === "android" && IS_EXPO_GO;
+/** Skip native notification calls on Android Expo Go (channel manager is unavailable). */
+export const DIGEST_SCHEDULING_AVAILABLE = DIGEST_NOTIFICATIONS_SUPPORTED && !IS_EXPO_GO_ANDROID;
+
+export class DigestSchedulingUnavailableError extends Error {
+  constructor(message: string = EXPO_GO_ANDROID_DIGEST_NOTICE) {
+    super(message);
+    this.name = "DigestSchedulingUnavailableError";
+  }
+}
+
+export function isDigestSchedulingUnavailableError(
+  error: unknown,
+): error is DigestSchedulingUnavailableError {
+  return error instanceof DigestSchedulingUnavailableError;
+}
+
+function toSchedulingUnavailableError(error: unknown): DigestSchedulingUnavailableError {
+  if (error instanceof DigestSchedulingUnavailableError) return error;
+  return new DigestSchedulingUnavailableError(
+    IS_EXPO_GO_ANDROID
+      ? EXPO_GO_ANDROID_DIGEST_NOTICE
+      : "Scheduled notifications aren't available in this build. Your preference is saved.",
+  );
+}
 
 export interface DigestPrefs {
   enabled: boolean;
@@ -31,7 +74,7 @@ const DEFAULT_PREFS: DigestPrefs = {
   lastScheduledKey: null,
 };
 
-if (DIGEST_NOTIFICATIONS_SUPPORTED) {
+if (DIGEST_SCHEDULING_AVAILABLE) {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -63,7 +106,7 @@ export async function writeDigestPrefs(userId: string, prefs: DigestPrefs): Prom
 }
 
 export async function getDigestPermissionGranted(): Promise<boolean> {
-  if (!DIGEST_NOTIFICATIONS_SUPPORTED) return false;
+  if (!DIGEST_SCHEDULING_AVAILABLE) return false;
   try {
     const permissions = await Notifications.getPermissionsAsync();
     return permissions.granted === true;
@@ -74,7 +117,7 @@ export async function getDigestPermissionGranted(): Promise<boolean> {
 
 /** Prompt for notification permission when needed; resolves to granted status. */
 export async function requestDigestPermission(): Promise<boolean> {
-  if (!DIGEST_NOTIFICATIONS_SUPPORTED) return false;
+  if (!DIGEST_SCHEDULING_AVAILABLE) return false;
   try {
     const existing = await Notifications.getPermissionsAsync();
     if (existing.granted === true) return true;
@@ -86,7 +129,7 @@ export async function requestDigestPermission(): Promise<boolean> {
 }
 
 export async function cancelScheduledDigest(identifier: string | null | undefined): Promise<void> {
-  if (!DIGEST_NOTIFICATIONS_SUPPORTED || !identifier) return;
+  if (!DIGEST_SCHEDULING_AVAILABLE || !identifier) return;
   try {
     await Notifications.cancelScheduledNotificationAsync(identifier);
   } catch {
@@ -94,33 +137,62 @@ export async function cancelScheduledDigest(identifier: string | null | undefine
   }
 }
 
-async function ensureDigestChannel(): Promise<void> {
+function getValidatedChannelId(): string {
+  const channelId = typeof DIGEST_CHANNEL_ID === "string" ? DIGEST_CHANNEL_ID.trim() : "";
+  if (channelId.length === 0) {
+    throw new DigestSchedulingUnavailableError("Notification channel ID is missing.");
+  }
+  return channelId;
+}
+
+async function ensureDigestChannel(channelId: string): Promise<void> {
   if (Platform.OS !== "android") return;
-  await Notifications.setNotificationChannelAsync(DIGEST_CHANNEL_ID, {
-    name: "Daily digest",
-    importance: Notifications.AndroidImportance.DEFAULT,
-  });
+  try {
+    // Only defined, valid channel properties — no vibrationPattern/sound/lightColor keys.
+    await Notifications.setNotificationChannelAsync(channelId, {
+      name: DIGEST_CHANNEL_NAME,
+      importance: Notifications.AndroidImportance.DEFAULT,
+    });
+  } catch (error) {
+    throw toSchedulingUnavailableError(error);
+  }
 }
 
 /** Schedule a single one-shot local notification (returns its identifier). */
 export async function scheduleDigestNotification(input: DigestNotificationInput): Promise<string> {
   if (!DIGEST_NOTIFICATIONS_SUPPORTED) {
-    throw new Error("Notifications are only available in the Hearth mobile app.");
+    throw new DigestSchedulingUnavailableError(
+      "Notifications are only available in the Hearth mobile app.",
+    );
   }
-  await ensureDigestChannel();
-  return Notifications.scheduleNotificationAsync({
-    content: {
-      title: input.title,
-      body: input.body,
-      sound: false,
-      data: { kind: "daily-digest" },
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: input.date,
-      channelId: Platform.OS === "android" ? DIGEST_CHANNEL_ID : undefined,
-    },
-  });
+  if (!DIGEST_SCHEDULING_AVAILABLE) {
+    throw new DigestSchedulingUnavailableError(
+      IS_EXPO_GO_ANDROID
+        ? EXPO_GO_ANDROID_DIGEST_NOTICE
+        : "Scheduled notifications aren't available in this build. Your preference is saved.",
+    );
+  }
+
+  const channelId = Platform.OS === "android" ? getValidatedChannelId() : undefined;
+  if (channelId) await ensureDigestChannel(channelId);
+
+  try {
+    return await Notifications.scheduleNotificationAsync({
+      content: {
+        title: input.title,
+        body: input.body,
+        sound: false,
+        data: { kind: "daily-digest" },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: input.date,
+        ...(channelId ? { channelId } : {}),
+      },
+    });
+  } catch (error) {
+    throw toSchedulingUnavailableError(error);
+  }
 }
 
 export function getDigestErrorMessage(error: unknown): string {

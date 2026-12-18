@@ -94,11 +94,13 @@ export function SettingsPreferencesCard({
 
   const digestHelper = !digest.supported
     ? "Daily digest notifications are available in the mobile app (iOS/Android)."
-    : !digest.enabled
-      ? "One calm reminder a day, only when tasks or bills need attention. Skips quiet hours."
-      : digest.nextDigestAt
-        ? `Next reminder: ${formatDigestScheduleLabel(digest.nextDigestAt)}.`
-        : "Nothing needs attention right now — no reminder scheduled.";
+    : digest.infoNote && digest.enabled
+      ? "Daily digest is on — preference saved."
+      : !digest.enabled
+        ? "One calm reminder a day, only when tasks or bills need attention. Skips quiet hours."
+        : digest.nextDigestAt
+          ? `Next reminder: ${formatDigestScheduleLabel(digest.nextDigestAt)}.`
+          : "Nothing needs attention right now — no reminder scheduled.";
 
   return (
     <Card className="mt-4">
@@ -177,6 +179,11 @@ export function SettingsPreferencesCard({
           onChange={(next) => void digest.setEnabled(next)}
           disabled={!signedIn || !digest.supported || digest.busy}
         />
+        {digest.infoNote ? (
+          <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+            {digest.infoNote}
+          </Text>
+        ) : null}
         {digest.error ? (
           <InlineError message={digest.error} className="mt-2" onDismiss={digest.clearError} />
         ) : null}
