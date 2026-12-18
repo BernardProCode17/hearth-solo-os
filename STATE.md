@@ -1,7 +1,7 @@
 # Hearth — Solo OS | Chunk State
 
 ## Current Focus
-[C3] Onboarding — Not Started
+[C4] Tasks & Today — Not Started
 
 ## Completed Chunks
 - [C0] Repo & Tokens — Done
@@ -40,18 +40,28 @@
   - SDK 58 config changes: `babel.config.js` now uses `[["babel-preset-expo", { jsxImportSource: "nativewind" }], "nativewind/babel"]` per NativeWind 4.2.7 docs (babel-preset-expo auto-adds `react-native-worklets/plugin`, so the manual `react-native-reanimated/plugin` was removed); `metro.config.js` and `tailwind.config.js` unchanged and valid for SDK 58; `tsconfig.json` removed deprecated `baseUrl` and uses relative `./src/*` path for TypeScript 6 (Expo CLI also synced `.expo/types/**/*.ts` + `expo-env.d.ts` includes); `package.json` script `tsc` renamed to `typecheck` (expo-doctor `.bin` conflict); `app.json` `android.package` → `com.hearth.soloos` (hyphen failed Expo config schema); `app/(tabs)/_layout.tsx` tab icon helper now handles React Navigation 7's `ColorValue | null` tint type; `.gitignore` synced by Expo CLI (`expo-env.d.ts`)
   - SDK 58 verification: `npx expo-doctor` → 20/20 checks passed; `npx tsc --noEmit` passes with generated typed routes (`.expo/types/router.d.ts` includes `/today`, `/plan`, `/budget`, `/more`, `/supplies`, `/notes`, `/vault`, `/safety`, `/settings`, `/settings/profile`, `/quick-create`, `/onboarding`); `npx expo export --platform web` bundles all route chunks cleanly (temp output removed)
 
+- [C3] Onboarding — Done
+  - Files created/updated: `app/onboarding.tsx` (placeholder replaced), `app/index.tsx` (onboarding gate), `src/lib/onboarding.ts`, `src/lib/onboardingSeedPlan.ts`, `src/components/ui/SelectableCard.tsx`, `src/components/ui/index.ts`, `supabase/migrations/002_seed_idempotency.sql`, `CONTRACTS.md`, `STATE.md`
+  - Wizard (`app/onboarding.tsx`, Screen #1): 3 steps — home type (`HomeType`), laundry (`LaundrySetup`), pets (No pets / I have pets + optional name, Cat/Dog/Other species chips, add/remove list persisted as `PetInfo[]` with `care_notes: null`); step counter + 3-segment progress bar, Back/Next footer, `KeyboardAvoidingView` for the pet name input, inline error banner with retry, in-flight spinner; finishing calls `completeOnboarding(userId, selection)` then `router.replace("/today")`; signed-out state shows a sign-in-required `EmptyState` (no auth route added)
+  - Persistence/seeder (`src/lib/onboarding.ts`): `fetchHomeProfile(userId)`; `completeOnboarding(userId, selection)` upserts `home_profile` on `user_id` (`home_type`, `laundry_setup`, `has_pets`, `pets`), runs the seeder, then sets `onboarding_completed = true` last so a failed seed stays re-runnable
+  - Starter catalog (`src/lib/onboardingSeedPlan.ts`, pure, zero runtime deps): core tasks (dishes, counters, trash, floors, bathroom, sheets) + home-type tasks (smoke/CO always; balcony, strata fees, yard/exterior, gutters/roof, shared walls) + laundry tasks (`Do laundry` + in-unit cleaning / building booking / laundromat trip; `none` = no laundry tasks or consumables) + pet tasks (food/water & bowls always; scoop litter for cats; walk dog for dogs) and consumables (toilet paper, paper towels, dish/hand soap, all-purpose cleaner + laundry/pet items); seeded tasks use `is_seeded: true`, `category` set, local `YYYY-MM-DD` `due_date` offsets (daily 0, weekly 2–5, monthly 7–21); plans deduped by normalized title/name
+  - Duplicate-seed safety: seeder reads existing seeded titles (`tasks.is_seeded = true`) and consumable names, calls `computeMissingStarterRows`, and inserts only the diff; re-diffs on `23505` conflicts (max 3 attempts); `002_seed_idempotency.sql` adds partial UNIQUE `tasks (user_id, title) WHERE is_seeded` and UNIQUE `consumables (user_id, name)` (documented in CONTRACTS.md)
+  - Entry gate (`app/index.tsx`): signed-in users with `onboarding_completed = false` → `/onboarding`, otherwise `/today`; signed-out/query-error fallback stays `/today`; onboarding completion replaces to `/today`
+  - UI primitive: `SelectableCard` (radio-style pressable option card with icon + selected check, exported from `@/components/ui`)
+  - Verified: `npx tsc --noEmit` passes; temporary Node 24 script exercised `buildStarterSeedPlan` + `computeMissingStarterRows` (3 idempotent reruns → 0 new rows, case/whitespace-normalized diff, additive selection change, 80 home/laundry/pet combos duplicate-free, local-date offset check; temp script deleted); `npx expo export --platform web` bundles all routes including `onboarding` (temp output removed)
+
 ## Known Issues / Blockers
-- Migration `001_initial_schema.sql` has NOT been applied to a live Supabase project (no project/CLI configured here) — apply via Supabase SQL editor or `supabase db push` once a project exists.
+- Migrations `001_initial_schema.sql` and `002_seed_idempotency.sql` have NOT been applied to a live Supabase project (no project/CLI configured here) — apply via Supabase SQL editor or `supabase db push` once a project exists. Without `002`, the seeder still diffs before inserting (sequential duplicates are prevented) but lacks the DB-level unique indexes for concurrent runs.
 - App fails fast at launch until `.env` defines `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (copy `.env.example`).
 - Vault `documents` Storage bucket + `storage.objects` RLS policies are deferred to [C9].
 - Pre-existing trailing-newline-only diffs on some [C0] files were left untouched/unstaged (CRLF noise).
-- Onboarding and auth gating are not wired yet: `/` always redirects to `/today`; `app/onboarding.tsx` and all feature screens are placeholders.
+- No sign-in/sign-up screen exists yet (not among the 13 screens), so onboarding persistence and the `/onboarding` gate only apply to sessions that already exist in Supabase Auth; signed-out users and `home_profile` query failures still land on `/today`. `app/onboarding.tsx` shows a sign-in-required state when there is no session.
 - `.expo/` (`types/router.d.ts`) and `expo-env.d.ts` are gitignored and generated by Expo CLI (`expo start` / `expo export`); typed routes now generate during export, so `npx tsc --noEmit` validates hrefs strictly when they exist.
 - NativeWind `4.2.7` is the latest stable v4 (docs state SDK 57 support; v5 is still RC) — verified working on SDK 58 via `tsc` + web export; revisit when NativeWind v5 is stable.
 - Native runtime not exercised in this environment (no Android/iOS emulator) — target is Expo Go SDK 58 on Android; New Architecture + Worklets are handled automatically by `babel-preset-expo` / Reanimated 4.
 
 ## Next Step
-Start [C3] Onboarding — 3-step Home Setup (home type, laundry, pets) that seeds tasks & supplies, per PROJECT_SPEC.md/CONTRACTS.md (replace the placeholder `app/onboarding.tsx`).
+Start [C4] Tasks & Today — wire the seeded tasks into Today (#2) with the Low/Medium/High energy filter, daily tasks list, and next upcoming bill (schema has no seeded bills yet), per PROJECT_SPEC.md/CONTRACTS.md.
 
 ---
 
@@ -62,7 +72,7 @@ Start [C3] Onboarding — 3-step Home Setup (home type, laundry, pets) that seed
 | [C0] | Repo & Tokens | Done |
 | [C1] | Auth & 11-Table DB Schema | Done |
 | [C2] | Nav Shell & Design System | Done |
-| [C3] | Onboarding | Not Started |
+| [C3] | Onboarding | Done |
 | [C4] | Tasks & Today | Not Started |
 | [C5] | Calendar & Agenda | Not Started |
 | [C6] | Budget CAD | Not Started |

@@ -8,3 +8,5 @@ export { ScreenHeader } from "./ScreenHeader";
 export type { ScreenHeaderProps } from "./ScreenHeader";
 export { EmptyState } from "./EmptyState";
 export type { EmptyStateProps } from "./EmptyState";
+export { SelectableCard } from "./SelectableCard";
+export type { SelectableCardProps } from "./SelectableCard";

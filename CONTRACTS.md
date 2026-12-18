@@ -82,7 +82,7 @@ TS types mirror these as `*Fields` / `*Row` / `*Insert` / `*Update` in `src/type
 | `category` | `text` null |
 | `is_seeded` | `boolean` NOT NULL default `false` |
 
-Indexes: `(user_id, due_date)`, `(user_id, completed)`.
+Indexes: `(user_id, due_date)`, `(user_id, completed)`; partial UNIQUE `(user_id, title)` `WHERE is_seeded` (`002_seed_idempotency.sql`) — seeded tasks are unique per user while user-created tasks may repeat titles.
 
 ### `task_logs`
 | Column | Type & constraints |
@@ -158,7 +158,7 @@ Index: `(user_id, updated_at desc)`.
 | `restock_threshold` | `numeric(10,2)` NOT NULL default `1`, CHECK `>= 0` |
 | `last_restocked_at` | `timestamptz` null |
 
-Index: `(user_id, quantity)`.
+Indexes: `(user_id, quantity)`; UNIQUE `(user_id, name)` (`002_seed_idempotency.sql`) — one inventory row per supply name per user, keeping starter seeding duplicate-safe.
 
 ### `documents`
 | Column | Type & constraints |
@@ -238,6 +238,12 @@ Route paths are part of this contract — do not rename without updating screens
   - `signOut(): Promise<AuthError | null>`
   - `resetPassword(email): Promise<AuthError | null>`
 - All auth methods resolve to the Supabase `AuthError` on failure, `null` on success; screens never import Supabase auth directly.
+
+### Onboarding & starter seeder — `src/lib/onboarding.ts` + `src/lib/onboardingSeedPlan.ts`
+- `completeOnboarding(userId, selection)` upserts `home_profile` on `user_id` (`home_type`, `laundry_setup`, `has_pets`, `pets`), runs the starter seeder, then sets `onboarding_completed = true` last (failed seeds stay re-runnable).
+- `buildStarterSeedPlan(selection)` is pure and builds the starter tasks (`is_seeded = true`, `category` set, `due_date` offset from onboarding day) and `consumables` matching home type, laundry setup, and pet species; plans are deduped by normalized title/name.
+- Seeding is idempotent: each run reads existing seeded task titles (`is_seeded = true`) and consumable names, inserts only the diff via `computeMissingStarterRows`, and re-diffs on a `23505` duplicate conflict. Migration `002_seed_idempotency.sql` backs this at the DB level (partial unique seeded task title, unique consumable name per user).
+- `app/index.tsx` routes signed-in users with `onboarding_completed = false` to `/onboarding`, otherwise `/today`; the wizard replaces to `/today` on success. No session/sign-in route is added by this contract (screens requiring a user show a sign-in-required state).
 
 ---
 
