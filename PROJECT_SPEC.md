@@ -9,9 +9,10 @@ Solo renters / first-time solo dwellers (single-person household).
 ---
 
 ## Stack
-- React Native + Expo + TypeScript
+- React Native + Expo SDK 58 + TypeScript (React Native 0.88 · React 19.3 · TypeScript 6)
+- Expo Router 58
 - Supabase (Auth, Postgres, Storage)
-- NativeWind / Gluestack UI
+- NativeWind / Gluestack UI (NativeWind 4.2 · Tailwind CSS 3)
 - Expo Notifications
 
 ---

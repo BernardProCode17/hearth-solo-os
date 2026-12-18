@@ -11,7 +11,7 @@
       "supportsTablet": true
     },
     "android": {
-      "package": "com.hearth.solo-os",
+      "package": "com.hearth.soloos",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF"
       }

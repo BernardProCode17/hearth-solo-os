@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import type { ColorValue, OpaqueColorValue } from "react-native";
 import { Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -7,17 +8,28 @@ import { hearthTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
+type TabIconProps = {
+  focused: boolean;
+  color: ColorValue | null;
+  size: number;
+};
+
+function resolveIconColor(color: TabIconProps["color"]): string | OpaqueColorValue {
+  if (color != null && typeof color !== "number") {
+    return color;
+  }
+  return hearthTokens.colors.textSecondary;
+}
+
 function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
-  return function TabIcon({
-    color,
-    size,
-    focused,
-  }: {
-    color: string;
-    size: number;
-    focused: boolean;
-  }) {
-    return <Ionicons name={focused ? focusedName : unfocusedName} size={size} color={color} />;
+  return function TabIcon({ color, size, focused }: TabIconProps) {
+    return (
+      <Ionicons
+        name={focused ? focusedName : unfocusedName}
+        size={size}
+        color={resolveIconColor(color)}
+      />
+    );
   };
 }
 
