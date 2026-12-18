@@ -13,7 +13,9 @@ import {
   fetchHomeProfile,
   getOnboardingErrorMessage,
   updateHasPets as updateHasPetsRequest,
+  updateHomeProfile as updateHomeProfileRequest,
 } from "@/lib/onboarding";
+import type { HomePreferencesPatch } from "@/lib/settingsRules";
 import type { HomeProfileRow } from "@/types/contracts";
 
 export type OnboardingStatus = "loading" | "signed-out" | "incomplete" | "complete" | "error";
@@ -29,6 +31,8 @@ export interface OnboardingContextValue {
   markCompleted: () => void;
   /** Persist `home_profile.has_pets` and update the shared profile state. */
   updateHasPets: (enabled: boolean) => Promise<HomeProfileRow>;
+  /** Persist validated Home Setup / Preferences fields and update the shared profile state. */
+  updateHomeProfile: (patch: HomePreferencesPatch) => Promise<HomeProfileRow>;
 }
 
 const OnboardingContext = createContext<OnboardingContextValue | undefined>(undefined);
@@ -106,9 +110,27 @@ export function OnboardingProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const updateHomeProfile = useCallback(
+    async (patch: HomePreferencesPatch): Promise<HomeProfileRow> => {
+      if (!user) throw new Error("Sign in to change your home settings.");
+      const updated = await updateHomeProfileRequest(user.id, patch);
+      setProfile(updated);
+      return updated;
+    },
+    [user],
+  );
+
   const value = useMemo<OnboardingContextValue>(
-    () => ({ status, profile, errorMessage, refresh, markCompleted, updateHasPets }),
-    [status, profile, errorMessage, refresh, markCompleted, updateHasPets],
+    () => ({
+      status,
+      profile,
+      errorMessage,
+      refresh,
+      markCompleted,
+      updateHasPets,
+      updateHomeProfile,
+    }),
+    [status, profile, errorMessage, refresh, markCompleted, updateHasPets, updateHomeProfile],
   );
 
   return <OnboardingContext.Provider value={value}>{children}</OnboardingContext.Provider>;

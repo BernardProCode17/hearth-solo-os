@@ -19,6 +19,7 @@ export type QuickTextFieldProps = {
   required?: boolean;
   autoCapitalize?: "none" | "sentences" | "words";
   accessibilityLabel?: string;
+  editable?: boolean;
 };
 
 export function QuickTextField({
@@ -31,6 +32,7 @@ export function QuickTextField({
   required = false,
   autoCapitalize = "sentences",
   accessibilityLabel,
+  editable = true,
 }: QuickTextFieldProps) {
   return (
     <View className="mt-3">
@@ -47,11 +49,14 @@ export function QuickTextField({
         multiline={multiline}
         autoCapitalize={autoCapitalize}
         autoCorrect={false}
+        editable={editable}
         accessibilityLabel={accessibilityLabel ?? label}
+        accessibilityState={{ disabled: !editable }}
         textAlignVertical={multiline ? "top" : "center"}
         className={cn(
           "mt-1.5 rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary",
           multiline && "min-h-[84px]",
+          !editable && "opacity-60",
         )}
       />
     </View>

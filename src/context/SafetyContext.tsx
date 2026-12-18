@@ -18,6 +18,7 @@ import {
   type SafetyCardSaveInput,
   type SafetySaveResult,
 } from "@/lib/safety";
+import { updateProfile, type ProfileUpdateInput } from "@/lib/profile";
 import {
   applyProfileDefaultContact,
   emptySafetyCard,
@@ -37,6 +38,8 @@ export interface SafetyContextValue {
   clearActionError: () => void;
   refresh: () => Promise<void>;
   saveCard: (input: SafetyCardSaveInput) => Promise<SafetySaveResult>;
+  /** Save the shared `profiles` row and refresh the ICE default-contact prefill. */
+  saveProfile: (patch: ProfileUpdateInput) => Promise<ProfileRow>;
 }
 
 const SafetyContext = createContext<SafetyContextValue | undefined>(undefined);
@@ -142,6 +145,31 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const saveProfile = useCallback(
+    async (patch: ProfileUpdateInput): Promise<ProfileRow> => {
+      if (!user) {
+        const message = "Sign in to save your profile.";
+        setActionError(message);
+        throw new Error(message);
+      }
+      setActionError(null);
+      try {
+        const updated = await updateProfile(user.id, patch);
+        setProfile(updated);
+        setCard((current) => ({
+          ...applyProfileDefaultContact(current, updated),
+          updated_at: current.updated_at,
+        }));
+        return updated;
+      } catch (mutationError) {
+        const message = getSafetyErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
+
   const value = useMemo<SafetyContextValue>(
     () => ({
       card,
@@ -153,8 +181,20 @@ export function SafetyProvider({ children }: { children: ReactNode }) {
       clearActionError,
       refresh,
       saveCard,
+      saveProfile,
     }),
-    [card, profile, loading, refreshing, error, actionError, clearActionError, refresh, saveCard],
+    [
+      card,
+      profile,
+      loading,
+      refreshing,
+      error,
+      actionError,
+      clearActionError,
+      refresh,
+      saveCard,
+      saveProfile,
+    ],
   );
 
   return <SafetyContext.Provider value={value}>{children}</SafetyContext.Provider>;

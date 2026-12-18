@@ -1,0 +1,103 @@
+import { supabase } from "@/lib/supabase";
+import {
+  AVATAR_BUCKET,
+  buildAvatarStoragePath,
+  validateAvatarFile,
+} from "@/lib/profileRules";
+import type { ProfileRow, ProfileUpdate } from "@/types/contracts";
+
+/**
+ * Profile data + private avatar Storage access (`avatars` bucket from
+ * `005_avatars_storage.sql`). `profiles.avatar_url` stores the object path;
+ * screens resolve a short-lived signed URL for display.
+ */
+
+export type ProfileUpdateInput = Pick<
+  ProfileUpdate,
+  | "full_name"
+  | "email"
+  | "phone"
+  | "address"
+  | "avatar_url"
+  | "emergency_contact_name"
+  | "emergency_contact_phone"
+>;
+
+export interface AvatarFileInput {
+  uri: string;
+  mimeType?: string | null;
+  size?: number | null;
+}
+
+/** Update the signed-in user's `profiles` row and return the verified row. */
+export async function updateProfile(
+  userId: string,
+  patch: ProfileUpdateInput,
+): Promise<ProfileRow> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .update(patch)
+    .eq("user_id", userId)
+    .select("*")
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Profile not found or changes could not be saved.");
+  return data;
+}
+
+/** Upload an image to the private `avatars` bucket and return its Storage path. */
+export async function uploadAvatar(userId: string, file: AvatarFileInput): Promise<string> {
+  const check = validateAvatarFile({ mimeType: file.mimeType, size: file.size });
+  if (!check.ok) throw new Error(check.error);
+
+  const storagePath = buildAvatarStoragePath(userId, file.mimeType);
+
+  let bytes: ArrayBuffer;
+  try {
+    const response = await fetch(file.uri);
+    bytes = await response.arrayBuffer();
+  } catch {
+    throw new Error("Could not read the selected photo. Please try again.");
+  }
+  if (bytes.byteLength === 0) throw new Error("The selected photo is empty.");
+  if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("Choose a photo smaller than 5 MB.");
+
+  const normalizedMime = file.mimeType?.trim().toLowerCase();
+  const contentType = normalizedMime === "image/jpg" ? "image/jpeg" : (normalizedMime || "image/jpeg");
+  const { error } = await supabase.storage
+    .from(AVATAR_BUCKET)
+    .upload(storagePath, bytes, { contentType, upsert: false });
+
+  if (error) {
+    throw new Error(error.message || "Could not upload your photo.");
+  }
+  return storagePath;
+}
+
+export async function getAvatarSignedUrl(storagePath: string, expiresIn = 3600): Promise<string> {
+  const { data, error } = await supabase.storage
+    .from(AVATAR_BUCKET)
+    .createSignedUrl(storagePath, expiresIn);
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "Could not load your photo.");
+  }
+  return data.signedUrl;
+}
+
+/** Best-effort cleanup for a replaced/removed avatar object. */
+export async function removeAvatarFile(storagePath: string): Promise<void> {
+  const trimmed = storagePath.trim();
+  if (trimmed.length === 0) return;
+  const { error } = await supabase.storage.from(AVATAR_BUCKET).remove([trimmed]);
+  if (error) throw new Error(error.message || "Could not remove the stored photo.");
+}
+
+export function getProfileErrorMessage(error: unknown): string {
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim().length > 0) return message;
+  }
+  return "Something went wrong while saving your profile. Please try again.";
+}

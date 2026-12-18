@@ -1,0 +1,271 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+
+import { useAuth } from "@/context/AuthContext";
+import { useBudget } from "@/context/BudgetContext";
+import { useOnboarding } from "@/context/OnboardingContext";
+import { useTasks } from "@/context/TasksContext";
+import { buildDailyDigestPlan } from "@/lib/digestRules";
+import {
+  DIGEST_NOTIFICATIONS_SUPPORTED,
+  cancelScheduledDigest,
+  getDigestErrorMessage,
+  getDigestPermissionGranted,
+  readDigestPrefs,
+  requestDigestPermission,
+  scheduleDigestNotification,
+  writeDigestPrefs,
+} from "@/lib/digestNotifications";
+
+export interface DigestContextValue {
+  supported: boolean;
+  enabled: boolean;
+  busy: boolean;
+  error: string | null;
+  clearError: () => void;
+  /** Scheduled local delivery time, or null when nothing needs attention. */
+  nextDigestAt: Date | null;
+  setEnabled: (enabled: boolean) => Promise<void>;
+  refreshSchedule: () => void;
+}
+
+const DigestContext = createContext<DigestContextValue | undefined>(undefined);
+
+/**
+ * Anti-nag daily digest scheduler: opt-in, one one-shot local notification at
+ * most, only when tasks/bills need attention, scheduled outside quiet hours.
+ * Preferences live device-locally in AsyncStorage keyed by user id.
+ */
+export function DigestProvider({ children }: { children: ReactNode }) {
+  const { user } = useAuth();
+  const { status: onboardingStatus, profile } = useOnboarding();
+  const { tasks, loading: tasksLoading } = useTasks();
+  const { bills, loading: budgetLoading } = useBudget();
+
+  const supported = DIGEST_NOTIFICATIONS_SUPPORTED;
+  const [enabled, setEnabledState] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [nextDigestAt, setNextDigestAt] = useState<Date | null>(null);
+  const [syncToken, setSyncToken] = useState(0);
+  const activeUserIdRef = useRef<string | null>(null);
+  const generationRef = useRef(0);
+
+  const ready = onboardingStatus === "complete" && user !== null;
+
+  // Load prefs on user change; cancel a previous user's schedule on sign-out/switch.
+  useEffect(() => {
+    let active = true;
+    const nextUserId = user?.id ?? null;
+    const previousUserId = activeUserIdRef.current;
+
+    if (previousUserId && previousUserId !== nextUserId) {
+      void readDigestPrefs(previousUserId)
+        .then(async (prefs) => {
+          await cancelScheduledDigest(prefs.scheduledId);
+          await writeDigestPrefs(previousUserId, {
+            ...prefs,
+            scheduledId: null,
+            lastScheduledKey: null,
+          });
+        })
+        .catch(() => undefined);
+    }
+
+    activeUserIdRef.current = nextUserId;
+    setNextDigestAt(null);
+    setError(null);
+
+    if (!nextUserId || !supported) {
+      setEnabledState(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    void readDigestPrefs(nextUserId)
+      .then((prefs) => {
+        if (!active) return;
+        setEnabledState(prefs.enabled);
+      })
+      .catch(() => undefined);
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, supported]);
+
+  // Recompute and resync the single scheduled digest whenever inputs change.
+  useEffect(() => {
+    if (!ready || !user || !enabled || !supported || tasksLoading || budgetLoading) return;
+
+    let active = true;
+    generationRef.current += 1;
+    const generation = generationRef.current;
+
+    const run = async () => {
+      try {
+        const prefs = await readDigestPrefs(user.id);
+        if (!active || generation !== generationRef.current) return;
+
+        const plan = buildDailyDigestPlan({
+          tasks,
+          bills,
+          quietStart: profile?.quiet_hours_start ?? null,
+          quietEnd: profile?.quiet_hours_end ?? null,
+        });
+        if (!active || generation !== generationRef.current) return;
+        setNextDigestAt(plan.shouldNotify ? plan.nextDigestAt : null);
+
+        const granted = await getDigestPermissionGranted();
+        if (!active || generation !== generationRef.current) return;
+
+        if (!granted) {
+          await cancelScheduledDigest(prefs.scheduledId);
+          await writeDigestPrefs(user.id, {
+            ...prefs,
+            scheduledId: null,
+            lastScheduledKey: null,
+          });
+          if (active) {
+            setError(
+              "Notifications are off for Hearth. Enable them in device settings to get the digest.",
+            );
+          }
+          return;
+        }
+
+        if (!plan.shouldNotify || !plan.nextDigestAt) {
+          await cancelScheduledDigest(prefs.scheduledId);
+          await writeDigestPrefs(user.id, {
+            ...prefs,
+            scheduledId: null,
+            lastScheduledKey: null,
+          });
+          if (active) setError(null);
+          return;
+        }
+
+        await cancelScheduledDigest(prefs.scheduledId);
+        if (!active || generation !== generationRef.current) return;
+        const scheduledId = await scheduleDigestNotification({
+          title: plan.title,
+          body: plan.body,
+          date: plan.nextDigestAt,
+        });
+        await writeDigestPrefs(user.id, {
+          enabled: true,
+          scheduledId,
+          lastScheduledKey: plan.dedupeKey,
+        });
+        if (active) setError(null);
+      } catch (scheduleError) {
+        if (active) setError(getDigestErrorMessage(scheduleError));
+      }
+    };
+
+    void run();
+    return () => {
+      active = false;
+    };
+  }, [
+    ready,
+    user,
+    enabled,
+    supported,
+    tasks,
+    bills,
+    tasksLoading,
+    budgetLoading,
+    profile?.quiet_hours_start,
+    profile?.quiet_hours_end,
+    syncToken,
+  ]);
+
+  const setEnabled = useCallback(
+    async (next: boolean) => {
+      if (!supported) {
+        setError("Daily digest is available on iOS and Android.");
+        return;
+      }
+      if (!user) {
+        setError("Sign in to change notification settings.");
+        return;
+      }
+
+      setBusy(true);
+      setError(null);
+      try {
+        const prefs = await readDigestPrefs(user.id);
+        if (!next) {
+          await cancelScheduledDigest(prefs.scheduledId);
+          await writeDigestPrefs(user.id, {
+            ...prefs,
+            enabled: false,
+            scheduledId: null,
+            lastScheduledKey: null,
+          });
+          setEnabledState(false);
+          setNextDigestAt(null);
+          return;
+        }
+
+        const granted = await requestDigestPermission();
+        if (!granted) {
+          setError(
+            "Notifications are off for Hearth. Enable them in device settings to get the digest.",
+          );
+          return;
+        }
+        await writeDigestPrefs(user.id, { ...prefs, enabled: true });
+        setEnabledState(true);
+        setSyncToken((token) => token + 1);
+      } catch (toggleError) {
+        setError(getDigestErrorMessage(toggleError));
+      } finally {
+        setBusy(false);
+      }
+    },
+    [supported, user],
+  );
+
+  const clearError = useCallback(() => {
+    setError(null);
+  }, []);
+
+  const refreshSchedule = useCallback(() => {
+    setSyncToken((token) => token + 1);
+  }, []);
+
+  const value = useMemo<DigestContextValue>(
+    () => ({
+      supported,
+      enabled,
+      busy,
+      error,
+      clearError,
+      nextDigestAt,
+      setEnabled,
+      refreshSchedule,
+    }),
+    [supported, enabled, busy, error, clearError, nextDigestAt, setEnabled, refreshSchedule],
+  );
+
+  return <DigestContext.Provider value={value}>{children}</DigestContext.Provider>;
+}
+
+export function useDigest(): DigestContextValue {
+  const context = useContext(DigestContext);
+  if (!context) {
+    throw new Error("useDigest must be used within a DigestProvider");
+  }
+  return context;
+}

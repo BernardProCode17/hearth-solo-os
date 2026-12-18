@@ -19,7 +19,14 @@
     "plugins": [
       "expo-router",
       "expo-asset",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Hearth to choose a profile photo."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

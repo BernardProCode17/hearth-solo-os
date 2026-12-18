@@ -4,6 +4,7 @@ import {
   computeMissingStarterRows,
   type OnboardingSelection,
 } from "@/lib/onboardingSeedPlan";
+import { buildHomeProfilePatch, type HomePreferencesPatch } from "@/lib/settingsRules";
 import type { HomeProfileRow } from "@/types/contracts";
 
 /**
@@ -165,6 +166,29 @@ export async function updateMonthlyIncome(
 }
 
 /**
+ * Persist a validated `home_profile` preferences patch (home type, laundry,
+ * pets flag, quiet hours, default energy, week start) and return the row.
+ */
+export async function updateHomeProfile(
+  userId: string,
+  patch: HomePreferencesPatch,
+): Promise<HomeProfileRow> {
+  const validated = buildHomeProfilePatch(patch);
+  if (!validated.ok) throw new Error(validated.error);
+
+  const { data, error } = await supabase
+    .from("home_profile")
+    .update(validated.payload)
+    .eq("user_id", userId)
+    .select("*")
+    .maybeSingle();
+
+  if (error) throw error;
+  if (!data) throw new Error("Home profile not found or settings could not be saved.");
+  return data;
+}
+
+/**
  * Toggle whether the household has pets (`home_profile.has_pets`). Gates the
  * Pet care section on the Safety & ICE Card and its PDF export.
  */
@@ -172,17 +196,7 @@ export async function updateHasPets(userId: string, hasPets: boolean): Promise<H
   if (typeof hasPets !== "boolean") {
     throw new Error("Pet setting must be true or false.");
   }
-
-  const { data, error } = await supabase
-    .from("home_profile")
-    .update({ has_pets: hasPets })
-    .eq("user_id", userId)
-    .select("*")
-    .maybeSingle();
-
-  if (error) throw error;
-  if (!data) throw new Error("Home profile not found or pet setting could not be saved.");
-  return data;
+  return updateHomeProfile(userId, { has_pets: hasPets });
 }
 
 /** Normalize unknown thrown values into a user-facing message. */

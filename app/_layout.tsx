@@ -14,6 +14,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { BudgetProvider } from "@/context/BudgetContext";
 import { CalendarDataProvider } from "@/context/CalendarDataContext";
 import { ConsumablesProvider } from "@/context/ConsumablesContext";
+import { DigestProvider } from "@/context/DigestContext";
 import { DocumentsProvider } from "@/context/DocumentsContext";
 import { NotesProvider } from "@/context/NotesContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
@@ -44,19 +45,21 @@ export default function RootLayout() {
                 <ConsumablesProvider>
                   <DocumentsProvider>
                     <SafetyProvider>
-                      <StatusBar style="dark" />
-                      <Stack
-                        screenOptions={{
-                          headerShown: false,
-                          contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
-                        }}
-                      >
-                        <Stack.Screen name="(tabs)" />
-                        <Stack.Screen
-                          name="quick-create"
-                          options={{ presentation: "modal", animation: "slide_from_bottom" }}
-                        />
-                      </Stack>
+                      <DigestProvider>
+                        <StatusBar style="dark" />
+                        <Stack
+                          screenOptions={{
+                            headerShown: false,
+                            contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
+                          }}
+                        >
+                          <Stack.Screen name="(tabs)" />
+                          <Stack.Screen
+                            name="quick-create"
+                            options={{ presentation: "modal", animation: "slide_from_bottom" }}
+                          />
+                        </Stack>
+                      </DigestProvider>
                     </SafetyProvider>
                   </DocumentsProvider>
                 </ConsumablesProvider>

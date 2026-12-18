@@ -1,0 +1,150 @@
+/**
+ * Pure rules for Profile (#13): contact/emergency draft validation, avatar
+ * MIME/size/path helpers, and initials fallback. Zero runtime dependencies so
+ * it can be executed with Node.
+ */
+
+export const AVATAR_BUCKET = "avatars";
+export const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
+export const ALLOWED_AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+export interface ProfileDraftInput {
+  fullName: string;
+  email: string;
+  phone: string;
+  address: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+}
+
+export interface ProfilePayload {
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+}
+
+export type ProfileValidationResult =
+  | { ok: true; payload: ProfilePayload }
+  | { ok: false; error: string };
+
+function trimmedOrNull(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function isLikelyEmail(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+}
+
+export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidationResult {
+  const email = trimmedOrNull(draft.email);
+  if (email && !isLikelyEmail(email)) {
+    return { ok: false, error: "Enter a valid email address, or leave it blank." };
+  }
+
+  const emergencyContactName = trimmedOrNull(draft.emergencyContactName);
+  const emergencyContactPhone = trimmedOrNull(draft.emergencyContactPhone);
+  if ((emergencyContactName && !emergencyContactPhone) || (!emergencyContactName && emergencyContactPhone)) {
+    return {
+      ok: false,
+      error: "Enter both a name and phone for your emergency contact, or leave both blank.",
+    };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      full_name: trimmedOrNull(draft.fullName),
+      email,
+      phone: trimmedOrNull(draft.phone),
+      address: trimmedOrNull(draft.address),
+      emergency_contact_name: emergencyContactName,
+      emergency_contact_phone: emergencyContactPhone,
+    },
+  };
+}
+
+export interface ProfileLikeForDraft {
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+}
+
+/** Build the editable Profile draft from a row (falling back to the auth email). */
+export function buildProfileDraft(
+  row: ProfileLikeForDraft | null,
+  fallbackEmail: string | null = null,
+): ProfileDraftInput {
+  return {
+    fullName: row?.full_name ?? "",
+    email: row?.email ?? fallbackEmail ?? "",
+    phone: row?.phone ?? "",
+    address: row?.address ?? "",
+    emergencyContactName: row?.emergency_contact_name ?? "",
+    emergencyContactPhone: row?.emergency_contact_phone ?? "",
+  };
+}
+
+/** File extension for an allowed avatar image MIME type (null when unsupported). */
+export function getAvatarExtension(mimeType: string | null | undefined): string | null {
+  if (!mimeType) return null;
+  const normalized = mimeType.trim().toLowerCase();
+  if (normalized === "image/jpeg" || normalized === "image/jpg") return "jpg";
+  if (normalized === "image/png") return "png";
+  if (normalized === "image/webp") return "webp";
+  return null;
+}
+
+export function validateAvatarFile(file: {
+  mimeType?: string | null;
+  size?: number | null;
+}): { ok: true } | { ok: false; error: string } {
+  if (!getAvatarExtension(file.mimeType)) {
+    return { ok: false, error: "Choose a JPG, PNG, or WebP image." };
+  }
+  if (file.size != null && file.size <= 0) {
+    return { ok: false, error: "The selected image is empty." };
+  }
+  if (file.size != null && file.size > AVATAR_MAX_BYTES) {
+    return { ok: false, error: "Choose an image smaller than 5 MB." };
+  }
+  return { ok: true };
+}
+
+/** Owner-folder Storage path (`<userId>/avatar-<timestamp>.<ext>`) matching RLS. */
+export function buildAvatarStoragePath(
+  userId: string,
+  mimeType: string | null | undefined,
+  now: Date = new Date(),
+): string {
+  const owner = userId.trim();
+  if (owner.length === 0) throw new Error("A signed-in user is required to upload an avatar.");
+  const extension = getAvatarExtension(mimeType);
+  if (!extension) throw new Error("Choose a JPG, PNG, or WebP image.");
+  return `${owner}/avatar-${now.getTime()}.${extension}`;
+}
+
+/** Whether a stored `avatar_url` is a legacy external URL rather than a Storage path. */
+export function isExternalAvatarUrl(value: string): boolean {
+  return /^https?:\/\//i.test(value.trim());
+}
+
+/** Two-character initials fallback for the avatar circle. */
+export function getProfileInitials(name: string | null | undefined, email: string | null | undefined): string {
+  const trimmedName = (name ?? "").trim();
+  if (trimmedName.length > 0) {
+    const parts = trimmedName.split(/\s+/).filter((part) => part.length > 0);
+    if (parts.length >= 2) {
+      return `${parts[0]![0]!.toUpperCase()}${parts[1]![0]!.toUpperCase()}`;
+    }
+    return parts[0]!.slice(0, 2).toUpperCase();
+  }
+  const trimmedEmail = (email ?? "").trim();
+  return trimmedEmail.length > 0 ? trimmedEmail.slice(0, 2).toUpperCase() : "H";
+}

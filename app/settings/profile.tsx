@@ -1,26 +1,95 @@
-import { useState } from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import * as ImagePicker from "expo-image-picker";
 
-import { QuickToggleRow } from "@/components/quick-create/FormControls";
-import { Card, EmptyState, InlineError, ScreenHeader } from "@/components/ui";
+import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
+import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormControls";
+import { Card, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
+import { useSafety } from "@/context/SafetyContext";
+import { cn } from "@/lib/cn";
 import { goBackOr } from "@/lib/navigation";
+import {
+  getProfileErrorMessage,
+  removeAvatarFile,
+  uploadAvatar,
+  type AvatarFileInput,
+  type ProfileUpdateInput,
+} from "@/lib/profile";
+import {
+  AVATAR_MAX_BYTES,
+  buildProfileDraft,
+  isExternalAvatarUrl,
+  validateAvatarFile,
+  validateProfileDraft,
+  type ProfileDraftInput,
+} from "@/lib/profileRules";
 import { hearthTokens } from "@/theme/tokens";
 
 /**
- * Profile sub-page (#13). Lives on the root Stack (tab bar hidden) and its
- * "< Settings" back link returns to Settings. The pet-care toggle persists
- * immediately to `home_profile.has_pets`; the remaining profile fields land in
- * [C10].
+ * Profile sub-page (#13): avatar upload, contact fields, emergency default
+ * contact (synced with Safety & ICE Card), pet-care toggle, and Save Changes.
+ * Lives on the root Stack (hidden tab bar) with a "< Settings" back link.
  */
 export default function ProfileScreen() {
   const { user } = useAuth();
-  const { profile, updateHasPets } = useOnboarding();
+  const { profile: homeProfile, updateHasPets } = useOnboarding();
+  const {
+    profile,
+    loading,
+    refreshing,
+    error,
+    actionError,
+    clearActionError,
+    refresh,
+    saveProfile,
+  } = useSafety();
+
+  const fallbackEmail = user?.email ?? null;
+  const [draft, setDraft] = useState<ProfileDraftInput>(() =>
+    buildProfileDraft(null, fallbackEmail),
+  );
+  const [avatarFile, setAvatarFile] = useState<AvatarFileInput | null>(null);
+  const [avatarRemoved, setAvatarRemoved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savedNotice, setSavedNotice] = useState(false);
   const [savingPets, setSavingPets] = useState(false);
   const [petError, setPetError] = useState<string | null>(null);
 
-  const hasPets = profile?.has_pets ?? false;
+  const signedIn = user !== null;
+  const hasPets = homeProfile?.has_pets ?? false;
+  const showSpinner = loading && profile === null && !error;
+  const avatarPath = avatarRemoved ? null : (profile?.avatar_url ?? null);
+  const hasAvatarToRemove = Boolean(avatarFile) || Boolean(profile?.avatar_url && !avatarRemoved);
+
+  useEffect(() => {
+    if (!profile) return;
+    setDraft(buildProfileDraft(profile, fallbackEmail));
+  }, [
+    profile?.updated_at,
+    profile?.full_name,
+    profile?.email,
+    profile?.phone,
+    profile?.address,
+    profile?.emergency_contact_name,
+    profile?.emergency_contact_phone,
+    fallbackEmail,
+  ]);
+
+  const updateField = <K extends keyof ProfileDraftInput>(key: K, value: ProfileDraftInput[K]) => {
+    setDraft((current) => ({ ...current, [key]: value }));
+    setSavedNotice(false);
+  };
 
   const handleTogglePets = async (next: boolean) => {
     if (savingPets || !user) return;
@@ -28,12 +97,116 @@ export default function ProfileScreen() {
     setSavingPets(true);
     try {
       await updateHasPets(next);
-    } catch (error) {
+    } catch (toggleError) {
       setPetError(
-        error instanceof Error ? error.message : "Could not update your pet care setting.",
+        toggleError instanceof Error ? toggleError.message : "Could not update your pet care setting.",
       );
     } finally {
       setSavingPets(false);
+    }
+  };
+
+  const handlePickPhoto = async () => {
+    if (saving || !signedIn) return;
+    setFormError(null);
+    try {
+      if (Platform.OS !== "web") {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          setFormError("Allow photo access in your device settings to choose a profile photo.");
+          return;
+        }
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+      });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      if (!asset) return;
+      const mimeType = asset.mimeType ?? "image/jpeg";
+      const check = validateAvatarFile({ mimeType, size: asset.fileSize ?? null });
+      if (!check.ok) {
+        setFormError(check.error);
+        return;
+      }
+      setAvatarFile({ uri: asset.uri, mimeType, size: asset.fileSize ?? null });
+      setAvatarRemoved(false);
+      setSavedNotice(false);
+    } catch {
+      setFormError("Could not open your photo library. Please try again.");
+    }
+  };
+
+  const handleRemovePhoto = () => {
+    if (saving) return;
+    setAvatarFile(null);
+    if (profile?.avatar_url) setAvatarRemoved(true);
+    setFormError(null);
+    setSavedNotice(false);
+  };
+
+  const handleSave = async () => {
+    if (saving) return;
+    setFormError(null);
+    setSavedNotice(false);
+    const validated = validateProfileDraft(draft);
+    if (!validated.ok) {
+      setFormError(validated.error);
+      return;
+    }
+    if (!user) {
+      setFormError("Sign in to save your profile.");
+      return;
+    }
+
+    setSaving(true);
+    let uploadedPath: string | null = null;
+    try {
+      const previousAvatar = profile?.avatar_url ?? null;
+      let nextAvatarPath: string | null | undefined;
+      if (avatarFile) {
+        uploadedPath = await uploadAvatar(user.id, avatarFile);
+        nextAvatarPath = uploadedPath;
+      } else if (avatarRemoved) {
+        nextAvatarPath = null;
+      }
+
+      const patch: ProfileUpdateInput = { ...validated.payload };
+      if (nextAvatarPath !== undefined) patch.avatar_url = nextAvatarPath;
+      const updated = await saveProfile(patch);
+
+      if (
+        previousAvatar &&
+        previousAvatar !== updated.avatar_url &&
+        !isExternalAvatarUrl(previousAvatar)
+      ) {
+        try {
+          await removeAvatarFile(previousAvatar);
+        } catch {
+          // Best-effort cleanup; the profile row already points at the new state.
+        }
+      }
+
+      if (nextAvatarPath !== undefined) {
+        setAvatarFile(null);
+        setAvatarRemoved(false);
+      }
+      setDraft(buildProfileDraft(updated, fallbackEmail));
+      setSavedNotice(true);
+    } catch (saveError) {
+      if (uploadedPath) {
+        try {
+          await removeAvatarFile(uploadedPath);
+        } catch {
+          // Best-effort cleanup of the orphaned upload.
+        }
+      }
+      setFormError(getProfileErrorMessage(saveError));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -43,41 +216,201 @@ export default function ProfileScreen() {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-      >
-        <Card>
-          <View className="flex-row items-center justify-between">
-            <Text className="font-inter-semibold text-base text-text-primary">Pet care</Text>
-            {savingPets ? (
-              <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
-            ) : null}
-          </View>
-          <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-            Show a Pet care section on your Safety & ICE Card for feeding, medications, vet
-            contact, and hiding spots.
-          </Text>
-          <QuickToggleRow
-            label="I have pets"
-            description="Adds pet care notes to your Safety & ICE Card and PDF export."
-            value={hasPets}
-            onChange={(next) => void handleTogglePets(next)}
-            disabled={savingPets || !user}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void refresh()}
+            tintColor={hearthTokens.colors.primary}
+            colors={[hearthTokens.colors.primary]}
           />
-          <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-            {user
-              ? "You can turn this on anytime — saved pet care notes stay stored if you switch it off."
-              : "Sign in to change your pet care setting."}
+        }
+      >
+        {error ? (
+          <InlineError
+            message={error}
+            actionLabel="Retry"
+            onAction={() => void refresh()}
+            className="mb-3"
+          />
+        ) : null}
+        {actionError ? (
+          <InlineError message={actionError} onDismiss={clearActionError} className="mb-3" />
+        ) : null}
+        {!signedIn ? (
+          <Text className="mb-3 font-inter-regular text-sm text-text-secondary">
+            You are viewing a guest preview. Sign in to save your profile and photo.
           </Text>
-          {petError ? <InlineError message={petError} className="mt-3" /> : null}
-        </Card>
+        ) : null}
+        {savedNotice ? (
+          <Text className="mb-3 font-inter-semibold text-sm text-success">
+            Profile saved — Safety & ICE Card updated.
+          </Text>
+        ) : null}
+        {formError ? (
+          <InlineError message={formError} onDismiss={() => setFormError(null)} className="mb-3" />
+        ) : null}
 
-        <EmptyState
-          icon="person-circle-outline"
-          title="Profile details"
-          description="Photo, name, email, phone, address, emergency default contact, and Save Changes land here in [C10]."
-          className="mt-2"
-        />
+        {showSpinner ? (
+          <View className="items-center py-10">
+            <ActivityIndicator color={hearthTokens.colors.primary} />
+          </View>
+        ) : (
+          <>
+            <Card>
+              <View className="items-center">
+                <ProfileAvatar
+                  avatarPath={avatarPath}
+                  previewUri={avatarFile?.uri ?? null}
+                  name={draft.fullName || profile?.full_name}
+                  email={draft.email || fallbackEmail}
+                  size={92}
+                />
+                <View className="mt-3 flex-row gap-2">
+                  <Pressable
+                    onPress={() => void handlePickPhoto()}
+                    disabled={saving || !signedIn}
+                    accessibilityRole="button"
+                    accessibilityLabel="Choose photo"
+                    className={cn(
+                      "rounded-xl border border-primary bg-surface px-4 py-2 active:opacity-80",
+                      (saving || !signedIn) && "opacity-60",
+                    )}
+                  >
+                    <Text className="font-inter-semibold text-sm text-primary">Choose photo</Text>
+                  </Pressable>
+                  {hasAvatarToRemove ? (
+                    <Pressable
+                      onPress={handleRemovePhoto}
+                      disabled={saving}
+                      accessibilityRole="button"
+                      accessibilityLabel="Remove photo"
+                      className="rounded-xl border border-border bg-surface px-4 py-2 active:opacity-80"
+                    >
+                      <Text className="font-inter-semibold text-sm text-text-secondary">
+                        Remove photo
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+                <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+                  JPG, PNG, or WebP up to {Math.round(AVATAR_MAX_BYTES / (1024 * 1024))} MB.
+                </Text>
+              </View>
+
+              <Text className="mt-5 font-inter-semibold text-base text-text-primary">
+                Contact details
+              </Text>
+              <QuickTextField
+                label="Full name"
+                value={draft.fullName}
+                onChangeText={(value) => updateField("fullName", value)}
+                placeholder="Your name"
+                editable={signedIn && !saving}
+              />
+              <QuickTextField
+                label="Email"
+                value={draft.email}
+                onChangeText={(value) => updateField("email", value)}
+                placeholder="you@example.com"
+                autoCapitalize="none"
+                editable={signedIn && !saving}
+              />
+              <QuickTextField
+                label="Phone"
+                value={draft.phone}
+                onChangeText={(value) => updateField("phone", value)}
+                placeholder="(555) 123-4567"
+                keyboardType="phone-pad"
+                editable={signedIn && !saving}
+              />
+              <QuickTextField
+                label="Address"
+                value={draft.address}
+                onChangeText={(value) => updateField("address", value)}
+                placeholder="123 Main St, Toronto, ON"
+                multiline
+                editable={signedIn && !saving}
+              />
+            </Card>
+
+            <Card className="mt-4">
+              <Text className="font-inter-semibold text-base text-text-primary">
+                Emergency default contact
+              </Text>
+              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                Used on your Safety & ICE Card when the card has no saved emergency contacts.
+                Saving a primary contact on the card updates this default too.
+              </Text>
+              <QuickTextField
+                label="Contact name"
+                value={draft.emergencyContactName}
+                onChangeText={(value) => updateField("emergencyContactName", value)}
+                placeholder="Name"
+                editable={signedIn && !saving}
+              />
+              <QuickTextField
+                label="Contact phone"
+                value={draft.emergencyContactPhone}
+                onChangeText={(value) => updateField("emergencyContactPhone", value)}
+                placeholder="(555) 123-4567"
+                keyboardType="phone-pad"
+                editable={signedIn && !saving}
+              />
+            </Card>
+
+            <Card className="mt-4">
+              <View className="flex-row items-center justify-between">
+                <Text className="font-inter-semibold text-base text-text-primary">Pet care</Text>
+                {savingPets ? (
+                  <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+                ) : null}
+              </View>
+              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                Show a Pet care section on your Safety & ICE Card for feeding, medications, vet
+                contact, and hiding spots.
+              </Text>
+              <QuickToggleRow
+                label="I have pets"
+                description="Adds pet care notes to your Safety & ICE Card and PDF export."
+                value={hasPets}
+                onChange={(next) => void handleTogglePets(next)}
+                disabled={savingPets || !user}
+              />
+              <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+                {user
+                  ? "You can turn this on anytime — saved pet care notes stay stored if you switch it off."
+                  : "Sign in to change your pet care setting."}
+              </Text>
+              {petError ? (
+                <InlineError message={petError} className="mt-3" onDismiss={() => setPetError(null)} />
+              ) : null}
+            </Card>
+
+            <Pressable
+              onPress={() => void handleSave()}
+              disabled={saving || !signedIn}
+              accessibilityRole="button"
+              accessibilityLabel="Save Changes"
+              className={cn(
+                "mt-5 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80",
+                (saving || !signedIn) && "opacity-70",
+              )}
+            >
+              {saving ? (
+                <ActivityIndicator color={hearthTokens.colors.surface} />
+              ) : (
+                <Text className="font-inter-semibold text-base text-white">Save Changes</Text>
+              )}
+            </Pressable>
+            <Text className="mt-2 text-center font-inter-regular text-xs text-text-secondary">
+              Profile changes sync to Settings and your Safety & ICE Card.
+            </Text>
+          </>
+        )}
       </ScrollView>
     </View>
   );
 }
+

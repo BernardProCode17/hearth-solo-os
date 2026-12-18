@@ -1,31 +1,22 @@
-import type { ComponentProps } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useState } from "react";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
-import { Badge, Card, ScreenHeader } from "@/components/ui";
+import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
+import {
+  SettingsCloudSyncCard,
+  SettingsSignOutCard,
+} from "@/components/settings/SettingsCloudSyncCard";
+import { SettingsDataSafetyCard } from "@/components/settings/SettingsDataSafetyCard";
+import { SettingsHomeSetupCard } from "@/components/settings/SettingsHomeSetupCard";
+import { SettingsPreferencesCard } from "@/components/settings/SettingsPreferencesCard";
+import { Card, InlineError, ScreenHeader } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
+import { useOnboarding } from "@/context/OnboardingContext";
+import { useSafety } from "@/context/SafetyContext";
 import { goBackOr } from "@/lib/navigation";
 import { hearthTokens } from "@/theme/tokens";
-
-type IoniconName = ComponentProps<typeof Ionicons>["name"];
-
-const SETTINGS_SECTIONS: { title: string; description: string; icon: IoniconName }[] = [
-  {
-    title: "Home Setup",
-    description: "Home type, laundry, and pets — editable here in [C3]/[C10].",
-    icon: "home-outline",
-  },
-  {
-    title: "Preferences",
-    description: "Quiet Hours, Default Energy, CAD currency, and Start of Week — [C10].",
-    icon: "options-outline",
-  },
-  {
-    title: "Data & Safety",
-    description: "Cloud Sync and Sign Out — [C10].",
-    icon: "cloud-upload-outline",
-  },
-];
 
 /**
  * Settings (#12). Lives on the root Stack so the bottom tab bar stays hidden,
@@ -33,53 +24,91 @@ const SETTINGS_SECTIONS: { title: string; description: string; icon: IoniconName
  * (Today or More), falling back to Today when deep-linked.
  */
 export default function SettingsScreen() {
+  const { user } = useAuth();
+  const { profile: homeProfile, updateHomeProfile } = useOnboarding();
+  const { profile, error, refresh } = useSafety();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const signedIn = user !== null;
+  const displayName = profile?.full_name?.trim() || user?.email || "Your profile";
+  const displayEmail = profile?.email ?? user?.email ?? "Add your contact details";
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
     <View className="flex-1 bg-surface-secondary">
       <ScreenHeader title="Settings" backLabel="Back" onBack={() => goBackOr("/today")} />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void handleRefresh()}
+            tintColor={hearthTokens.colors.primary}
+            colors={[hearthTokens.colors.primary]}
+          />
+        }
       >
-        <View className="gap-3">
-          <Card
-            onPress={() => router.push("/settings/profile")}
-            accessibilityLabel="Open profile"
-            className="flex-row items-center"
-          >
-            <View className="mr-3 h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
-              <Ionicons name="person-outline" size={22} color={hearthTokens.colors.primary} />
-            </View>
-            <View className="flex-1">
-              <Text className="font-inter-semibold text-base text-text-primary">Profile</Text>
-              <Text className="font-inter-regular text-sm text-text-secondary">
-                Name, contact, address, and emergency contact
-              </Text>
-            </View>
-            <Ionicons
-              name="chevron-forward"
-              size={18}
-              color={hearthTokens.colors.textSecondary}
-            />
-          </Card>
+        {error ? (
+          <InlineError
+            message={error}
+            actionLabel="Retry"
+            onAction={() => void handleRefresh()}
+            className="mb-3"
+          />
+        ) : null}
 
-          {SETTINGS_SECTIONS.map((section) => (
-            <Card key={section.title}>
-              <View className="flex-row items-center">
-                <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-surface-secondary">
-                  <Ionicons name={section.icon} size={18} color={hearthTokens.colors.textSecondary} />
-                </View>
-                <Text className="flex-1 font-inter-semibold text-base text-text-primary">
-                  {section.title}
-                </Text>
-                <Badge label="Soon" tone="neutral" />
-              </View>
-              <Text className="mt-2 font-inter-regular text-sm text-text-secondary">
-                {section.description}
-              </Text>
-            </Card>
-          ))}
-        </View>
+        <Card
+          onPress={() => router.push("/settings/profile")}
+          accessibilityLabel="Open profile"
+          className="flex-row items-center"
+        >
+          <ProfileAvatar
+            avatarPath={profile?.avatar_url}
+            name={profile?.full_name}
+            email={displayEmail}
+            size={48}
+          />
+          <View className="ml-3 flex-1">
+            <Text className="font-inter-semibold text-base text-text-primary" numberOfLines={1}>
+              {displayName}
+            </Text>
+            <Text className="font-inter-regular text-sm text-text-secondary" numberOfLines={1}>
+              {displayEmail}
+            </Text>
+            <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+              Profile, photo, and emergency contact
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={hearthTokens.colors.textSecondary} />
+        </Card>
+
+        <SettingsHomeSetupCard
+          homeProfile={homeProfile}
+          signedIn={signedIn}
+          onUpdate={updateHomeProfile}
+        />
+
+        <SettingsPreferencesCard
+          homeProfile={homeProfile}
+          signedIn={signedIn}
+          onUpdate={updateHomeProfile}
+        />
+
+        <SettingsDataSafetyCard profileEmail={profile?.email ?? user?.email ?? null} />
+
+        <SettingsCloudSyncCard />
+
+        <SettingsSignOutCard />
       </ScrollView>
     </View>
   );
