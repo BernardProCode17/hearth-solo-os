@@ -1,7 +1,7 @@
 # Hearth — Solo OS | Chunk State
 
 ## Current Focus
-[C5] Calendar & Agenda — Not Started
+[C6] Budget CAD — Not Started
 
 ## Completed Chunks
 - [C0] Repo & Tokens — Done
@@ -62,6 +62,14 @@
   - Plan — Tasks View (#7): energy filter + Today/Upcoming/Recurring segmented tabs with counts, shared TaskItem rows and toggles, per-segment empty states, pull-to-refresh, error banners
   - Verified: `npx tsc --noEmit` passes; temporary Node 24 script exercised `taskRules.ts` (date math + month-end/leap clamps, recurring advancement incl. overdue/future/null/none, completion transitions, case-normalized completed-today detection, Today/Upcoming/Recurring segments + energy filters + counts + sorting, labels; script deleted); `npx expo export --platform web` bundles all routes/tabs cleanly (temp output removed)
 
+- [C5] Calendar & Agenda — Done
+  - Files created/updated: `src/lib/calendarRules.ts`, `src/lib/calendarEvents.ts`, `src/lib/bills.ts`, `src/context/CalendarDataContext.tsx`, `src/components/plan/PlanTasksView.tsx`, `src/components/plan/CalendarGrid.tsx`, `src/components/plan/CalendarAgenda.tsx`, `src/components/plan/PlanCalendarView.tsx`, `app/(tabs)/plan.tsx` (Tasks/Calendar switcher shell), `app/_layout.tsx` (wraps `<Stack>` in `CalendarDataProvider`), `CONTRACTS.md`, `STATE.md`
+  - Pure calendar rules (`src/lib/calendarRules.ts`, zero runtime deps): month helpers (`shiftMonthKey` with year rollover, `daysInMonth`, `formatMonthTitle`, `getWeekdayLabels`), time helpers (`formatTimeLabel`, `getLocalDateFromTimestamp`), `collectCalendarItems` (tasks on `due_date`, events on local `starts_at` date, bills projected by clamped `due_day` for every month intersecting the visible range), `groupItemsByDate` (tasks → events → bills ordering), `getDotsForTypes` (unique `task,event,bill` order), `buildMonthCalendar` (5/6-week grid honoring Sunday/Monday start, leading/trailing adjacent-month cells with items), `findDayCell`, `getCalendarErrorMessage`
+  - Data access: `src/lib/calendarEvents.ts` (`fetchCalendarEvents`, `createCalendarEvent`, `updateCalendarEvent`, `deleteCalendarEvent` — user-scoped + row-verified, ready for [C7] New Event); `src/lib/bills.ts` (`fetchBills` read-only for [C5], mutations/Mark Paid in [C6])
+  - `CalendarDataProvider` / `useCalendarData()`: loads events + bills once onboarding is complete and a user is signed in; exposes `events`, `bills`, `loading`, `refreshing`, `error`, `actionError`, `clearActionError`, `refresh`, `createEvent`, `updateEvent`, `deleteEvent`; guest preview stays empty
+  - Plan tab (`app/(tabs)/plan.tsx`): segmented `Tasks` / `Calendar` switcher; Tasks View extracted unchanged into `PlanTasksView`; Calendar View (`PlanCalendarView`): month nav (`‹ Month Year ›` + "Back to today"), `CalendarGrid` (weekday header honoring `home_profile.week_starts_on` default `sunday`, accessible day buttons, today/selected/out-of-month styling, type-colored dot indicators, legend), selected-day `CalendarAgenda` (tasks via shared `TaskItem` + completion toggles, read-only event rows with all-day/time/location, bill rows with CAD amount, recurrence label, Paid/Due badge, "Nothing scheduled" empty state), adjacent-month day tap jumps months, pull-to-refresh refreshes tasks + calendar data, load/action error banners
+  - Verified: `npx tsc --noEmit` passes; temporary Node 24 script exercised `calendarRules.ts` — month grids (Dec 2026 Sun/Mon starts, Feb 2027 5-week Sun / 4-week Mon, Feb 28 clamping, Aug 2026 6-week), month shifting with year rollover, cross-month task/event/bill aggregation in leading/trailing cells (incl. Nov 30 & Jan 1–2 occurrences), unique bill ids across months, null due_date/due_day and invalid events excluded, dot indicators, day ordering and labels (script deleted); `npx expo export --platform web` bundles all tabs cleanly (temp output removed)
+
 ## Known Issues / Blockers
 - Migrations `001_initial_schema.sql` and `002_seed_idempotency.sql` have NOT been applied to a live Supabase project (no project/CLI configured here) — apply via Supabase SQL editor or `supabase db push` once a project exists. Without `002`, the seeder still diffs before inserting (sequential duplicates are prevented) but lacks the DB-level unique indexes for concurrent runs.
 - App fails fast at launch until `.env` defines `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (copy `.env.example`).
@@ -72,10 +80,12 @@
 - NativeWind `4.2.7` is the latest stable v4 (docs state SDK 57 support; v5 is still RC) — verified working on SDK 58 via `tsc` + web export; revisit when NativeWind v5 is stable.
 - Native runtime not exercised in this environment (no Android/iOS emulator) — target is Expo Go SDK 58 on Android; New Architecture + Worklets are handled automatically by `babel-preset-expo` / Reanimated 4.
 - Task create/edit/delete UI is not built yet: `useTasks()` exposes `createTask` / `updateTask` / `deleteTask` (typed against `Database` with row-return verification) for Quick Create [C7]; Today/Plan currently offer completion toggles only. Live authenticated CRUD + `task_logs` inserts were not exercised here (no session credentials in this environment).
-- Guest onboarding preview has no session, so Today/Plan show empty states; `NextBillSlot` is a placeholder until Budget wires the next bill in [C6].
+- Guest onboarding preview has no session, so Today/Plan (Tasks + Calendar) show empty states; `NextBillSlot` is a placeholder until Budget wires the next bill in [C6].
+- Calendar bills are projected purely from `budget_bills.due_day` (the schema has no due month): every month intersecting the visible grid range gets `min(due_day, daysInMonth)`, including `weekly`/`yearly`/`one_time` rows until [C6] refines bill scheduling. Multi-day events appear on their start date only. Event CRUD UI lands with Quick Create [C7]; event/bill rows in the agenda are read-only for now (task rows keep their completion toggle). Live authenticated calendar data was not exercised here (no session credentials in this environment).
+- `home_profile.week_starts_on` is read from `OnboardingContext.profile` when Month grid builds; changing it in Settings [C10] will need `OnboardingContext.refresh()` (or local state) to reflect immediately without re-sign-in.
 
 ## Next Step
-Start [C5] Calendar & Agenda — Plan Calendar View (#8): monthly grid with dot indicators plus an agenda list of tasks/events/bills, per PROJECT_SPEC.md/CONTRACTS.md.
+Start [C6] Budget CAD — Budget screen (#9): CAD summary card (Income/Spent/Remaining), Upcoming Bills with Mark Paid → green Paid badge, Recent Expenses, and wire the Today `NextBillSlot` to the next upcoming bill, per PROJECT_SPEC.md/CONTRACTS.md.
 
 ---
 
@@ -88,7 +98,7 @@ Start [C5] Calendar & Agenda — Plan Calendar View (#8): monthly grid with dot 
 | [C2] | Nav Shell & Design System | Done |
 | [C3] | Onboarding | Done |
 | [C4] | Tasks & Today | Done |
-| [C5] | Calendar & Agenda | Not Started |
+| [C5] | Calendar & Agenda | Done |
 | [C6] | Budget CAD | Not Started |
 | [C7] | Quick Create FAB | Not Started |
 | [C8] | Supplies & Notes | Not Started |
