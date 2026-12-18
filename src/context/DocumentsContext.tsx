@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -19,7 +20,20 @@ import {
   type DocumentCreateInput,
   type DocumentUpdateInput,
 } from "@/lib/documents";
-import type { DocumentRow } from "@/types/contracts";
+import {
+  getVaultSignedUrl,
+  removeVaultFile,
+  uploadVaultFile,
+  type VaultFileInput,
+} from "@/lib/vaultStorage";
+import type { DocumentRow, DocumentType } from "@/types/contracts";
+
+export interface UploadDocumentInput {
+  title: string;
+  doc_type: DocumentType;
+  notes?: string | null;
+  file: VaultFileInput;
+}
 
 export interface DocumentsContextValue {
   documents: DocumentRow[];
@@ -28,10 +42,16 @@ export interface DocumentsContextValue {
   error: string | null;
   actionError: string | null;
   clearActionError: () => void;
+  pendingIds: string[];
   refresh: () => Promise<void>;
   createDocument: (input: DocumentCreateInput) => Promise<DocumentRow>;
+  /** Upload a picked file to the private `vault` bucket, then insert metadata. */
+  uploadDocument: (input: UploadDocumentInput) => Promise<DocumentRow>;
   updateDocument: (documentId: string, patch: DocumentUpdateInput) => Promise<DocumentRow>;
+  /** Removes the stored object (if any) and the `documents` row. */
   deleteDocument: (documentId: string) => Promise<void>;
+  /** Short-lived signed URL for viewing a private Vault file. */
+  getDocumentSignedUrl: (documentId: string) => Promise<string>;
 }
 
 const DocumentsContext = createContext<DocumentsContextValue | undefined>(undefined);
@@ -46,6 +66,8 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
+  const pendingRef = useRef<Set<string>>(new Set());
 
   const ready = onboardingStatus === "complete" && user !== null;
 
@@ -101,6 +123,18 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     setActionError(null);
   }, []);
 
+  const setPending = useCallback((documentId: string, pending: boolean) => {
+    if (pending) {
+      pendingRef.current.add(documentId);
+      setPendingIds((current) =>
+        current.includes(documentId) ? current : [...current, documentId],
+      );
+    } else {
+      pendingRef.current.delete(documentId);
+      setPendingIds((current) => current.filter((id) => id !== documentId));
+    }
+  }, []);
+
   const createDocument = useCallback(
     async (input: DocumentCreateInput): Promise<DocumentRow> => {
       if (!user) throw new Error("Sign in to manage documents.");
@@ -109,6 +143,41 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
         const created = await createDocumentRequest(user.id, input);
         setDocuments((current) => [created, ...current]);
         return created;
+      } catch (mutationError) {
+        const message = getDocumentErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
+
+  const uploadDocument = useCallback(
+    async (input: UploadDocumentInput): Promise<DocumentRow> => {
+      if (!user) {
+        const message = "Sign in to manage documents.";
+        setActionError(message);
+        throw new Error(message);
+      }
+      setActionError(null);
+      try {
+        const uploaded = await uploadVaultFile(user.id, input.file);
+        try {
+          const created = await createDocumentRequest(user.id, {
+            title: input.title,
+            doc_type: input.doc_type,
+            notes: input.notes ?? null,
+            storage_path: uploaded.storage_path,
+            mime_type: uploaded.mime_type,
+            size_bytes: uploaded.size_bytes,
+          });
+          setDocuments((current) => [created, ...current]);
+          return created;
+        } catch (insertError) {
+          // Compensation: drop the uploaded object if the row insert failed.
+          await removeVaultFile(uploaded.storage_path).catch(() => undefined);
+          throw insertError;
+        }
       } catch (mutationError) {
         const message = getDocumentErrorMessage(mutationError);
         setActionError(message);
@@ -139,18 +208,61 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
 
   const deleteDocument = useCallback(
     async (documentId: string): Promise<void> => {
-      if (!user) throw new Error("Sign in to manage documents.");
+      if (!user) {
+        const message = "Sign in to manage documents.";
+        setActionError(message);
+        throw new Error(message);
+      }
+      if (pendingRef.current.has(documentId)) return;
+
+      const target = documents.find((doc) => doc.id === documentId);
+      if (!target) {
+        const message = "Document not found or already deleted.";
+        setActionError(message);
+        throw new Error(message);
+      }
+
       setActionError(null);
+      setPending(documentId, true);
       try {
+        await removeVaultFile(target.storage_path);
         await deleteDocumentRequest(user.id, documentId);
         setDocuments((current) => current.filter((doc) => doc.id !== documentId));
       } catch (mutationError) {
         const message = getDocumentErrorMessage(mutationError);
         setActionError(message);
         throw new Error(message);
+      } finally {
+        setPending(documentId, false);
       }
     },
-    [user],
+    [user, documents, setPending],
+  );
+
+  const getDocumentSignedUrl = useCallback(
+    async (documentId: string): Promise<string> => {
+      if (!user) {
+        const message = "Sign in to open documents.";
+        setActionError(message);
+        throw new Error(message);
+      }
+      const target = documents.find((doc) => doc.id === documentId);
+      if (!target) {
+        const message = "Document not found.";
+        setActionError(message);
+        throw new Error(message);
+      }
+
+      setActionError(null);
+      try {
+        return await getVaultSignedUrl(target.storage_path);
+      } catch (mutationError) {
+        const message = getDocumentErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user, documents],
   );
 
   const value = useMemo<DocumentsContextValue>(
@@ -161,10 +273,13 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       error,
       actionError,
       clearActionError,
+      pendingIds,
       refresh,
       createDocument,
+      uploadDocument,
       updateDocument,
       deleteDocument,
+      getDocumentSignedUrl,
     }),
     [
       documents,
@@ -173,10 +288,13 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       error,
       actionError,
       clearActionError,
+      pendingIds,
       refresh,
       createDocument,
+      uploadDocument,
       updateDocument,
       deleteDocument,
+      getDocumentSignedUrl,
     ],
   );
 

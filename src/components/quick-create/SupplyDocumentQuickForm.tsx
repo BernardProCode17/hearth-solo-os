@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Text } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import * as DocumentPicker from "expo-document-picker";
 
 import {
   QuickChoiceRow,
@@ -17,6 +19,9 @@ import {
   validateSupplyDraft,
   type SupplyDocumentMode,
 } from "@/lib/quickCreateRules";
+import { formatFileSize } from "@/lib/vaultRules";
+import type { VaultFileInput } from "@/lib/vaultStorage";
+import { hearthTokens } from "@/theme/tokens";
 import type { DocumentType } from "@/types/contracts";
 
 const MODE_OPTIONS: { value: SupplyDocumentMode; label: string }[] = [
@@ -48,7 +53,7 @@ export function SupplyDocumentQuickForm({
   onSaved,
 }: SupplyDocumentQuickFormProps) {
   const { createConsumable } = useConsumables();
-  const { createDocument } = useDocuments();
+  const { createDocument, uploadDocument } = useDocuments();
 
   const [mode, setMode] = useState<SupplyDocumentMode>(initialMode);
   const [name, setName] = useState("");
@@ -58,8 +63,30 @@ export function SupplyDocumentQuickForm({
   const [restockThreshold, setRestockThreshold] = useState("1");
   const [docType, setDocType] = useState<DocumentType>("other");
   const [notes, setNotes] = useState("");
+  const [pickedFile, setPickedFile] = useState<VaultFileInput | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const handlePickFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "*/*",
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled) return;
+      const asset = result.assets[0];
+      if (!asset) return;
+      setPickedFile({
+        uri: asset.uri,
+        name: asset.name,
+        mimeType: asset.mimeType ?? null,
+        size: asset.size ?? null,
+      });
+    } catch {
+      setFormError("Could not open the file picker. Please try again.");
+    }
+  };
 
   const handleSave = async () => {
     if (saving) return;
@@ -100,7 +127,16 @@ export function SupplyDocumentQuickForm({
     setFormError(null);
     setSaving(true);
     try {
-      await createDocument(result.payload);
+      if (pickedFile) {
+        await uploadDocument({
+          title: result.payload.title,
+          doc_type: result.payload.doc_type,
+          notes: result.payload.notes,
+          file: pickedFile,
+        });
+      } else {
+        await createDocument(result.payload);
+      }
       onSaved();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Could not save the document.");
@@ -181,8 +217,58 @@ export function SupplyDocumentQuickForm({
             multiline
           />
 
+          <Text className="mt-3 font-inter-medium text-sm text-text-secondary">File</Text>
+          {pickedFile ? (
+            <View className="mt-1.5 flex-row items-center rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
+              <Ionicons
+                name="document-attach-outline"
+                size={18}
+                color={hearthTokens.colors.primary}
+              />
+              <View className="ml-2 flex-1">
+                <Text
+                  className="font-inter-semibold text-sm text-text-primary"
+                  numberOfLines={1}
+                >
+                  {pickedFile.name}
+                </Text>
+                <Text className="font-inter-regular text-xs text-text-secondary">
+                  {formatFileSize(pickedFile.size ?? null) ?? "Selected"}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setPickedFile(null)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Remove selected file"
+                className="active:opacity-70"
+              >
+                <Ionicons
+                  name="close-circle"
+                  size={18}
+                  color={hearthTokens.colors.textSecondary}
+                />
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              onPress={handlePickFile}
+              accessibilityRole="button"
+              accessibilityLabel="Choose file"
+              className="mt-1.5 flex-row items-center justify-center rounded-xl border border-primary bg-primary-soft px-4 py-2.5 active:opacity-80"
+            >
+              <Ionicons
+                name="cloud-upload-outline"
+                size={16}
+                color={hearthTokens.colors.primary}
+              />
+              <Text className="ml-1.5 font-inter-semibold text-sm text-primary">Choose file</Text>
+            </Pressable>
+          )}
+
           <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
-            File upload arrives with Vault in [C9] — this saves the document details now.
+            Files upload to your private Vault bucket. Without a file, details are saved for
+            later.
           </Text>
 
           <QuickSaveButton label="Save document" saving={saving} onPress={handleSave} />

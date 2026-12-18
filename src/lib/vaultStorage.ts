@@ -1,0 +1,90 @@
+import { supabase } from "@/lib/supabase";
+import { buildVaultStoragePath, isPendingStoragePath } from "@/lib/vaultRules";
+
+/**
+ * Private Vault Storage operations (`vault` bucket, per-user folder RLS from
+ * `004_vault_storage.sql`): upload bytes from a picked file, resolve short-lived
+ * signed URLs for viewing, and remove stored objects on delete.
+ */
+
+export const VAULT_BUCKET = "vault";
+
+export interface VaultFileInput {
+  uri: string;
+  name: string;
+  mimeType?: string | null;
+  size?: number | null;
+}
+
+export interface UploadedVaultFile {
+  storage_path: string;
+  mime_type: string;
+  size_bytes: number | null;
+}
+
+export async function uploadVaultFile(
+  userId: string,
+  file: VaultFileInput,
+): Promise<UploadedVaultFile> {
+  const storagePath = buildVaultStoragePath(userId, file.name);
+  const contentType =
+    file.mimeType && file.mimeType.trim().length > 0
+      ? file.mimeType
+      : "application/octet-stream";
+
+  let bytes: ArrayBuffer;
+  try {
+    const response = await fetch(file.uri);
+    bytes = await response.arrayBuffer();
+  } catch {
+    throw new Error("Could not read the selected file. Please try again.");
+  }
+
+  if (bytes.byteLength === 0) {
+    throw new Error("The selected file is empty.");
+  }
+
+  const { error } = await supabase.storage
+    .from(VAULT_BUCKET)
+    .upload(storagePath, bytes, { contentType, upsert: false });
+
+  if (error) {
+    throw new Error(error.message || "Could not upload the file to your Vault.");
+  }
+
+  return {
+    storage_path: storagePath,
+    mime_type: contentType,
+    size_bytes: file.size ?? bytes.byteLength,
+  };
+}
+
+export async function getVaultSignedUrl(storagePath: string, expiresIn = 60): Promise<string> {
+  if (isPendingStoragePath(storagePath)) {
+    throw new Error("No file uploaded for this document yet.");
+  }
+  const { data, error } = await supabase.storage
+    .from(VAULT_BUCKET)
+    .createSignedUrl(storagePath, expiresIn);
+
+  if (error || !data) {
+    throw new Error(error?.message ?? "Could not create a link for this document.");
+  }
+  return data.signedUrl;
+}
+
+export async function removeVaultFile(storagePath: string): Promise<void> {
+  if (isPendingStoragePath(storagePath)) return;
+  const { error } = await supabase.storage.from(VAULT_BUCKET).remove([storagePath]);
+  if (error) {
+    throw new Error(error.message || "Could not remove the stored file.");
+  }
+}
+
+export function getVaultErrorMessage(error: unknown): string {
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim().length > 0) return message;
+  }
+  return "Something went wrong with your Vault. Please try again.";
+}

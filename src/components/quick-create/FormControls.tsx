@@ -14,7 +14,7 @@ export type QuickTextFieldProps = {
   value: string;
   onChangeText: (value: string) => void;
   placeholder?: string;
-  keyboardType?: "default" | "decimal-pad" | "number-pad";
+  keyboardType?: "default" | "decimal-pad" | "number-pad" | "phone-pad";
   multiline?: boolean;
   required?: boolean;
   autoCapitalize?: "none" | "sentences" | "words";

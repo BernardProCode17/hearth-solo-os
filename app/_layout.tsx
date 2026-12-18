@@ -17,6 +17,7 @@ import { ConsumablesProvider } from "@/context/ConsumablesContext";
 import { DocumentsProvider } from "@/context/DocumentsContext";
 import { NotesProvider } from "@/context/NotesContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
+import { SafetyProvider } from "@/context/SafetyContext";
 import { TasksProvider } from "@/context/TasksContext";
 import { hearthTokens } from "@/theme/tokens";
 
@@ -42,19 +43,21 @@ export default function RootLayout() {
               <NotesProvider>
                 <ConsumablesProvider>
                   <DocumentsProvider>
-                    <StatusBar style="dark" />
-                    <Stack
-                      screenOptions={{
-                        headerShown: false,
-                        contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
-                      }}
-                    >
-                      <Stack.Screen name="(tabs)" />
-                      <Stack.Screen
-                        name="quick-create"
-                        options={{ presentation: "modal", animation: "slide_from_bottom" }}
-                      />
-                    </Stack>
+                    <SafetyProvider>
+                      <StatusBar style="dark" />
+                      <Stack
+                        screenOptions={{
+                          headerShown: false,
+                          contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
+                        }}
+                      >
+                        <Stack.Screen name="(tabs)" />
+                        <Stack.Screen
+                          name="quick-create"
+                          options={{ presentation: "modal", animation: "slide_from_bottom" }}
+                        />
+                      </Stack>
+                    </SafetyProvider>
                   </DocumentsProvider>
                 </ConsumablesProvider>
               </NotesProvider>
