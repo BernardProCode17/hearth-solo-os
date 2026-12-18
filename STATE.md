@@ -5,10 +5,12 @@
 
 ## Completed Chunks
 - [C0] Repo & Tokens — Done
-  - Files created/updated: `package.json`, `app.json`, `babel.config.js`, `metro.config.js`, `tsconfig.json`, `global.css`, `nativewind-env.d.ts`, `.gitignore`, `app/_layout.tsx`, `app/index.tsx` (placeholder), `src/theme/tokens.ts`, `src/lib/formatCAD.ts`
+  - Files created/updated: `package.json`, `app.json`, `babel.config.js`, `metro.config.js`, `tsconfig.json`, `tailwind.config.js`, `global.css`, `nativewind-env.d.ts`, `.gitignore`, `app/_layout.tsx`, `app/index.tsx` (placeholder), `src/theme/tokens.ts`, `src/lib/formatCAD.ts`
   - Stack: Expo SDK 52 + TypeScript (strict) + Expo Router + NativeWind v4 (tailwindcss 3)
   - Inter font loaded (400/500/600/700 via `@expo-google-fonts/inter`) in root layout
-  - Hearth color tokens defined in `global.css` `@theme` + `src/theme/tokens.ts`
+  - Hearth colors and Inter font family defined in `tailwind.config.js` under `theme.extend`
+  - `global.css` contains only Tailwind v3 directives; Tailwind v4 `@theme` syntax is not used
+  - Hearth color and typography values mirrored in `src/theme/tokens.ts`
   - `formatCAD(amount)` helper added (en-CA, currency CAD)
   - `npx tsc --noEmit` passes
 
