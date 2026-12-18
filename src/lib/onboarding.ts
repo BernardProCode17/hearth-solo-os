@@ -129,12 +129,17 @@ export async function completeOnboarding(
 
   await seedStarterData(userId, selection);
 
-  const { error: completeError } = await supabase
+  const { data: updated, error: completeError } = await supabase
     .from("home_profile")
     .update({ onboarding_completed: true })
-    .eq("user_id", userId);
+    .eq("user_id", userId)
+    .select("user_id, onboarding_completed")
+    .maybeSingle();
 
   if (completeError) throw completeError;
+  if (!updated || updated.onboarding_completed !== true) {
+    throw new Error("Your home setup was saved but could not be finalized. Please try again.");
+  }
 }
 
 /** Normalize unknown thrown values into a user-facing message. */

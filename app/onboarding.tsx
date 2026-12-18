@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EmptyState, ScreenHeader, SelectableCard } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useOnboarding } from "@/context/OnboardingContext";
 import { completeOnboarding, getOnboardingErrorMessage } from "@/lib/onboarding";
 import { cn } from "@/lib/cn";
 import { hearthTokens } from "@/theme/tokens";
@@ -103,6 +104,7 @@ const PET_SPECIES: PetSpecies[] = ["Cat", "Dog", "Other"];
  */
 export default function OnboardingScreen() {
   const { user, initializing } = useAuth();
+  const { markCompleted } = useOnboarding();
   const insets = useSafeAreaInsets();
 
   const [step, setStep] = useState(1);
@@ -126,23 +128,24 @@ export default function OnboardingScreen() {
     );
   }
 
-  if (!user) {
+  if (!user && !__DEV__) {
     return (
       <View className="flex-1 bg-surface-secondary">
         <ScreenHeader title="Home Setup" />
         <EmptyState
           icon="lock-closed-outline"
           title="Sign in to save your setup"
-          description="Home Setup saves to your Hearth account and no session is active yet. You can head to Today in the meantime."
-          actionLabel="Go to Today"
-          onAction={() => router.replace("/today")}
+          description="Home Setup saves to your Hearth account. Sign in or create an account to run the 3-step wizard and seed your starter tasks and supplies."
+          actionLabel="Sign in"
+          onAction={() => router.replace("/sign-in")}
           className="flex-1"
         />
       </View>
     );
   }
 
-  const userId = user.id;
+  // Reachable without a session only in `__DEV__` (guest preview from /sign-in).
+  const isGuestPreview = !user;
 
   const handleAddPet = () => {
     const trimmedName = petName.trim();
@@ -172,13 +175,21 @@ export default function OnboardingScreen() {
     setSubmitting(true);
     setErrorMessage(null);
 
+    if (!user) {
+      // Dev-only guest preview: the production path returns the sign-in state above.
+      markCompleted();
+      router.replace("/today");
+      return;
+    }
+
     try {
-      await completeOnboarding(userId, {
+      await completeOnboarding(user.id, {
         homeType,
         laundrySetup,
         hasPets,
         pets: hasPets ? pets : [],
       });
+      markCompleted();
       router.replace("/today");
     } catch (error) {
       setErrorMessage(getOnboardingErrorMessage(error));
@@ -381,6 +392,15 @@ export default function OnboardingScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {isGuestPreview ? (
+            <View className="mb-4 flex-row items-start rounded-xl border border-warning bg-[#FEF3C7] px-3 py-2.5">
+              <Ionicons name="construct-outline" size={16} color={hearthTokens.colors.warning} />
+              <Text className="ml-2 flex-1 font-inter-medium text-xs text-warning">
+                Dev preview — selections won&apos;t be saved to Supabase. Sign in to persist your
+                home setup.
+              </Text>
+            </View>
+          ) : null}
           {step === 1 ? renderHomeTypeStep() : null}
           {step === 2 ? renderLaundryStep() : null}
           {step === 3 ? renderPetsStep() : null}

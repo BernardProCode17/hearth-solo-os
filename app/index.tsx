@@ -1,58 +1,51 @@
-import { useEffect, useState } from "react";
-import { View } from "react-native";
-import { Redirect } from "expo-router";
+import { Pressable, Text, View } from "react-native";
+import { Redirect, router, type Href } from "expo-router";
 
-import { useAuth } from "@/context/AuthContext";
-import { fetchHomeProfile } from "@/lib/onboarding";
-
-type GateState = "checking" | "onboarding" | "today";
+import { EmptyState } from "@/components/ui";
+import { useOnboarding } from "@/context/OnboardingContext";
 
 /**
- * Entry route: signed-in users who have not finished Home Setup go to
- * Onboarding (#1); everyone else lands on Today (#2). Signed-out sessions keep
- * the Today fallback until the sign-in screen exists.
+ * Entry route: signed-out → /sign-in, signed-in with incomplete Home Setup
+ * (no home_profile row or onboarding_completed = false) → /onboarding,
+ * complete → /today. Query failures surface a retry state instead of
+ * silently landing on Today.
  */
 export default function Index() {
-  const { user, initializing } = useAuth();
-  const [gate, setGate] = useState<GateState>("checking");
+  const { status, errorMessage, refresh } = useOnboarding();
 
-  useEffect(() => {
-    let active = true;
-
-    if (initializing) {
-      setGate("checking");
-      return () => {
-        active = false;
-      };
-    }
-
-    if (!user) {
-      setGate("today");
-      return () => {
-        active = false;
-      };
-    }
-
-    setGate("checking");
-    fetchHomeProfile(user.id)
-      .then((profile) => {
-        if (!active) return;
-        setGate(profile && !profile.onboarding_completed ? "onboarding" : "today");
-      })
-      .catch(() => {
-        if (!active) return;
-        setGate("today");
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [initializing, user]);
-
-  if (gate === "checking") {
+  if (status === "loading") {
     return <View className="flex-1 bg-surface-secondary" />;
   }
 
-  return <Redirect href={gate === "onboarding" ? "/onboarding" : "/today"} />;
+  if (status === "error") {
+    return (
+      <View className="flex-1 items-center justify-center bg-surface-secondary px-6">
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Couldn't check your home setup"
+          description={
+            errorMessage ??
+            "We couldn't reach your Hearth account. Check your connection and try again."
+          }
+          actionLabel="Try again"
+          onAction={refresh}
+        />
+        <Pressable
+          onPress={() => router.replace("/today")}
+          accessibilityRole="button"
+          accessibilityLabel="Continue to Today"
+          hitSlop={8}
+          className="active:opacity-70"
+        >
+          <Text className="font-inter-medium text-sm text-text-secondary">Continue to Today</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const href: Href =
+    status === "signed-out" ? "/sign-in" : status === "incomplete" ? "/onboarding" : "/today";
+
+  return <Redirect href={href} />;
 }
 

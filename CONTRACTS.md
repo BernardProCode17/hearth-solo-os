@@ -204,7 +204,8 @@ Route paths are part of this contract — do not rename without updating screens
 4. `Budget` (`/budget`) — Budget screen
 5. `More` (`/more`) — More hub; top-right Settings gear → `/settings`
 
-### Stack Routes (7) — root Stack, outside `(tabs)` so the bottom tab bar is hidden
+### Stack Routes (8) — root Stack, outside `(tabs)` so the bottom tab bar is hidden
+- `SignIn` (`/sign-in`) — auth gate (email sign-in / create account via `AuthContext`); not a feature screen; `__DEV__` builds show a "Preview onboarding" link to `/onboarding`
 - `Onboarding` (`/onboarding`) — Onboarding Home Setup
 - `Supplies` (`/supplies`) — Supplies screen; top-left `< More` back link → `/more`
 - `Vault` (`/vault`) — Vault screen; top-left `< More` back link → `/more`
@@ -213,7 +214,7 @@ Route paths are part of this contract — do not rename without updating screens
 - `Settings` (`/settings`) — Settings screen; top-left `< Back` arrow returns to the previous screen (Today or More); bottom tab bar hidden
 - `Profile` (`/settings/profile`) — Profile sub-page; top-left `< Settings` back link → `/settings`; bottom tab bar hidden
 
-`/` redirects to `/today`. Back links use `router.back()` when history exists and fall back to a sensible route when deep-linked (`src/lib/navigation.ts`).
+`/` is the app gate (`app/index.tsx` + `src/context/OnboardingContext.tsx`): signed-out → `/sign-in`; signed-in with no `home_profile` row or `onboarding_completed = false` → `/onboarding`; signed-in and complete → `/today`; gate query errors show a retry state instead of falling back silently. `(tabs)/_layout.tsx` repeats the guard (`incomplete` → `/onboarding`, `signed-out` → `/sign-in` outside `__DEV__`) so restarts/deep links on `/today` cannot bypass onboarding. Back links use `router.back()` when history exists and fall back to a sensible route when deep-linked (`src/lib/navigation.ts`).
 
 ---
 
@@ -240,10 +241,13 @@ Route paths are part of this contract — do not rename without updating screens
 - All auth methods resolve to the Supabase `AuthError` on failure, `null` on success; screens never import Supabase auth directly.
 
 ### Onboarding & starter seeder — `src/lib/onboarding.ts` + `src/lib/onboardingSeedPlan.ts`
-- `completeOnboarding(userId, selection)` upserts `home_profile` on `user_id` (`home_type`, `laundry_setup`, `has_pets`, `pets`), runs the starter seeder, then sets `onboarding_completed = true` last (failed seeds stay re-runnable).
+- `completeOnboarding(userId, selection)` upserts `home_profile` on `user_id` (`home_type`, `laundry_setup`, `has_pets`, `pets`), runs the starter seeder, then sets `onboarding_completed = true` last and verifies the updated row returned `onboarding_completed = true` (failed seeds stay re-runnable).
 - `buildStarterSeedPlan(selection)` is pure and builds the starter tasks (`is_seeded = true`, `category` set, `due_date` offset from onboarding day) and `consumables` matching home type, laundry setup, and pet species; plans are deduped by normalized title/name.
 - Seeding is idempotent: each run reads existing seeded task titles (`is_seeded = true`) and consumable names, inserts only the diff via `computeMissingStarterRows`, and re-diffs on a `23505` duplicate conflict. Migration `002_seed_idempotency.sql` backs this at the DB level (partial unique seeded task title, unique consumable name per user).
-- `app/index.tsx` routes signed-in users with `onboarding_completed = false` to `/onboarding`, otherwise `/today`; the wizard replaces to `/today` on success. No session/sign-in route is added by this contract (screens requiring a user show a sign-in-required state).
+- Gate — `OnboardingProvider` / `useOnboarding()` (`src/context/OnboardingContext.tsx`) wraps `fetchHomeProfile(user.id)` and exposes `status: loading | signed-out | incomplete | complete | error`, `profile`, `errorMessage`, `refresh()`, `markCompleted()`. `incomplete` covers both a missing `home_profile` row and `onboarding_completed = false`.
+- Routing — `app/index.tsx`: signed-out → `/sign-in`, `incomplete` → `/onboarding`, `complete` → `/today`, `error` → retry UI with a "Continue to Today" fallback. `app/(tabs)/_layout.tsx`: `incomplete` → `/onboarding`, `signed-out` → `/sign-in` (except `__DEV__`).
+- Auth gate — `app/sign-in.tsx` uses `useAuth().signInWithEmail` / `signUpWithEmail`; after sign-in the root gate decides onboarding vs Today. `__DEV__` only: "Preview onboarding" pushes `/onboarding`, where the wizard runs without a session (banner shown) and Finish skips Supabase and replaces to `/today`. Production builds show a sign-in-required state instead.
+- Completion — `app/onboarding.tsx` calls `completeOnboarding`, then `markCompleted()` (context) and `router.replace("/today")`.
 
 ---
 

@@ -1,0 +1,219 @@
+import { useState } from "react";
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Redirect, router } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { ScreenHeader } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
+import { cn } from "@/lib/cn";
+import { hearthTokens } from "@/theme/tokens";
+
+type AuthMode = "sign-in" | "sign-up";
+
+/**
+ * Auth gate (stack route, not one of the 13 feature screens). Uses the
+ * existing AuthContext email methods; once signed in, `app/index.tsx` routes to
+ * /onboarding when home_profile.onboarding_completed is false, else /today.
+ */
+export default function SignInScreen() {
+  const { user, initializing, signInWithEmail, signUpWithEmail } = useAuth();
+  const insets = useSafeAreaInsets();
+
+  const [mode, setMode] = useState<AuthMode>("sign-in");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  if (!initializing && user) {
+    return <Redirect href="/" />;
+  }
+
+  const handleToggleMode = () => {
+    if (submitting) return;
+    setMode((current) => (current === "sign-in" ? "sign-up" : "sign-in"));
+    setErrorMessage(null);
+    setInfoMessage(null);
+  };
+
+  const handleSubmit = async () => {
+    if (submitting) return;
+
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail.includes("@")) {
+      setErrorMessage("Enter a valid email address.");
+      return;
+    }
+    if (password.length < 6) {
+      setErrorMessage("Password must be at least 6 characters.");
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMessage(null);
+    setInfoMessage(null);
+
+    const authError =
+      mode === "sign-in"
+        ? await signInWithEmail(trimmedEmail, password)
+        : await signUpWithEmail(trimmedEmail, password);
+
+    if (authError) {
+      setErrorMessage(authError.message);
+      setSubmitting(false);
+      return;
+    }
+
+    if (mode === "sign-up") {
+      setInfoMessage(
+        "Account created. If email confirmation is enabled, check your inbox and then sign in.",
+      );
+    }
+    setSubmitting(false);
+  };
+
+  return (
+    <View className="flex-1 bg-surface-secondary">
+      <ScreenHeader title="Sign in" />
+      <KeyboardAvoidingView
+        className="flex-1"
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingTop: 20,
+            paddingBottom: insets.bottom + 24,
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Text className="font-inter-semibold text-xl text-text-primary">
+            {mode === "sign-in" ? "Welcome to Hearth" : "Create your Hearth account"}
+          </Text>
+          <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
+            Sign in to save your home setup and keep tasks, supplies, and bills in sync.
+          </Text>
+
+          {errorMessage ? (
+            <View className="mt-4 flex-row items-start rounded-xl border border-error bg-[#FEE2E2] px-3 py-2.5">
+              <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
+              <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">
+                {errorMessage}
+              </Text>
+            </View>
+          ) : null}
+
+          {infoMessage ? (
+            <View className="mt-4 flex-row items-start rounded-xl border border-primary bg-primary-soft px-3 py-2.5">
+              <Ionicons
+                name="information-circle-outline"
+                size={18}
+                color={hearthTokens.colors.primary}
+              />
+              <Text className="ml-2 flex-1 font-inter-medium text-sm text-primary">
+                {infoMessage}
+              </Text>
+            </View>
+          ) : null}
+
+          <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
+            <Text className="font-inter-medium text-sm text-text-secondary">Email</Text>
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="you@example.com"
+              placeholderTextColor={hearthTokens.colors.textSecondary}
+              accessibilityLabel="Email"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="next"
+              className="mt-2 rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary"
+            />
+
+            <Text className="mt-3 font-inter-medium text-sm text-text-secondary">Password</Text>
+            <TextInput
+              value={password}
+              onChangeText={setPassword}
+              placeholder={mode === "sign-in" ? "Your password" : "At least 6 characters"}
+              placeholderTextColor={hearthTokens.colors.textSecondary}
+              accessibilityLabel="Password"
+              secureTextEntry
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={handleSubmit}
+              className="mt-2 rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary"
+            />
+
+            <Pressable
+              onPress={handleSubmit}
+              disabled={submitting}
+              accessibilityRole="button"
+              accessibilityLabel={mode === "sign-in" ? "Sign in" : "Create account"}
+              className={cn(
+                "mt-4 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80",
+                submitting && "opacity-70",
+              )}
+            >
+              {submitting ? (
+                <ActivityIndicator color={hearthTokens.colors.surface} />
+              ) : (
+                <Text className="font-inter-semibold text-base text-white">
+                  {mode === "sign-in" ? "Sign in" : "Create account"}
+                </Text>
+              )}
+            </Pressable>
+
+            <Pressable
+              onPress={handleToggleMode}
+              disabled={submitting}
+              accessibilityRole="button"
+              className="mt-1 items-center px-2 py-2.5 active:opacity-70"
+            >
+              <Text className="font-inter-medium text-sm text-primary">
+                {mode === "sign-in"
+                  ? "New to Hearth? Create an account"
+                  : "Already have an account? Sign in"}
+              </Text>
+            </Pressable>
+          </View>
+
+          {__DEV__ ? (
+            <View className="mt-8 rounded-2xl border border-border bg-surface p-4">
+              <Text className="font-inter-semibold text-sm text-text-secondary">Dev tools</Text>
+              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                Walk through the 3-step Home Setup without an account. Nothing is saved to
+                Supabase.
+              </Text>
+              <Pressable
+                onPress={() => router.push("/onboarding")}
+                accessibilityRole="button"
+                accessibilityLabel="Preview onboarding without an account"
+                className="mt-3 flex-row items-center justify-center rounded-xl border border-primary bg-primary-soft px-4 py-2.5 active:opacity-80"
+              >
+                <Ionicons name="construct-outline" size={16} color={hearthTokens.colors.primary} />
+                <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
+                  Preview onboarding
+                </Text>
+              </Pressable>
+            </View>
+          ) : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}

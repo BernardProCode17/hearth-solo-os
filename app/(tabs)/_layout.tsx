@@ -1,9 +1,11 @@
 import type { ComponentProps } from "react";
 import type { ColorValue, OpaqueColorValue } from "react-native";
-import { Tabs } from "expo-router";
+import { View } from "react-native";
+import { Redirect, Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { QuickCreateButton } from "@/components/navigation/QuickCreateButton";
+import { useOnboarding } from "@/context/OnboardingContext";
 import { hearthTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -34,6 +36,22 @@ function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
 }
 
 export default function TabsLayout() {
+  const { status } = useOnboarding();
+
+  if (status === "loading") {
+    return <View className="flex-1 bg-surface-secondary" />;
+  }
+
+  if (status === "incomplete") {
+    return <Redirect href="/onboarding" />;
+  }
+
+  // Signed-out sessions are bounced to sign-in outside dev; `__DEV__` keeps the
+  // guest onboarding preview able to land on Today after finishing the wizard.
+  if (status === "signed-out" && !__DEV__) {
+    return <Redirect href="/sign-in" />;
+  }
+
   return (
     <Tabs
       screenOptions={{
