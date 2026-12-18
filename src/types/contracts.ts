@@ -1,0 +1,307 @@
+/**
+ * Hearth — Solo OS | Data contracts
+ *
+ * Mirrors `supabase/migrations/001_initial_schema.sql` and `CONTRACTS.md`.
+ * Every table is owned by a single user and scoped by RLS (`auth.uid() = user_id`).
+ *
+ * Shared contract rule: never rename tables, columns, or enums without
+ * updating CONTRACTS.md and this file first.
+ */
+
+// ============================================================
+// Enums (mirror SQL CHECK constraints)
+// ============================================================
+
+export type EnergyLevel = "low" | "medium" | "high";
+export type TaskRecurrence = "none" | "daily" | "weekly" | "monthly";
+export type BillRecurrence = "one_time" | "weekly" | "monthly" | "yearly";
+export type HomeType = "apartment" | "condo" | "house" | "townhouse" | "other";
+export type LaundrySetup = "in_unit" | "in_building" | "shared_laundromat" | "none";
+export type WeekStart = "sunday" | "monday";
+export type DocumentType =
+  | "id"
+  | "lease"
+  | "insurance"
+  | "medical"
+  | "pet"
+  | "warranty"
+  | "tax"
+  | "other";
+export type CurrencyCode = "CAD";
+
+// ============================================================
+// Shared primitives
+// ============================================================
+
+/** ISO-8601 timestamp string, e.g. "2026-12-17T14:30:00+00:00". */
+export type IsoTimestamp = string;
+/** ISO-8601 date string, e.g. "2026-12-17". */
+export type IsoDate = string;
+/** Postgres `time without time zone`, e.g. "22:00:00". */
+export type IsoTime = string;
+
+/** Columns present on every table. */
+export interface BaseRow {
+  id: string;
+  user_id: string;
+  created_at: IsoTimestamp;
+  updated_at: IsoTimestamp;
+}
+
+/** Columns every client supplies on insert; `user_id` is required, the rest are server defaults. */
+export interface BaseInsert {
+  user_id: string;
+  id?: string;
+  created_at?: IsoTimestamp;
+  updated_at?: IsoTimestamp;
+}
+
+/** Fields a client may patch on any table; identity and ownership are immutable. */
+export type BaseUpdate = { updated_at?: IsoTimestamp };
+
+/** Element shape of `emergency_card.emergency_contacts` (jsonb array). */
+export interface EmergencyContact {
+  name: string;
+  relationship: string | null;
+  phone: string;
+  is_primary: boolean;
+}
+
+/** Element shape of `home_profile.pets` (jsonb array). */
+export interface PetInfo {
+  name: string;
+  species: string;
+  care_notes: string | null;
+}
+
+// ============================================================
+// profiles
+// ============================================================
+
+export interface ProfileFields {
+  full_name: string | null;
+  email: string | null;
+  phone: string | null;
+  address: string | null;
+  avatar_url: string | null;
+  emergency_contact_name: string | null;
+  emergency_contact_phone: string | null;
+}
+export interface ProfileRow extends BaseRow, ProfileFields {}
+export type ProfileInsert = BaseInsert & Partial<ProfileFields>;
+export type ProfileUpdate = BaseUpdate & Partial<ProfileFields>;
+
+// ============================================================
+// home_profile
+// ============================================================
+
+export interface HomeProfileFields {
+  home_type: HomeType;
+  laundry_setup: LaundrySetup;
+  has_pets: boolean;
+  pets: PetInfo[];
+  quiet_hours_start: IsoTime | null;
+  quiet_hours_end: IsoTime | null;
+  default_energy: EnergyLevel;
+  currency: CurrencyCode;
+  week_starts_on: WeekStart;
+  onboarding_completed: boolean;
+}
+export interface HomeProfileRow extends BaseRow, HomeProfileFields {}
+export type HomeProfileInsert = BaseInsert & Partial<HomeProfileFields>;
+export type HomeProfileUpdate = BaseUpdate & Partial<HomeProfileFields>;
+
+// ============================================================
+// tasks
+// ============================================================
+
+export interface TaskFields {
+  title: string;
+  notes: string | null;
+  energy_level: EnergyLevel;
+  recurrence: TaskRecurrence;
+  due_date: IsoDate | null;
+  due_time: IsoTime | null;
+  completed: boolean;
+  completed_at: IsoTimestamp | null;
+  category: string | null;
+  is_seeded: boolean;
+}
+export interface TaskRow extends BaseRow, TaskFields {}
+export type TaskInsert = BaseInsert & Partial<Omit<TaskFields, "title">> & { title: string };
+export type TaskUpdate = BaseUpdate & Partial<TaskFields>;
+
+// ============================================================
+// task_logs
+// ============================================================
+
+export interface TaskLogFields {
+  task_id: string;
+  completed_at: IsoTimestamp;
+  energy_level: EnergyLevel | null;
+  note: string | null;
+}
+export interface TaskLogRow extends BaseRow, TaskLogFields {}
+export type TaskLogInsert = BaseInsert &
+  Partial<Omit<TaskLogFields, "task_id">> & { task_id: string };
+export type TaskLogUpdate = BaseUpdate & Partial<TaskLogFields>;
+
+// ============================================================
+// calendar_events
+// ============================================================
+
+export interface CalendarEventFields {
+  title: string;
+  notes: string | null;
+  starts_at: IsoTimestamp;
+  ends_at: IsoTimestamp | null;
+  all_day: boolean;
+  location: string | null;
+}
+export interface CalendarEventRow extends BaseRow, CalendarEventFields {}
+export type CalendarEventInsert = BaseInsert &
+  Partial<Omit<CalendarEventFields, "title" | "starts_at">> & {
+    title: string;
+    starts_at: IsoTimestamp;
+  };
+export type CalendarEventUpdate = BaseUpdate & Partial<CalendarEventFields>;
+
+// ============================================================
+// budget_bills
+// ============================================================
+
+export interface BudgetBillFields {
+  name: string;
+  amount: number;
+  due_day: number | null;
+  category: string | null;
+  recurrence: BillRecurrence;
+  is_paid: boolean;
+  last_paid_at: IsoTimestamp | null;
+  currency: CurrencyCode;
+  notes: string | null;
+}
+export interface BudgetBillRow extends BaseRow, BudgetBillFields {}
+export type BudgetBillInsert = BaseInsert &
+  Partial<Omit<BudgetBillFields, "name" | "amount">> & { name: string; amount: number };
+export type BudgetBillUpdate = BaseUpdate & Partial<BudgetBillFields>;
+
+// ============================================================
+// expenses
+// ============================================================
+
+export interface ExpenseFields {
+  bill_id: string | null;
+  title: string;
+  amount: number;
+  category: string | null;
+  spent_on: IsoDate;
+  note: string | null;
+}
+export interface ExpenseRow extends BaseRow, ExpenseFields {}
+export type ExpenseInsert = BaseInsert &
+  Partial<Omit<ExpenseFields, "title" | "amount">> & { title: string; amount: number };
+export type ExpenseUpdate = BaseUpdate & Partial<ExpenseFields>;
+
+// ============================================================
+// notes
+// ============================================================
+
+export interface NoteFields {
+  title: string;
+  body: string;
+  pinned: boolean;
+}
+export interface NoteRow extends BaseRow, NoteFields {}
+export type NoteInsert = BaseInsert & Partial<Omit<NoteFields, "title">> & { title: string };
+export type NoteUpdate = BaseUpdate & Partial<NoteFields>;
+
+// ============================================================
+// consumables
+// ============================================================
+
+export interface ConsumableFields {
+  name: string;
+  category: string | null;
+  quantity: number;
+  unit: string | null;
+  restock_threshold: number;
+  last_restocked_at: IsoTimestamp | null;
+}
+export interface ConsumableRow extends BaseRow, ConsumableFields {}
+export type ConsumableInsert = BaseInsert &
+  Partial<Omit<ConsumableFields, "name">> & { name: string };
+export type ConsumableUpdate = BaseUpdate & Partial<ConsumableFields>;
+
+// ============================================================
+// documents
+// ============================================================
+
+export interface DocumentFields {
+  title: string;
+  doc_type: DocumentType;
+  storage_path: string;
+  mime_type: string | null;
+  size_bytes: number | null;
+  notes: string | null;
+}
+export interface DocumentRow extends BaseRow, DocumentFields {}
+export type DocumentInsert = BaseInsert &
+  Partial<Omit<DocumentFields, "title" | "storage_path">> & {
+    title: string;
+    storage_path: string;
+  };
+export type DocumentUpdate = BaseUpdate & Partial<DocumentFields>;
+
+// ============================================================
+// emergency_card
+// ============================================================
+
+export interface EmergencyCardFields {
+  blood_type: string | null;
+  allergies: string | null;
+  medical_conditions: string | null;
+  medications: string | null;
+  emergency_contacts: EmergencyContact[];
+  pet_care_notes: string | null;
+  entry_notes: string | null;
+}
+export interface EmergencyCardRow extends BaseRow, EmergencyCardFields {}
+export type EmergencyCardInsert = BaseInsert & Partial<EmergencyCardFields>;
+export type EmergencyCardUpdate = BaseUpdate & Partial<EmergencyCardFields>;
+
+// ============================================================
+// Table map
+// ============================================================
+
+export interface TableContracts {
+  profiles: { Row: ProfileRow; Insert: ProfileInsert; Update: ProfileUpdate };
+  home_profile: {
+    Row: HomeProfileRow;
+    Insert: HomeProfileInsert;
+    Update: HomeProfileUpdate;
+  };
+  tasks: { Row: TaskRow; Insert: TaskInsert; Update: TaskUpdate };
+  task_logs: { Row: TaskLogRow; Insert: TaskLogInsert; Update: TaskLogUpdate };
+  calendar_events: {
+    Row: CalendarEventRow;
+    Insert: CalendarEventInsert;
+    Update: CalendarEventUpdate;
+  };
+  budget_bills: { Row: BudgetBillRow; Insert: BudgetBillInsert; Update: BudgetBillUpdate };
+  expenses: { Row: ExpenseRow; Insert: ExpenseInsert; Update: ExpenseUpdate };
+  notes: { Row: NoteRow; Insert: NoteInsert; Update: NoteUpdate };
+  consumables: { Row: ConsumableRow; Insert: ConsumableInsert; Update: ConsumableUpdate };
+  documents: { Row: DocumentRow; Insert: DocumentInsert; Update: DocumentUpdate };
+  emergency_card: {
+    Row: EmergencyCardRow;
+    Insert: EmergencyCardInsert;
+    Update: EmergencyCardUpdate;
+  };
+}
+
+export type TableName = keyof TableContracts;
+export type RowOf<T extends TableName> = TableContracts[T]["Row"];
+export type InsertOf<T extends TableName> = TableContracts[T]["Insert"];
+export type UpdateOf<T extends TableName> = TableContracts[T]["Update"];
+

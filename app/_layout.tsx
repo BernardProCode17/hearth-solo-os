@@ -10,6 +10,8 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 
+import { AuthProvider } from "@/context/AuthContext";
+
 export default function RootLayout() {
   const [fontsLoaded, fontsError] = useFonts({
     Inter_400Regular,
@@ -24,9 +26,10 @@ export default function RootLayout() {
   }
 
   return (
-    <>
+    <AuthProvider>
       <StatusBar style="dark" />
       <Stack screenOptions={{ headerShown: false }} />
-    </>
+    </AuthProvider>
   );
 }
+

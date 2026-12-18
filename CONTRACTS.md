@@ -23,6 +23,176 @@
 
 ---
 
+## Schema Contract
+
+Source of truth: `supabase/migrations/001_initial_schema.sql` ⇄ `src/types/contracts.ts` ⇄ this file.
+Every table has `id uuid PK default gen_random_uuid()`, `user_id uuid NOT NULL` (FK → `auth.users(id)` ON DELETE CASCADE),
+`created_at timestamptz NOT NULL default now()`, `updated_at timestamptz NOT NULL default now()` (maintained by `set_updated_at()` trigger), and a `user_id` index (for `profiles` / `home_profile` / `emergency_card` the UNIQUE constraint on `user_id` provides it).
+TS types mirror these as `*Fields` / `*Row` / `*Insert` / `*Update` in `src/types/contracts.ts`; `*Insert` requires `user_id` plus the fields listed as NOT NULL-without-default; `*Update` may patch any non-identity column.
+
+### Enums (SQL CHECK constraints ⇄ TS unions)
+- `EnergyLevel`: `low | medium | high`
+- `TaskRecurrence`: `none | daily | weekly | monthly`
+- `BillRecurrence`: `one_time | weekly | monthly | yearly`
+- `HomeType`: `apartment | condo | house | townhouse | other`
+- `LaundrySetup`: `in_unit | in_building | shared_laundromat | none`
+- `WeekStart`: `sunday | monday`
+- `DocumentType`: `id | lease | insurance | medical | pet | warranty | tax | other`
+- `CurrencyCode`: `CAD`
+
+### `profiles` (1 row per auth user)
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL UNIQUE, FK → `auth.users(id)` ON DELETE CASCADE |
+| `full_name` | `text` null |
+| `email` | `text` null |
+| `phone` | `text` null |
+| `address` | `text` null |
+| `avatar_url` | `text` null |
+| `emergency_contact_name` | `text` null |
+| `emergency_contact_phone` | `text` null |
+
+### `home_profile` (1 row per auth user)
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL UNIQUE, FK → `auth.users(id)` ON DELETE CASCADE |
+| `home_type` | `text` NOT NULL default `'apartment'`, CHECK `HomeType` |
+| `laundry_setup` | `text` NOT NULL default `'none'`, CHECK `LaundrySetup` |
+| `has_pets` | `boolean` NOT NULL default `false` |
+| `pets` | `jsonb` NOT NULL default `'[]'` — `PetInfo[]` (`{ name, species, care_notes }`) |
+| `quiet_hours_start` | `time` null |
+| `quiet_hours_end` | `time` null |
+| `default_energy` | `text` NOT NULL default `'medium'`, CHECK `EnergyLevel` |
+| `currency` | `text` NOT NULL default `'CAD'`, CHECK `'CAD'` |
+| `week_starts_on` | `text` NOT NULL default `'sunday'`, CHECK `WeekStart` |
+| `onboarding_completed` | `boolean` NOT NULL default `false` |
+
+### `tasks`
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL, FK → `auth.users(id)` ON DELETE CASCADE |
+| `title` | `text` NOT NULL |
+| `notes` | `text` null |
+| `energy_level` | `text` NOT NULL default `'medium'`, CHECK `EnergyLevel` |
+| `recurrence` | `text` NOT NULL default `'none'`, CHECK `TaskRecurrence` |
+| `due_date` | `date` null |
+| `due_time` | `time` null |
+| `completed` | `boolean` NOT NULL default `false` |
+| `completed_at` | `timestamptz` null |
+| `category` | `text` null |
+| `is_seeded` | `boolean` NOT NULL default `false` |
+
+Indexes: `(user_id, due_date)`, `(user_id, completed)`.
+
+### `task_logs`
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL, FK → `auth.users(id)` ON DELETE CASCADE |
+| `task_id` | `uuid` NOT NULL, FK → `tasks(id)` ON DELETE CASCADE |
+| `completed_at` | `timestamptz` NOT NULL default `now()` |
+| `energy_level` | `text` null, CHECK `EnergyLevel` |
+| `note` | `text` null |
+
+Indexes: `(user_id, task_id)`, `(user_id, completed_at desc)`.
+
+### `calendar_events`
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL, FK → `auth.users(id)` ON DELETE CASCADE |
+| `title` | `text` NOT NULL |
+| `notes` | `text` null |
+| `starts_at` | `timestamptz` NOT NULL |
+| `ends_at` | `timestamptz` null, CHECK `ends_at is null or ends_at >= starts_at` |
+| `all_day` | `boolean` NOT NULL default `false` |
+| `location` | `text` null |
+
+Index: `(user_id, starts_at)`.
+
+### `budget_bills`
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL, FK → `auth.users(id)` ON DELETE CASCADE |
+| `name` | `text` NOT NULL |
+| `amount` | `numeric(12,2)` NOT NULL default `0`, CHECK `>= 0` |
+| `due_day` | `integer` null, CHECK `1..31` |
+| `category` | `text` null |
+| `recurrence` | `text` NOT NULL default `'monthly'`, CHECK `BillRecurrence` |
+| `is_paid` | `boolean` NOT NULL default `false` |
+| `last_paid_at` | `timestamptz` null |
+| `currency` | `text` NOT NULL default `'CAD'`, CHECK `'CAD'` |
+| `notes` | `text` null |
+
+Index: `(user_id, due_day)`.
+
+### `expenses`
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL, FK → `auth.users(id)` ON DELETE CASCADE |
+| `bill_id` | `uuid` null, FK → `budget_bills(id)` ON DELETE SET NULL |
+| `title` | `text` NOT NULL |
+| `amount` | `numeric(12,2)` NOT NULL default `0`, CHECK `>= 0` |
+| `category` | `text` null |
+| `spent_on` | `date` NOT NULL default `current_date` |
+| `note` | `text` null |
+
+Indexes: `(user_id, spent_on desc)`, `(bill_id)`.
+
+### `notes`
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL, FK → `auth.users(id)` ON DELETE CASCADE |
+| `title` | `text` NOT NULL |
+| `body` | `text` NOT NULL default `''` |
+| `pinned` | `boolean` NOT NULL default `false` |
+
+Index: `(user_id, updated_at desc)`.
+
+### `consumables`
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL, FK → `auth.users(id)` ON DELETE CASCADE |
+| `name` | `text` NOT NULL |
+| `category` | `text` null |
+| `quantity` | `numeric(10,2)` NOT NULL default `0`, CHECK `>= 0` |
+| `unit` | `text` null |
+| `restock_threshold` | `numeric(10,2)` NOT NULL default `1`, CHECK `>= 0` |
+| `last_restocked_at` | `timestamptz` null |
+
+Index: `(user_id, quantity)`.
+
+### `documents`
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL, FK → `auth.users(id)` ON DELETE CASCADE |
+| `title` | `text` NOT NULL |
+| `doc_type` | `text` NOT NULL default `'other'`, CHECK `DocumentType` |
+| `storage_path` | `text` NOT NULL |
+| `mime_type` | `text` null |
+| `size_bytes` | `bigint` null, CHECK `>= 0` |
+| `notes` | `text` null |
+
+Index: `(user_id, doc_type)`. Vault file bucket + `storage.objects` policies are deferred to [C9].
+
+### `emergency_card` (1 row per auth user)
+| Column | Type & constraints |
+|---|---|
+| `user_id` | `uuid` NOT NULL UNIQUE, FK → `auth.users(id)` ON DELETE CASCADE |
+| `blood_type` | `text` null |
+| `allergies` | `text` null |
+| `medical_conditions` | `text` null |
+| `medications` | `text` null |
+| `emergency_contacts` | `jsonb` NOT NULL default `'[]'` — `EmergencyContact[]` (`{ name, relationship, phone, is_primary }`) |
+| `pet_care_notes` | `text` null |
+| `entry_notes` | `text` null |
+
+### RLS & provisioning rules
+- RLS is **enabled on all 11 tables**.
+- Policy set per table (role `authenticated`): `*_select_own` (`using auth.uid() = user_id`), `*_insert_own` (`with check auth.uid() = user_id`), `*_update_own` (`using` + `with check auth.uid() = user_id`), `*_delete_own` (`using auth.uid() = user_id`).
+- `handle_new_user()` trigger on `auth.users` insert auto-inserts one `profiles`, `home_profile`, and `emergency_card` row (`security definer`, `on conflict (user_id) do nothing`).
+- Client must still always send `user_id` on insert (no `default auth.uid()` in schema).
+
+---
+
 ## Navigation Routes
 
 ### Bottom Tab Routes (5)
@@ -40,6 +210,30 @@
 - `Notes` — Notes screen
 - `Settings` — Settings screen
 - `Profile` — Profile sub-page
+
+---
+
+## Client & Auth Contracts
+
+### Supabase client — `src/lib/supabase.ts`
+- Single shared client: `export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, ...)`
+- Auth options: `storage: AsyncStorage`, `autoRefreshToken: true`, `persistSession: true`, `detectSessionInUrl: false`
+- `AppState` listener toggles `startAutoRefresh()` / `stopAutoRefresh()` on foreground/background.
+- Imports `react-native-url-polyfill/auto` first; consumers always import `supabase` from `@/lib/supabase`.
+- Env vars (`.env`, template `.env.example`, read in `src/lib/env.ts`): `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`. Missing vars throw at module load.
+- Typed schema: `Database` in `src/types/database.ts`, built from `TableContracts` in `src/types/contracts.ts`.
+
+### Auth — `src/context/AuthContext.tsx`
+- `AuthProvider` wraps the app in `app/_layout.tsx`; `useAuth()` throws outside the provider.
+- `AuthContextValue`:
+  - `session: Session | null`
+  - `user: User | null` (`session?.user ?? null`)
+  - `initializing: boolean` (true until persisted session restored)
+  - `signInWithEmail(email, password): Promise<AuthError | null>`
+  - `signUpWithEmail(email, password): Promise<AuthError | null>`
+  - `signOut(): Promise<AuthError | null>`
+  - `resetPassword(email): Promise<AuthError | null>`
+- All auth methods resolve to the Supabase `AuthError` on failure, `null` on success; screens never import Supabase auth directly.
 
 ---
 
