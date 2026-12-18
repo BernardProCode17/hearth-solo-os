@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { ConsumableRow, ConsumableUpdate } from "@/types/contracts";
+import type { ConsumableRow, ConsumableUpdate, IsoTimestamp } from "@/types/contracts";
 
 /**
  * Consumables (supplies) data access: CRUD for inventory items. Quantity and
@@ -14,7 +14,10 @@ export interface ConsumableCreateInput {
   restock_threshold?: number;
 }
 
-export type ConsumableUpdateInput = Partial<ConsumableCreateInput>;
+export interface ConsumableUpdateInput extends Partial<ConsumableCreateInput> {
+  /** Stamped by tap-to-restock in Supplies (#4). */
+  last_restocked_at?: IsoTimestamp | null;
+}
 
 function normalizeName(name: string): string {
   const trimmed = name.trim();
@@ -84,6 +87,9 @@ export async function updateConsumable(
   if (patch.unit !== undefined) update.unit = patch.unit;
   if (patch.restock_threshold !== undefined) {
     update.restock_threshold = validateQuantity(patch.restock_threshold, "Restock threshold");
+  }
+  if (patch.last_restocked_at !== undefined) {
+    update.last_restocked_at = patch.last_restocked_at;
   }
 
   const { data, error } = await supabase

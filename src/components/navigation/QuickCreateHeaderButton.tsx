@@ -1,4 +1,4 @@
-import { Pressable } from "react-native";
+import { Pressable, Text } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, usePathname } from "expo-router";
 
@@ -6,17 +6,37 @@ import { getActivePlanView } from "@/lib/planViewStore";
 import { buildQuickCreateParams } from "@/lib/quickCreateRules";
 import { hearthTokens } from "@/theme/tokens";
 
+export type QuickCreateHeaderButtonProps = {
+  /** When set, renders a labelled `+ {label}` pill (e.g. Notes "+ New"). */
+  label?: string;
+};
+
 /**
- * Header "+" trigger for stack screens (Notes / Supplies / Vault) that opens
- * Quick Create with that route's suggested action.
+ * Header trigger for stack screens (Notes / Supplies / Vault) that opens Quick
+ * Create with that route's suggested action.
  */
-export function QuickCreateHeaderButton() {
+export function QuickCreateHeaderButton({ label }: QuickCreateHeaderButtonProps = {}) {
   const pathname = usePathname();
 
   const handlePress = () => {
     const params = buildQuickCreateParams(pathname, getActivePlanView());
     router.push({ pathname: "/quick-create", params });
   };
+
+  if (label) {
+    return (
+      <Pressable
+        onPress={handlePress}
+        accessibilityRole="button"
+        accessibilityLabel={`New ${label.toLowerCase()}`}
+        hitSlop={8}
+        className="flex-row items-center rounded-full bg-primary-soft px-3 py-1.5 active:opacity-80"
+      >
+        <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
+        <Text className="ml-0.5 font-inter-semibold text-sm text-primary">{label}</Text>
+      </Pressable>
+    );
+  }
 
   return (
     <Pressable

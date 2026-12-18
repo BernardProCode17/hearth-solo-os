@@ -1,7 +1,7 @@
 # Hearth — Solo OS | Chunk State
 
 ## Current Focus
-[C8] Supplies & Notes — Not Started
+[C9] Vault & Safety/ICE — Not Started
 
 ## Completed Chunks
 - [C0] Repo & Tokens — Done
@@ -91,6 +91,17 @@
   - Verified: `npx tsc --noEmit` passes; temporary Node 24 script exercised `quickCreateRules.ts` — suggestions for `/today`, `/plan` tasks/calendar, `/budget`, `/notes`, `/supplies`, `/vault`, `/more`, `/settings`, unknown + trailing-slash/query normalization, supply/doc mode mapping, `buildQuickCreateParams`, ordered action lists for every suggestion, param resolution fallbacks, all input parsers (dates incl. invalid calendar dates, times, currency/`$`/commas, decimals, whole numbers 1–31, local datetime combining, pending doc path), and **all 5 creation-path validators/payload builders** happy + failure cases (script deleted); `npx expo export --platform web` bundles all routes cleanly (temp output removed)
   - Manual test checklist: from Today tab + → the suggested action is pinned first; from Plan switch to Calendar then + → New Event suggested; Budget + → New Expense/Bill; Notes header + → New Note; Supplies + → Add Supply/Document (Supply); Vault + → Add Supply/Document with Document selected; More + → New Task. Save each path → sheet dismisses and item appears in Today/Plan/Budget/Calendar (notes/supplies/vault data live in their contexts for [C8]/[C9] screens)
 
+- [C8] Supplies & Notes — Done
+  - Files created/updated: `src/lib/supplyRules.ts`, `src/lib/noteRules.ts`, `src/lib/consumables.ts` (`last_restocked_at` in update), `src/context/ConsumablesContext.tsx` (`pendingIds`, `restockConsumable`, `consumeConsumable`), `src/components/navigation/QuickCreateHeaderButton.tsx` (optional `label` → `+ New` pill), `src/components/supplies/SupplyRow.tsx`, `src/components/notes/NoteCard.tsx`, `src/components/notes/NoteEditorCard.tsx`, `app/supplies.tsx`, `app/notes.tsx`, `app/(tabs)/more.tsx` (live badges), `CONTRACTS.md`, `STATE.md`
+  - Pure supply rules (`src/lib/supplyRules.ts`, zero runtime deps): `getSupplyStatus` (out `quantity <= 0` / low `quantity <= restock_threshold` / ok), `isLowStock`, `getRestockUpdate` (+1 rounded, `last_restocked_at = now`), `getConsumeUpdate` (one unit clamped at 0, timestamp untouched), `sortConsumablesForSupplies` (out → low → ok, then name/id), `countLowStock`, `formatQuantity`, `getLastRestockedLabel` (“Never restocked” / “Restocked today” / “Restocked Dec 16” + year)
+  - Consumables engine: update input supports `last_restocked_at`; context adds ref-guarded `pendingIds`, `restockConsumable()` (tap-to-restock) and `consumeConsumable()` (minus) updating the row locally on success and surfacing `actionError`
+  - Supplies screen (#4): `< More` header + Quick Create `+`; summary “N supplies · M need restock” + “Tap a supply to restock +1.”; `SupplyRow` (tinted quantity/unit box, name, Out/Low badge, category, restock threshold, last-restocked label) — main row press restocks +1, trailing `−` consumes one (disabled at 0); out → low → ok sorting; pull-to-refresh, loading + error banners, empty state
+  - Pure note rules (`src/lib/noteRules.ts`, zero runtime deps): `filterNotes` (case-insensitive token AND across title + body; empty query returns all), `sortNotesForDisplay` (pinned → updated_at desc → created_at desc → id), `selectNotes`, `getNoteExcerpt` (collapsed whitespace + ellipsis), `getNoteUpdatedLabel` (“Updated today” / “Updated Dec 15” + year)
+  - Notes screen (#10): `< More` header + `+ New` (`QuickCreateHeaderButton label="New"` → Quick Create suggested New Note); search field with clear + result count; `NoteCard` (pin icon, title, 2-line excerpt, updated label; body tap opens inline editor, trailing pin toggle); `NoteEditorCard` (title/body/pin → `updateNote`, two-step Delete confirm → `deleteNote`, Cancel); no-notes and no-results empty states (Clear search); pull-to-refresh + error banners
+  - More hub (#11): `SettingsGearButton` → `/settings` kept; live badges — Supplies warning `${lowCount} low` via `countLowStock`, Notes count, Vault count (`useDocuments`); Safety & ICE Card unchanged placeholder until [C9]; all sub-screens keep `< More` back links
+  - Verified: `npx tsc --noEmit` passes; temporary Node 24 script exercised `supplyRules.ts` + `noteRules.ts` — status thresholds (incl. threshold 0), restock (+1/rounding/timestamp) and consume (clamp at 0, timestamp kept) transitions incl. simulated low → restock → ok → consume → low, sorting out → low → ok + case-insensitive names, low-count, quantity formatting, last-restocked labels (null/today/date/prior year); note token search (case-insensitive multi-token AND across title+body, empty/whitespace query), pinned/updated sort + created/id tie-breaks, `selectNotes`, excerpts, updated labels (script deleted); `npx expo export --platform web` bundles all routes cleanly (temp output removed)
+  - Manual checklist: More shows live badges + gear → Settings; Supplies row tap restocks +1 (count updates, Low clears, “Restocked today”); minus consumes one (Low/Out badges appear & sort rises); Notes `+ New` → save → appears in list; search filters live; tap note → edit title/body/pin → Save; pin toggle on card; Delete → Keep/Delete note; all back links `< More`
+
 ## Known Issues / Blockers
 - Migrations `001_initial_schema.sql`, `002_seed_idempotency.sql`, and `003_budget_income.sql` have NOT been applied to a live Supabase project (no project/CLI configured here) — apply via Supabase SQL editor or `supabase db push` once a project exists. Without `002`, the seeder still diffs before inserting (sequential duplicates are prevented) but lacks the DB-level unique indexes for concurrent runs. Without `003`, `fetchHomeProfile` falls back to income `0` and saving income surfaces a Supabase column error via the Budget action banner.
 - App fails fast at launch until `.env` defines `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (copy `.env.example`).
@@ -100,16 +111,16 @@
 - `.expo/` (`types/router.d.ts`) and `expo-env.d.ts` are gitignored and generated by Expo CLI (`expo start` / `expo export`); typed routes now generate during export, so `npx tsc --noEmit` validates hrefs strictly when they exist.
 - NativeWind `4.2.7` is the latest stable v4 (docs state SDK 57 support; v5 is still RC) — verified working on SDK 58 via `tsc` + web export; revisit when NativeWind v5 is stable.
 - Native runtime not exercised in this environment (no Android/iOS emulator) — target is Expo Go SDK 58 on Android; New Architecture + Worklets are handled automatically by `babel-preset-expo` / Reanimated 4.
-- Quick Create [C7] now creates tasks, events, bills, expenses, notes, supplies, and document metadata; **edit/delete UI** for tasks/events/bills/expenses and the full Notes/Supplies/Vault screens remain pending. Live authenticated inserts/updates were not exercised here (no session credentials in this environment) — verified via typed `Database` CRUD + pure payload builders.
+- Notes CRUD (create via Quick Create/`+ New`, search/read, inline edit/pin, delete) and Supplies restock/consume are built; **edit/delete UI** for tasks/events/bills/expenses and the full Vault/Safety screens remain pending. Live authenticated inserts/updates were not exercised here (no session credentials in this environment) — verified via typed `Database` CRUD + pure rules/payload builders.
 - Guest onboarding preview has no session, so Today/Plan/Budget show empty states (`NextBillSlot` shows “No upcoming bills”, income Edit is hidden, Mark Paid/income saves surface a sign-in error) and Quick Create forms surface a sign-in error on save.
 - Calendar bills are projected purely from `budget_bills.due_day` (the schema has no due month): every month intersecting the visible grid range gets `min(due_day, daysInMonth)`, including `weekly`/`yearly`/`one_time` rows — the day-of-month projection is the C6 behavior. Multi-day events appear on their start date only. Event/bill rows in the agenda are read-only (task rows keep their completion toggle). Live authenticated calendar/budget data was not exercised here (no session credentials in this environment).
 - Mark Paid is one-way and not auto-reset monthly: `budget_bills.is_paid` stays `true` (with `last_paid_at`) until changed, so paid bills keep their green ✓ Paid badge, are skipped by Today's NextBillSlot, and show a green Calendar bill dot. A future chunk/settings reset (or editing) is needed before the next billing cycle.
 - Budget bill/expense creation now lives in Quick Create [C7] (`MoneyQuickForm` → `createBill` / `createExpense`), updating Budget, Today, and Calendar immediately; Budget itself still supports income editing + Mark Paid, and bill/expense edit/delete UI is pending. Live `markBillPaid`/inserts were not exercised here (no session credentials).
-- Quick Create "Add Document" is metadata-only: `storage_path` is a placeholder `pending/<timestamp>` until the Vault Storage bucket + upload flow lands in [C9]. Notes, Supplies, and Vault screens remain placeholders (C8/C9) but now expose a header `+` Quick Create trigger that matches their route suggestion; the underlying `useNotes` / `useConsumables` / `useDocuments` contexts already hold the created rows for those screens.
+- Quick Create "Add Document" is metadata-only: `storage_path` is a placeholder `pending/<timestamp>` until the Vault Storage bucket + upload flow lands in [C9]. Notes and Supplies screens are complete; Vault and Safety & ICE Card remain placeholders for [C9]. `useDocuments` already holds created document metadata for the Vault screen. Supplies low-stock rule is `quantity <= restock_threshold` (`Out` at `<= 0`), so seeded `1/1` supplies start as Low until restocked.
 - `home_profile.week_starts_on` is read from `OnboardingContext.profile` when Month grid builds; changing it in Settings [C10] will need `OnboardingContext.refresh()` (or local state) to reflect immediately without re-sign-in.
 
 ## Next Step
-Start [C8] Supplies & Notes — Supplies (#4) with tap-to-restock consumables + low-stock thresholds and Notes (#10) with searchable notes + `+ New`, built on the existing `useConsumables` / `useNotes` contexts and Quick Create header trigger, per PROJECT_SPEC.md/CONTRACTS.md.
+Start [C9] Vault & Safety/ICE — Vault (#5) with document list/search/add wired to `useDocuments` + Supabase Storage bucket/policies, and Safety & ICE Card (#6) with medical/allergies, emergency contacts, pet care, entry notes, and PDF export; keep `< More` back links consistent, per PROJECT_SPEC.md/CONTRACTS.md.
 
 ---
 
@@ -125,7 +136,7 @@ Start [C8] Supplies & Notes — Supplies (#4) with tap-to-restock consumables + 
 | [C5] | Calendar & Agenda | Done |
 | [C6] | Budget CAD | Done |
 | [C7] | Quick Create FAB | Done |
-| [C8] | Supplies & Notes | Not Started |
+| [C8] | Supplies & Notes | Done |
 | [C9] | Vault & Safety/ICE | Not Started |
 | [C10] | Settings, Profile & QA | Not Started |
 

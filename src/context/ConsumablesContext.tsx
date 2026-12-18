@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -19,6 +20,7 @@ import {
   type ConsumableCreateInput,
   type ConsumableUpdateInput,
 } from "@/lib/consumables";
+import { getConsumeUpdate, getRestockUpdate } from "@/lib/supplyRules";
 import type { ConsumableRow } from "@/types/contracts";
 
 export interface ConsumablesContextValue {
@@ -28,6 +30,7 @@ export interface ConsumablesContextValue {
   error: string | null;
   actionError: string | null;
   clearActionError: () => void;
+  pendingIds: string[];
   refresh: () => Promise<void>;
   createConsumable: (input: ConsumableCreateInput) => Promise<ConsumableRow>;
   updateConsumable: (
@@ -35,6 +38,10 @@ export interface ConsumablesContextValue {
     patch: ConsumableUpdateInput,
   ) => Promise<ConsumableRow>;
   deleteConsumable: (consumableId: string) => Promise<void>;
+  /** Tap-to-restock: +1 quantity with `last_restocked_at = now`. */
+  restockConsumable: (consumable: ConsumableRow) => Promise<ConsumableRow | null>;
+  /** Consume one unit (clamped at 0). */
+  consumeConsumable: (consumable: ConsumableRow) => Promise<ConsumableRow | null>;
 }
 
 const ConsumablesContext = createContext<ConsumablesContextValue | undefined>(undefined);
@@ -49,6 +56,8 @@ export function ConsumablesProvider({ children }: { children: ReactNode }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
+  const pendingRef = useRef<Set<string>>(new Set());
 
   const ready = onboardingStatus === "complete" && user !== null;
 
@@ -104,6 +113,18 @@ export function ConsumablesProvider({ children }: { children: ReactNode }) {
     setActionError(null);
   }, []);
 
+  const setPending = useCallback((consumableId: string, pending: boolean) => {
+    if (pending) {
+      pendingRef.current.add(consumableId);
+      setPendingIds((current) =>
+        current.includes(consumableId) ? current : [...current, consumableId],
+      );
+    } else {
+      pendingRef.current.delete(consumableId);
+      setPendingIds((current) => current.filter((id) => id !== consumableId));
+    }
+  }, []);
+
   const createConsumable = useCallback(
     async (input: ConsumableCreateInput): Promise<ConsumableRow> => {
       if (!user) throw new Error("Sign in to manage supplies.");
@@ -156,6 +177,64 @@ export function ConsumablesProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const restockConsumable = useCallback(
+    async (consumable: ConsumableRow): Promise<ConsumableRow | null> => {
+      if (!user) {
+        const message = "Sign in to manage supplies.";
+        setActionError(message);
+        throw new Error(message);
+      }
+      if (pendingRef.current.has(consumable.id)) return null;
+
+      setActionError(null);
+      setPending(consumable.id, true);
+      try {
+        const update = getRestockUpdate(consumable);
+        const updated = await updateConsumableRequest(user.id, consumable.id, update);
+        setConsumables((current) =>
+          current.map((item) => (item.id === updated.id ? updated : item)),
+        );
+        return updated;
+      } catch (mutationError) {
+        const message = getConsumableErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      } finally {
+        setPending(consumable.id, false);
+      }
+    },
+    [user, setPending],
+  );
+
+  const consumeConsumable = useCallback(
+    async (consumable: ConsumableRow): Promise<ConsumableRow | null> => {
+      if (!user) {
+        const message = "Sign in to manage supplies.";
+        setActionError(message);
+        throw new Error(message);
+      }
+      if (pendingRef.current.has(consumable.id)) return null;
+
+      setActionError(null);
+      setPending(consumable.id, true);
+      try {
+        const update = getConsumeUpdate(consumable);
+        const updated = await updateConsumableRequest(user.id, consumable.id, update);
+        setConsumables((current) =>
+          current.map((item) => (item.id === updated.id ? updated : item)),
+        );
+        return updated;
+      } catch (mutationError) {
+        const message = getConsumableErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      } finally {
+        setPending(consumable.id, false);
+      }
+    },
+    [user, setPending],
+  );
+
   const value = useMemo<ConsumablesContextValue>(
     () => ({
       consumables,
@@ -164,10 +243,13 @@ export function ConsumablesProvider({ children }: { children: ReactNode }) {
       error,
       actionError,
       clearActionError,
+      pendingIds,
       refresh,
       createConsumable,
       updateConsumable,
       deleteConsumable,
+      restockConsumable,
+      consumeConsumable,
     }),
     [
       consumables,
@@ -176,10 +258,13 @@ export function ConsumablesProvider({ children }: { children: ReactNode }) {
       error,
       actionError,
       clearActionError,
+      pendingIds,
       refresh,
       createConsumable,
       updateConsumable,
       deleteConsumable,
+      restockConsumable,
+      consumeConsumable,
     ],
   );
 
