@@ -5,6 +5,7 @@ import { Redirect, Tabs } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { QuickCreateButton } from "@/components/navigation/QuickCreateButton";
+import { EmptyState } from "@/components/ui";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { hearthTokens } from "@/theme/tokens";
 
@@ -36,10 +37,27 @@ function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
 }
 
 export default function TabsLayout() {
-  const { status } = useOnboarding();
+  const { status, errorMessage, refresh } = useOnboarding();
 
   if (status === "loading") {
     return <View className="flex-1 bg-surface-secondary" />;
+  }
+
+  if (status === "error") {
+    return (
+      <View className="flex-1 items-center justify-center bg-surface-secondary px-6">
+        <EmptyState
+          icon="cloud-offline-outline"
+          title="Couldn't check your home setup"
+          description={
+            errorMessage ??
+            "We couldn't reach your Hearth account. Check your connection and try again."
+          }
+          actionLabel="Try again"
+          onAction={refresh}
+        />
+      </View>
+    );
   }
 
   if (status === "incomplete") {

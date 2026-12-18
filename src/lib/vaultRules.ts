@@ -169,3 +169,58 @@ export function getDocumentUpdatedLabel(updatedAt: IsoTimestamp, todayIso: strin
   if (localDate === todayIso) return "Updated today";
   return `Updated ${formatShortDate(localDate, todayIso)}`;
 }
+
+/** Matches the private `vault` bucket file_size_limit (20 MB, migration 004). */
+export const VAULT_MAX_BYTES = 20 * 1024 * 1024;
+
+const VAULT_ALLOWED_MIME_TYPES: readonly string[] = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+  "text/plain",
+  "text/csv",
+  "text/rtf",
+  "application/rtf",
+  "application/msword",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.ms-excel",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.ms-powerpoint",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "application/zip",
+  "application/x-zip-compressed",
+  "application/octet-stream",
+];
+
+export function normalizeVaultMimeType(mimeType: string | null | undefined): string {
+  const normalized = (mimeType ?? "").trim().toLowerCase();
+  return normalized.length > 0 ? normalized : "application/octet-stream";
+}
+
+/**
+ * Validate a Vault upload before reading bytes: allow common home-document
+ * MIME types only (blocks HTML/SVG/JS/executable types) and enforce the 20 MB
+ * bucket limit up front.
+ */
+export function validateVaultFile(file: {
+  mimeType?: string | null;
+  size?: number | null;
+}): { ok: true; mimeType: string } | { ok: false; error: string } {
+  const mimeType = normalizeVaultMimeType(file.mimeType);
+  if (!VAULT_ALLOWED_MIME_TYPES.includes(mimeType)) {
+    return { ok: false, error: "Choose a PDF, image, text, Office, or ZIP file." };
+  }
+  if (file.size != null) {
+    if (!Number.isFinite(file.size) || file.size <= 0) {
+      return { ok: false, error: "The selected file is empty." };
+    }
+    if (file.size > VAULT_MAX_BYTES) {
+      return { ok: false, error: "Choose a file 20 MB or smaller." };
+    }
+  }
+  return { ok: true, mimeType };
+}

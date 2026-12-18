@@ -19,7 +19,7 @@ import {
   validateSupplyDraft,
   type SupplyDocumentMode,
 } from "@/lib/quickCreateRules";
-import { formatFileSize } from "@/lib/vaultRules";
+import { formatFileSize, validateVaultFile } from "@/lib/vaultRules";
 import type { VaultFileInput } from "@/lib/vaultStorage";
 import { hearthTokens } from "@/theme/tokens";
 import type { DocumentType } from "@/types/contracts";
@@ -77,10 +77,19 @@ export function SupplyDocumentQuickForm({
       if (result.canceled) return;
       const asset = result.assets[0];
       if (!asset) return;
+      const validation = validateVaultFile({
+        mimeType: asset.mimeType ?? null,
+        size: asset.size ?? null,
+      });
+      if (!validation.ok) {
+        setFormError(validation.error);
+        return;
+      }
+      setFormError(null);
       setPickedFile({
         uri: asset.uri,
         name: asset.name,
-        mimeType: asset.mimeType ?? null,
+        mimeType: validation.mimeType,
         size: asset.size ?? null,
       });
     } catch {

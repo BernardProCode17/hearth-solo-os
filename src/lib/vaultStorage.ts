@@ -1,5 +1,10 @@
 import { supabase } from "@/lib/supabase";
-import { buildVaultStoragePath, isPendingStoragePath } from "@/lib/vaultRules";
+import {
+  VAULT_MAX_BYTES,
+  buildVaultStoragePath,
+  isPendingStoragePath,
+  validateVaultFile,
+} from "@/lib/vaultRules";
 
 /**
  * Private Vault Storage operations (`vault` bucket, per-user folder RLS from
@@ -26,11 +31,13 @@ export async function uploadVaultFile(
   userId: string,
   file: VaultFileInput,
 ): Promise<UploadedVaultFile> {
+  const validation = validateVaultFile({ mimeType: file.mimeType, size: file.size });
+  if (!validation.ok) {
+    throw new Error(validation.error);
+  }
+
   const storagePath = buildVaultStoragePath(userId, file.name);
-  const contentType =
-    file.mimeType && file.mimeType.trim().length > 0
-      ? file.mimeType
-      : "application/octet-stream";
+  const contentType = validation.mimeType;
 
   let bytes: ArrayBuffer;
   try {
@@ -42,6 +49,9 @@ export async function uploadVaultFile(
 
   if (bytes.byteLength === 0) {
     throw new Error("The selected file is empty.");
+  }
+  if (bytes.byteLength > VAULT_MAX_BYTES) {
+    throw new Error("Choose a file 20 MB or smaller.");
   }
 
   const { error } = await supabase.storage
@@ -55,7 +65,7 @@ export async function uploadVaultFile(
   return {
     storage_path: storagePath,
     mime_type: contentType,
-    size_bytes: file.size ?? bytes.byteLength,
+    size_bytes: bytes.byteLength,
   };
 }
 
