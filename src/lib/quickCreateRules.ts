@@ -19,7 +19,8 @@ export type QuickCreateActionKey =
   | "event"
   | "expense_bill"
   | "note"
-  | "supply_document";
+  | "supply_document"
+  | "purchase";
 
 export type QuickActionPlanView = "tasks" | "calendar";
 export type SupplyDocumentMode = "supply" | "document";
@@ -30,6 +31,7 @@ export const QUICK_ACTION_ORDER: QuickCreateActionKey[] = [
   "expense_bill",
   "note",
   "supply_document",
+  "purchase",
 ];
 
 export const DOCUMENT_TYPE_OPTIONS: DocumentType[] = [

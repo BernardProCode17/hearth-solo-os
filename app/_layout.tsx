@@ -21,6 +21,7 @@ import { DigestProvider } from "@/context/DigestContext";
 import { DocumentsProvider } from "@/context/DocumentsContext";
 import { NotesProvider } from "@/context/NotesContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
+import { PurchasesProvider } from "@/context/PurchasesContext";
 import { SafetyProvider } from "@/context/SafetyContext";
 import { TasksProvider } from "@/context/TasksContext";
 import { hearthTokens } from "@/theme/tokens";
@@ -54,28 +55,30 @@ export default function RootLayout() {
                 <ConsumablesProvider>
                   <DocumentsProvider>
                     <SafetyProvider>
-                      <DigestProvider>
-                        <StatusBar style="dark" />
-                        <View className="flex-1">
-                          <Stack
-                            screenOptions={{
-                              headerShown: false,
-                              contentStyle: {
-                                backgroundColor: hearthTokens.colors.surfaceSecondary,
-                              },
-                            }}
-                          >
-                            <Stack.Screen name="(tabs)" />
-                            <Stack.Screen
-                              name="quick-create"
-                              options={{ presentation: "modal", animation: "slide_from_bottom" }}
-                            />
-                          </Stack>
-                          {!splashFinished ? (
-                            <HearthSplash ready onFinished={() => setSplashFinished(true)} />
-                          ) : null}
-                        </View>
-                      </DigestProvider>
+                      <PurchasesProvider>
+                        <DigestProvider>
+                          <StatusBar style="dark" />
+                          <View className="flex-1">
+                            <Stack
+                              screenOptions={{
+                                headerShown: false,
+                                contentStyle: {
+                                  backgroundColor: hearthTokens.colors.surfaceSecondary,
+                                },
+                              }}
+                            >
+                              <Stack.Screen name="(tabs)" />
+                              <Stack.Screen
+                                name="quick-create"
+                                options={{ presentation: "modal", animation: "slide_from_bottom" }}
+                              />
+                            </Stack>
+                            {!splashFinished ? (
+                              <HearthSplash ready onFinished={() => setSplashFinished(true)} />
+                            ) : null}
+                          </View>
+                        </DigestProvider>
+                      </PurchasesProvider>
                     </SafetyProvider>
                   </DocumentsProvider>
                 </ConsumablesProvider>

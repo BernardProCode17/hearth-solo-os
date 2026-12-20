@@ -9,7 +9,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EventQuickForm } from "@/components/quick-create/EventQuickForm";
@@ -48,6 +48,11 @@ const ACTION_META: Record<
     description: "Track a supply or home document",
     icon: "add-circle-outline",
   },
+  purchase: {
+    label: "Planned purchase",
+    description: "Add an item to your Buying list",
+    icon: "cart-outline",
+  },
 };
 
 function firstParam(value: string | string[] | undefined): string | undefined {
@@ -75,6 +80,22 @@ export function QuickCreateSheet() {
     goBackOr("/today");
   };
 
+  /** Planned purchase shortcut: closes the sheet and opens the Buying add modal. */
+  const openPurchaseShortcut = () => {
+    router.replace({
+      pathname: "/budget",
+      params: { section: "buying", add: String(Date.now()) },
+    });
+  };
+
+  const handleSelectAction = (key: QuickCreateActionKey) => {
+    if (key === "purchase") {
+      openPurchaseShortcut();
+      return;
+    }
+    setActiveAction(key);
+  };
+
   const renderForm = () => {
     if (!activeAction) return null;
     switch (activeAction) {
@@ -88,6 +109,9 @@ export function QuickCreateSheet() {
         return <NoteQuickForm onSaved={closeSheet} />;
       case "supply_document":
         return <SupplyDocumentQuickForm initialMode={supplyMode} onSaved={closeSheet} />;
+      case "purchase":
+        // Handled by openPurchaseShortcut (navigates to Budget → Buying add modal).
+        return null;
     }
   };
 
@@ -165,7 +189,7 @@ export function QuickCreateSheet() {
                 return (
                   <Pressable
                     key={key}
-                    onPress={() => setActiveAction(key)}
+                    onPress={() => handleSelectAction(key)}
                     accessibilityRole="button"
                     accessibilityLabel={meta.label}
                     className={cn(

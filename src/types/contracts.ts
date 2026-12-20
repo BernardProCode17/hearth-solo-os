@@ -86,6 +86,14 @@ export interface ProfileFields {
   avatar_url: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
+  /** Regional tax settings (migration 008_purchase_list.sql). */
+  country_code: string;
+  region_code: string;
+  currency_code: CurrencyCode;
+  tax_inclusive: boolean;
+  /** Optional custom tax rate as a fraction (0.12 = 12%); null uses the region preset. */
+  custom_tax_rate: number | null;
+  city_label: string | null;
 }
 export interface ProfileRow extends BaseRow, ProfileFields {}
 export type ProfileInsert = BaseInsert & Partial<ProfileFields>;
@@ -273,6 +281,35 @@ export type EmergencyCardInsert = BaseInsert & Partial<EmergencyCardFields>;
 export type EmergencyCardUpdate = BaseUpdate & Partial<EmergencyCardFields>;
 
 // ============================================================
+// purchase_items (migration 008_purchase_list.sql)
+// ============================================================
+
+export type PurchaseItemCategory = "grocery" | "household" | "personal" | "other";
+export type PurchaseItemStatus = "planned" | "bought";
+
+export interface PurchaseItemFields {
+  name: string;
+  category: PurchaseItemCategory;
+  quantity: number;
+  unit: string | null;
+  store_location: string | null;
+  /** Per-unit estimated price (CAD). */
+  estimated_price: number | null;
+  /** Per-unit actual price paid (CAD). */
+  actual_price: number | null;
+  tax_exempt: boolean;
+  status: PurchaseItemStatus;
+  notes: string | null;
+  linked_supply_id: string | null;
+  linked_expense_id: string | null;
+  purchased_at: IsoTimestamp | null;
+}
+export interface PurchaseItemRow extends BaseRow, PurchaseItemFields {}
+export type PurchaseItemInsert = BaseInsert &
+  Partial<Omit<PurchaseItemFields, "name">> & { name: string };
+export type PurchaseItemUpdate = BaseUpdate & Partial<PurchaseItemFields>;
+
+// ============================================================
 // feedback (migration 007_feedback.sql)
 // ============================================================
 
@@ -324,6 +361,11 @@ export interface TableContracts {
     Update: EmergencyCardUpdate;
   };
   feedback: { Row: FeedbackRow; Insert: FeedbackInsert; Update: FeedbackUpdate };
+  purchase_items: {
+    Row: PurchaseItemRow;
+    Insert: PurchaseItemInsert;
+    Update: PurchaseItemUpdate;
+  };
 }
 
 export type TableName = keyof TableContracts;

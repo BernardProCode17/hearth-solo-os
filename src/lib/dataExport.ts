@@ -12,9 +12,10 @@ import {
 } from "@/lib/exportRules";
 
 /**
- * Full JSON data export across all 11 user-scoped tables (metadata only for
- * Vault/avatar Storage objects). Web triggers a browser download; native writes
- * a JSON file with expo-file-system and opens the share sheet when available.
+ * Full JSON data export across the 12 core user-scoped tables (11 original +
+ * purchase_items; feedback excluded; metadata only for Vault/avatar Storage
+ * objects). Web triggers a browser download; native writes a JSON file with
+ * expo-file-system and opens the share sheet when available.
  */
 
 export interface DataExportResult {
@@ -46,7 +47,7 @@ async function selectSingleRow<T>(table: ExportTableKey, userId: string): Promis
 }
 
 export async function fetchAllUserData(userId: string): Promise<DataExportData> {
-  const [profiles, home_profile, tasks, task_logs, calendar_events, budget_bills, expenses, notes, consumables, documents, emergency_card] =
+  const [profiles, home_profile, tasks, task_logs, calendar_events, budget_bills, expenses, notes, consumables, documents, emergency_card, purchase_items] =
     await Promise.all([
       selectSingleRow("profiles", userId),
       selectSingleRow("home_profile", userId),
@@ -59,6 +60,7 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
       selectAll("consumables", userId),
       selectAll("documents", userId),
       selectSingleRow("emergency_card", userId),
+      selectAll("purchase_items", userId),
     ]);
 
   return {
@@ -73,6 +75,7 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
     consumables,
     documents,
     emergency_card,
+    purchase_items,
   };
 }
 

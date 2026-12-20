@@ -18,6 +18,7 @@ export const EXPORT_TABLE_KEYS = [
   "consumables",
   "documents",
   "emergency_card",
+  "purchase_items",
 ] as const;
 
 export type ExportTableKey = (typeof EXPORT_TABLE_KEYS)[number];

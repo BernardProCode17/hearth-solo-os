@@ -25,6 +25,12 @@ export type ProfileUpdateInput = Pick<
   | "avatar_url"
   | "emergency_contact_name"
   | "emergency_contact_phone"
+  | "country_code"
+  | "region_code"
+  | "currency_code"
+  | "tax_inclusive"
+  | "custom_tax_rate"
+  | "city_label"
 >;
 
 export interface AvatarFileInput {

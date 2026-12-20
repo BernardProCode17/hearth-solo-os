@@ -14,6 +14,7 @@ import * as ImagePicker from "expo-image-picker";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { ProfileFeedbackCard } from "@/components/profile/ProfileFeedbackCard";
 import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormControls";
+import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { Card, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
@@ -35,7 +36,13 @@ import {
   validateProfileDraft,
   type ProfileDraftInput,
 } from "@/lib/profileRules";
+import { DEFAULT_COUNTRY_CODE, getRegionOptions } from "@/lib/taxPresets";
 import { hearthTokens } from "@/theme/tokens";
+
+const REGION_OPTIONS = getRegionOptions(DEFAULT_COUNTRY_CODE).map((option) => ({
+  value: option.value,
+  label: option.label,
+}));
 
 /**
  * Profile sub-page (#13): avatar upload, contact fields, emergency default
@@ -93,6 +100,10 @@ export default function ProfileScreen() {
     profile?.address,
     profile?.emergency_contact_name,
     profile?.emergency_contact_phone,
+    profile?.region_code,
+    profile?.custom_tax_rate,
+    profile?.tax_inclusive,
+    profile?.city_label,
     fallbackEmail,
   ]);
 
@@ -349,6 +360,45 @@ export default function ProfileScreen() {
                 onChangeText={(value) => updateField("address", value)}
                 placeholder="123 Main St, Toronto, ON"
                 multiline
+                editable={signedIn && !saving}
+              />
+            </Card>
+
+            <Card className="mt-4">
+              <Text className="font-inter-semibold text-base text-text-primary">Tax & region</Text>
+              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                Used to estimate tax on your Buying list. Canada presets follow each province or
+                territory (basic groceries stay tax-exempt). Leave the custom rate blank to use the
+                preset.
+              </Text>
+              <OptionChipGroup
+                label="Province / territory"
+                options={REGION_OPTIONS}
+                value={draft.regionCode}
+                onChange={(value) => updateField("regionCode", value)}
+                disabled={!signedIn || saving}
+              />
+              <QuickTextField
+                label="Custom tax rate % (optional)"
+                value={draft.customTaxRate}
+                onChangeText={(value) => updateField("customTaxRate", value)}
+                placeholder="e.g. 12 or 14.975 — blank uses preset"
+                keyboardType="decimal-pad"
+                autoCapitalize="none"
+                editable={signedIn && !saving}
+              />
+              <QuickToggleRow
+                label="Prices include tax"
+                description="Leave off for Canadian shelf prices (tax added at checkout)."
+                value={draft.taxInclusive}
+                onChange={(value) => updateField("taxInclusive", value)}
+                disabled={!signedIn || saving}
+              />
+              <QuickTextField
+                label="City (optional)"
+                value={draft.cityLabel}
+                onChangeText={(value) => updateField("cityLabel", value)}
+                placeholder="e.g. Vancouver"
                 editable={signedIn && !saving}
               />
             </Card>

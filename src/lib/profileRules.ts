@@ -1,7 +1,16 @@
+import {
+  DEFAULT_COUNTRY_CODE,
+  DEFAULT_CURRENCY_CODE,
+  DEFAULT_REGION_CODE,
+  formatCustomTaxRateInput,
+  isKnownRegion,
+  parseCustomTaxRateInput,
+} from "@/lib/taxPresets";
+import type { CurrencyCode } from "@/types/contracts";
+
 /**
- * Pure rules for Profile (#13): contact/emergency draft validation, avatar
- * MIME/size/path helpers, and initials fallback. Zero runtime dependencies so
- * it can be executed with Node.
+ * Pure rules for Profile (#13): contact/emergency/tax-region draft validation,
+ * avatar MIME/size/path helpers, and initials fallback.
  */
 
 export const AVATAR_BUCKET = "avatars";
@@ -15,6 +24,11 @@ export interface ProfileDraftInput {
   address: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
+  regionCode: string;
+  /** Raw custom tax rate percent input (blank = use the region preset). */
+  customTaxRate: string;
+  taxInclusive: boolean;
+  cityLabel: string;
 }
 
 export interface ProfilePayload {
@@ -24,6 +38,12 @@ export interface ProfilePayload {
   address: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
+  country_code: string;
+  region_code: string;
+  currency_code: CurrencyCode;
+  tax_inclusive: boolean;
+  custom_tax_rate: number | null;
+  city_label: string | null;
 }
 
 export type ProfileValidationResult =
@@ -54,6 +74,15 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
     };
   }
 
+  const regionCode = draft.regionCode.trim().toUpperCase() || DEFAULT_REGION_CODE;
+  if (!isKnownRegion(DEFAULT_COUNTRY_CODE, regionCode)) {
+    return { ok: false, error: "Choose a valid province or territory." };
+  }
+  const customRateResult = parseCustomTaxRateInput(draft.customTaxRate);
+  if (!customRateResult.ok) {
+    return { ok: false, error: customRateResult.error };
+  }
+
   return {
     ok: true,
     payload: {
@@ -63,6 +92,12 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
       address: trimmedOrNull(draft.address),
       emergency_contact_name: emergencyContactName,
       emergency_contact_phone: emergencyContactPhone,
+      country_code: DEFAULT_COUNTRY_CODE,
+      region_code: regionCode,
+      currency_code: DEFAULT_CURRENCY_CODE,
+      tax_inclusive: draft.taxInclusive,
+      custom_tax_rate: customRateResult.rate,
+      city_label: trimmedOrNull(draft.cityLabel),
     },
   };
 }
@@ -74,6 +109,10 @@ export interface ProfileLikeForDraft {
   address: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
+  region_code?: string | null;
+  custom_tax_rate?: number | null;
+  tax_inclusive?: boolean | null;
+  city_label?: string | null;
 }
 
 /** Build the editable Profile draft from a row (falling back to the auth email). */
@@ -88,6 +127,10 @@ export function buildProfileDraft(
     address: row?.address ?? "",
     emergencyContactName: row?.emergency_contact_name ?? "",
     emergencyContactPhone: row?.emergency_contact_phone ?? "",
+    regionCode: row?.region_code ?? DEFAULT_REGION_CODE,
+    customTaxRate: formatCustomTaxRateInput(row?.custom_tax_rate ?? null),
+    taxInclusive: row?.tax_inclusive ?? false,
+    cityLabel: row?.city_label ?? "",
   };
 }
 
