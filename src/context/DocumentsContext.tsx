@@ -48,7 +48,7 @@ export interface DocumentsContextValue {
   /** Upload a picked file to the private `vault` bucket, then insert metadata. */
   uploadDocument: (input: UploadDocumentInput) => Promise<DocumentRow>;
   updateDocument: (documentId: string, patch: DocumentUpdateInput) => Promise<DocumentRow>;
-  /** Removes the stored object (if any) and the `documents` row. */
+  /** Removes the `documents` row, then best-effort removes the stored object. */
   deleteDocument: (documentId: string) => Promise<void>;
   /** Short-lived signed URL for viewing a private Vault file. */
   getDocumentSignedUrl: (documentId: string) => Promise<string>;
@@ -227,9 +227,11 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       setActionError(null);
       setPending(documentId, true);
       try {
-        await removeVaultFile(target.storage_path);
+        // Row first: a leftover Storage object is invisible, while a surviving
+        // row pointing at a deleted object would break Open on the Vault.
         await deleteDocumentRequest(user.id, documentId);
         setDocuments((current) => current.filter((doc) => doc.id !== documentId));
+        await removeVaultFile(target.storage_path).catch(() => undefined);
       } catch (mutationError) {
         const message = getDocumentErrorMessage(mutationError);
         setActionError(message);

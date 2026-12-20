@@ -2,7 +2,7 @@
 
 - **Audit date:** 2026-12-18
 - **Baseline:** `0d9c731` (`[C10] fix Android notification channel null error and Expo Go guard`)
-- **Scope:** read-only production-readiness audit across secrets/Git hygiene, TypeScript/build/dependencies, Supabase schema/RLS/Storage, cross-screen logic, and error handling/performance. High findings were fixed in the follow-up `[AUDIT]` commit; Medium #1, #2, #5, #6 were fixed in `[AUDIT] fix medium items #1, #2, #5, #6`, and remaining Medium/Low items are recorded for approval.
+- **Scope:** read-only production-readiness audit across secrets/Git hygiene, TypeScript/build/dependencies, Supabase schema/RLS/Storage, cross-screen logic, and error handling/performance. High findings were fixed in the follow-up `[AUDIT]` commit; Medium #1, #2, #5, #6 were fixed in `[AUDIT] fix medium items #1, #2, #5, #6`; Medium #3, #4, #7 and the strict Vault MIME allowlist were completed in the 2026-12-20 wrap-up commit `fix(v1.0): resolve 4 medium audit items and add vault mime allowlist`; the 5 Low items remain recorded for approval.
 - **Limitations:** no live Supabase project/session, Android/iOS device, or emulator was available in this environment. Live RLS, Storage uploads, notification delivery, and native runtime behavior remain manual-QA items (see `STATE.md`).
 
 ## Verification commands
@@ -15,7 +15,7 @@
 | `.env` ignore + Git history check | **PASS** — `.env` ignored, never tracked; history contains only `.env.example` |
 | `console.log/warn/error/debug` scan in `app/`, `src/` | **PASS** — none |
 | Unreferenced `src/` file scan | **PASS** — none |
-| `validateVaultFile` node check (PDF allow, HTML reject, >20 MB reject, null MIME fallback) | **PASS** |
+| `validateVaultFile` node check (strict allowlist: PDF/JPEG/PNG/WebP/HEIC/HEIF accept; HTML/SVG/JS/text/CSV/Office/ZIP/octet-stream/null reject; >20 MB and empty reject; exactly 20 MB accept) | **PASS** (23/23, after wrap-up) |
 
 ---
 
@@ -34,11 +34,11 @@
   - `supabase/migrations/004_vault_storage.sql:9-10` sets the 20 MB server limit but no MIME allowlist for `vault` (contrast `005_avatars_storage.sql:10-17`, which sets both size and MIME limits).
   - Avatar uploads already validated MIME/size correctly (`src/lib/profileRules.ts:104-117`, `src/lib/profile.ts:54-70`).
 - **Fix applied:**
-  - Added pure `VAULT_MAX_BYTES` (20 MB), `normalizeVaultMimeType`, and `validateVaultFile` (allowlist of PDF/images/text/Office/ZIP/octet-stream; rejects HTML/SVG/JS/executable and empty/oversized files) in `src/lib/vaultRules.ts:174-226`.
+  - Added pure `VAULT_MAX_BYTES` (20 MB), `normalizeVaultMimeType`, and `validateVaultFile` in `src/lib/vaultRules.ts:173-218`; the allowlist is now strict (`VAULT_ALLOWED_MIME_TYPES`, `lines 182-189`: PDF/JPEG/PNG/WebP/HEIC/HEIF only — HTML/SVG/JS/executable, text/Office/ZIP, unknown/missing MIME, and empty/oversized files are rejected).
   - `uploadVaultFile` now validates MIME/size **before** reading the URI (`src/lib/vaultStorage.ts:34-40`), rejects actual bytes over 20 MB after reading (`vaultStorage.ts:50-55`), uploads with the normalized MIME (`vaultStorage.ts:57-63`), and stores the real byte length as `size_bytes` (`vaultStorage.ts:65-69`).
   - `SupplyDocumentQuickForm.handlePickFile` validates the picked asset before accepting it and clears stale errors (`src/components/quick-create/SupplyDocumentQuickForm.tsx:80-95`).
 - **Verification:** `npx tsc --noEmit` passed; node check confirmed `application/pdf` accepted, `text/html` rejected, >20 MB rejected, missing MIME normalized to `application/octet-stream`.
-- **Residual note:** the server-side `vault` bucket MIME allowlist is now added by Medium #6 (`supabase/migrations/006_vault_mime_allowlist.sql`); apply it to live Supabase during QA.
+- **Residual note:** the server-side `vault` bucket MIME allowlist is enforced by Medium #6 (`supabase/migrations/006_vault_mime_allowlist.sql`), which now sets the strict 6-type allowlist plus an explicit 20 MB cap; **still to be run manually in the Supabase SQL Editor** (not applied live from this environment).
 
 ### H2 — Onboarding gate query error fell through to protected tabs — **FIXED**
 - **Checklist area:** Logic / Auth & Onboarding redirects.
@@ -50,7 +50,7 @@
 
 ---
 
-## Medium (Items #1, #2, #5, #6 resolved; #3, #4, #7 open — awaiting approval)
+## Medium (All resolved — #1, #2, #5, #6 on 2026-12-18; #3, #4, #7 on 2026-12-20)
 
 1. **Cloud Sync can report success when one or more refreshes failed. — RESOLVED**
    - Evidence: `src/components/settings/SettingsCloudSyncCard.tsx:38-49` awaited `Promise.all([...context.refresh()])`, but each context `refresh()` caught errors and resolved, so “Synced just now.” always showed; `OnboardingContext` was not refreshed.
@@ -60,14 +60,17 @@
    - Evidence: loader effects depended on the `user` object identity instead of `user?.id`/ready state.
    - **Resolution:** Loader effects now depend on `ready` + `user?.id` (`TasksContext.tsx:97`, `BudgetContext.tsx:121`, `CalendarDataContext.tsx:91`, `NotesContext.tsx:85`, `ConsumablesContext.tsx:97`, `DocumentsContext.tsx:107`, `SafetyContext.tsx:101`) and refresh callbacks also key on `user?.id` + `onboardingStatus` (`TasksContext.tsx:113`, `BudgetContext.tsx:141`, `CalendarDataContext.tsx:107`, `NotesContext.tsx:100`, `ConsumablesContext.tsx:112`, `DocumentsContext.tsx:122`, `SafetyContext.tsx:122`). `OnboardingContext` derives `userId` and keys its loader on `[initializing, userId]` (`OnboardingContext.tsx:48,91`). Auth token refresh creates a new user object with the same id, so tables no longer refetch.
 
-3. **Bill-payment compensation ignores the revert failure.**
-   - `src/lib/bills.ts:175-196`: if the linked expense insert fails, the revert `.update({ is_paid: false, last_paid_at: null })` at lines 190-195 is not checked; a failed revert leaves the bill `is_paid = true` with no expense row.
-   - Suggested fix: inspect the revert result and surface a combined error/log when compensation fails.
+3. **Bill-payment compensation ignores the revert failure. — RESOLVED**
+   - Evidence (pre-fix): `src/lib/bills.ts:175-196` (now `189-205`): if the linked expense insert failed, the revert `.update({ is_paid: false, last_paid_at: null })` was not checked; a failed revert left the bill `is_paid = true` with no expense row.
+   - **Resolution:** `markBillPaid` now captures the revert result (`src/lib/bills.ts:193-198`). When the revert itself fails, it throws a combined error ("Bill payment could not be recorded, and the bill could not be reset to unpaid. Refresh and try again.", `lines 199-203`) instead of hiding the inconsistent state; otherwise the original expense error is thrown as before (`line 204`).
 
-4. **Multi-step writes can partially succeed without rollback.**
-   - `src/lib/safety.ts:60-95`: `emergency_card` upsert succeeds before the `profiles` default-contact upsert; if the second fails, the card is saved but profile sync is not (error is shown; retry works).
-   - `src/context/DocumentsContext.tsx:227-230`: `deleteDocument` removes the Storage object before deleting the DB row; a row-delete failure leaves metadata pointing to a deleted object.
-   - Suggested fix: best-effort compensation or reorder where safe (e.g. delete row first for Vault or tolerate missing object on Open with cleanup).
+4. **Multi-step writes can partially succeed without rollback. — RESOLVED**
+   - Evidence (pre-fix):
+     - `src/lib/safety.ts:60-95`: `emergency_card` upsert succeeded before the `profiles` default-contact upsert; if the second failed, the card was saved but profile sync was not (error was shown; retry worked).
+     - `src/context/DocumentsContext.tsx:227-230`: `deleteDocument` removed the Storage object before deleting the DB row; a row-delete failure left metadata pointing to a deleted object.
+   - **Resolution:**
+     - `src/lib/safety.ts:52-79,87-139`: `saveSafetyCard` snapshots the existing `emergency_card` row first (`line 91`). If the `profiles` upsert fails or returns no row (`line 127`), `restoreEmergencyCard` restores that snapshot (upserts the previous values, or deletes the just-created row when there was no prior card) before the error is thrown; if the restore also fails, a distinct "could not be rolled back" error is thrown (`lines 129-134`). The card stays the source of truth.
+     - `src/context/DocumentsContext.tsx:229-234`: `deleteDocument` now deletes the `documents` row first (`line 232`), updates local state, then best-effort removes the Storage object (`line 234`, removal errors swallowed). A leftover Storage object is invisible; a surviving row pointing at a deleted file would break Open.
 
 5. **Auth submit/sign-out lack try/finally around awaited auth calls. — RESOLVED**
    - Evidence: `app/sign-in.tsx:50-84` awaited sign-in/sign-up without try/finally; `SettingsCloudSyncCard.tsx:98-110` awaited `signOut()` without try/finally.
@@ -75,11 +78,11 @@
 
 6. **Vault bucket server-side MIME allowlist missing. — RESOLVED**
    - Evidence: `supabase/migrations/004_vault_storage.sql:9-10` defined `file_size_limit` but no `allowed_mime_types`.
-   - **Resolution:** Added `supabase/migrations/006_vault_mime_allowlist.sql:10-34`, updating `storage.buckets.allowed_mime_types` for `id = 'vault'` to the same 20 MIME types as `VAULT_ALLOWED_MIME_TYPES` in `src/lib/vaultRules.ts:176-197` (PDF/images/text/Office/ZIP/octet-stream; HTML/SVG/JS/executable excluded). Bucket stays private with its existing 20 MB limit. **Migration not yet applied live** — run migrations during QA.
+   - **Resolution:** `supabase/migrations/006_vault_mime_allowlist.sql:14-33` now upserts the private `vault` bucket (`public = false`) with an explicit `file_size_limit = 20971520` (20 MB) and the strict allowlist matching `VAULT_ALLOWED_MIME_TYPES` in `src/lib/vaultRules.ts:182-189`: `application/pdf`, `image/jpeg`, `image/png`, `image/webp`, `image/heic`, `image/heif` (no HTML/SVG/JS/executable, no text/Office/ZIP, no `application/octet-stream`). Client validation (`src/lib/vaultRules.ts:201-218`) and the file picker MIME filter (`src/components/quick-create/SupplyDocumentQuickForm.tsx:76-77`) use the same list. **Migration not yet applied live** — run `006` manually in the Supabase SQL Editor (or `supabase db push`) during QA.
 
-7. **Root gate “Continue to Today” fallback on query error.**
-   - `app/index.tsx:33-41` offers a “Continue to Today” link when the gate query fails; with H2 fixed, tabs will show the retry screen instead of data, so impact is limited, but the link lets users bypass onboarding while status is unknown.
-   - Suggested fix: remove the fallback or keep only in `__DEV__`.
+7. **Root gate “Continue to Today” fallback on query error. — RESOLVED**
+   - Evidence (pre-fix): `app/index.tsx:33-41` offered a “Continue to Today” link when the gate query failed; with H2 fixed tabs show the retry screen instead of data, so impact was limited, but the link let users bypass onboarding while status was unknown.
+   - **Resolution:** Removed the fallback and its now-unused `Pressable`/`Text`/`router` imports (`app/index.tsx:1-41`). The error state now renders only the retry `EmptyState` (`lines 20-35`), and protected tabs keep the H2 retry screen (`app/(tabs)/_layout.tsx`).
 
 ---
 
@@ -142,9 +145,15 @@
 |---|---|---|
 | 1 | Secrets & Git Hygiene | **PASS** |
 | 2 | TypeScript, Build & Dependencies | **PASS** (Low note: `expo-linking`) |
-| 3 | Supabase Security & Storage | **PASS after H1 + Medium #6** (migration `006_vault_mime_allowlist.sql` to apply live) |
-| 4 | Logic, Edge Cases & Cross-Screen Connections | **PASS after H2** |
-| 5 | Error Handling & Performance | **PASS with open Medium/Low follow-ups** |
+| 3 | Supabase Security & Storage | **PASS after H1 + Medium #6** (strict `vault` allowlist + 20 MB cap; run `006_vault_mime_allowlist.sql` manually in the Supabase SQL Editor) |
+| 4 | Logic, Edge Cases & Cross-Screen Connections | **PASS after H2 + Medium #7** |
+| 5 | Error Handling & Performance | **PASS after Medium #3/#4/#5** (5 Low items open for approval) |
 
 ## Audit limitations
 - Live Supabase project migrations/RLS, authenticated CRUD, Vault/avatar Storage uploads/signed URLs, notification delivery, and native PDF/share/export flows were not exercised in this environment (no credentials/device/emulator); they remain on the manual QA checklist in `STATE.md`.
+
+## Audit wrap-up (2026-12-20)
+- Wrap-up commit: `fix(v1.0): resolve 4 medium audit items and add vault mime allowlist` — resolved Medium #3 (bill-payment revert result checked), #4 (Safety card restored when the profile mirror fails; Vault delete row-first), #7 (root-gate bypass removed), and tightened Medium #6 (`006_vault_mime_allowlist.sql`) to the strict PDF/JPEG/PNG/WebP/HEIC/HEIF allowlist with an explicit 20 MB cap, aligned with `VAULT_ALLOWED_MIME_TYPES` and the file-picker MIME filter.
+- Verification: `npx tsc --noEmit` PASS (0 errors); Node check of `validateVaultFile` PASS (23/23 — 6 accepted types, HTML/SVG/JS/text/CSV/Office/ZIP/octet-stream/null rejected, empty and >20 MB rejected, exactly 20 MB accepted).
+- **Manual step still required:** `supabase/migrations/006_vault_mime_allowlist.sql` has NOT been applied to a live Supabase project from this environment (no project/CLI/credentials). Run it in the Supabase SQL Editor (or `supabase db push`) — the bucket stays private and gets the strict allowlist + 20 MB cap.
+- The 5 Low items remain open for approval (unchanged by this wrap-up).

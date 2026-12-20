@@ -19,7 +19,11 @@ import {
   validateSupplyDraft,
   type SupplyDocumentMode,
 } from "@/lib/quickCreateRules";
-import { formatFileSize, validateVaultFile } from "@/lib/vaultRules";
+import {
+  VAULT_ALLOWED_MIME_TYPES,
+  formatFileSize,
+  validateVaultFile,
+} from "@/lib/vaultRules";
 import type { VaultFileInput } from "@/lib/vaultStorage";
 import { hearthTokens } from "@/theme/tokens";
 import type { DocumentType } from "@/types/contracts";
@@ -70,7 +74,7 @@ export function SupplyDocumentQuickForm({
   const handlePickFile = async () => {
     try {
       const result = await DocumentPicker.getDocumentAsync({
-        type: "*/*",
+        type: [...VAULT_ALLOWED_MIME_TYPES],
         copyToCacheDirectory: true,
         multiple: false,
       });

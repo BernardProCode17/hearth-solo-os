@@ -187,12 +187,20 @@ export async function markBillPaid(
     .maybeSingle();
 
   if (expenseError || !expense) {
-    // Compensation: keep bill state and expense log consistent.
-    await supabase
+    // Compensation: keep bill state and expense log consistent. If the revert
+    // also fails, surface it so the user does not see a paid bill with no
+    // matching expense row and no explanation.
+    const { error: revertError } = await supabase
       .from("budget_bills")
       .update({ is_paid: false, last_paid_at: null })
       .eq("id", updatedBill.id)
       .eq("user_id", userId);
+
+    if (revertError) {
+      throw new Error(
+        "Bill payment could not be recorded, and the bill could not be reset to unpaid. Refresh and try again.",
+      );
+    }
     throw expenseError ?? new Error("Bill payment could not be recorded.");
   }
 
