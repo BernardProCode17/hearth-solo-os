@@ -204,7 +204,7 @@ export default function SignInScreen() {
             <View className="mt-8 rounded-2xl border border-border bg-surface p-4">
               <Text className="font-inter-semibold text-sm text-text-secondary">Dev tools</Text>
               <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                Walk through the 3-step Home Setup without an account. Nothing is saved to
+                Walk through the Home Setup wizard without an account. Nothing is saved to
                 Supabase.
               </Text>
               <Pressable

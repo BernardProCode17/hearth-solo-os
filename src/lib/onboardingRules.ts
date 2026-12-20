@@ -3,6 +3,7 @@ import {
   DEFAULT_QUIET_HOURS_END,
   DEFAULT_QUIET_HOURS_START,
   buildHomeProfilePatch,
+  formatTimeForInput,
   validateQuietHoursDraft,
 } from "@/lib/settingsRules";
 import type { EnergyLevel, IsoTime, WeekStart } from "@/types/contracts";
@@ -103,5 +104,51 @@ export function buildSkippedOnboardingPreferences(
     monthly_income: 0,
     quiet_hours_start: null,
     quiet_hours_end: null,
+  };
+}
+
+/** Route param used by Settings/Profile to replay the wizard (`?replay=1`). */
+export const ONBOARDING_REPLAY_PARAM = "replay";
+
+/** True when `/onboarding` was opened in replay mode (`?replay=1` or `true`). */
+export function isOnboardingReplayParam(value: string | null | undefined): boolean {
+  const normalized = (value ?? "").trim().toLowerCase();
+  return normalized === "1" || normalized === "true";
+}
+
+/** Existing `home_profile` fields needed to prefill the replay wizard. */
+export interface OnboardingProfilePrefill {
+  default_energy: EnergyLevel;
+  week_starts_on: WeekStart;
+  monthly_income: number;
+  quiet_hours_start: IsoTime | null;
+  quiet_hours_end: IsoTime | null;
+}
+
+/**
+ * Prefill the Routine / Budget / Quiet Hours draft from an existing
+ * `home_profile` (replay mode). Missing profile or fields fall back to the
+ * same defaults as a fresh onboarding run.
+ */
+export function buildOnboardingPreferencesDraft(
+  profile: OnboardingProfilePrefill | null | undefined,
+): OnboardingPreferencesDraft {
+  const defaults = getDefaultOnboardingPreferences();
+  if (!profile) return defaults;
+
+  const quietStart = formatTimeForInput(profile.quiet_hours_start);
+  const quietEnd = formatTimeForInput(profile.quiet_hours_end);
+  const monthlyIncome =
+    Number.isFinite(profile.monthly_income) && profile.monthly_income > 0
+      ? String(profile.monthly_income)
+      : "";
+
+  return {
+    defaultEnergy: profile.default_energy,
+    weekStartsOn: profile.week_starts_on,
+    monthlyIncome,
+    quietHoursEnabled: quietStart.length > 0 && quietEnd.length > 0,
+    quietHoursStart: quietStart.length > 0 ? quietStart : defaults.quietHoursStart,
+    quietHoursEnd: quietEnd.length > 0 ? quietEnd : defaults.quietHoursEnd,
   };
 }

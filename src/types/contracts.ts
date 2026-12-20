@@ -273,6 +273,29 @@ export type EmergencyCardInsert = BaseInsert & Partial<EmergencyCardFields>;
 export type EmergencyCardUpdate = BaseUpdate & Partial<EmergencyCardFields>;
 
 // ============================================================
+// feedback (migration 007_feedback.sql)
+// ============================================================
+
+/** In-app Feedback card submission; RLS allows insert/select own rows only. */
+export interface FeedbackFields {
+  category: string | null;
+  message: string;
+  app_version: string | null;
+}
+export interface FeedbackRow extends FeedbackFields {
+  id: string;
+  user_id: string;
+  created_at: IsoTimestamp;
+}
+export interface FeedbackInsert extends Partial<FeedbackFields> {
+  user_id: string;
+  id?: string;
+  message: string;
+  created_at?: IsoTimestamp;
+}
+export type FeedbackUpdate = Partial<FeedbackFields>;
+
+// ============================================================
 // Table map
 // ============================================================
 
@@ -300,6 +323,7 @@ export interface TableContracts {
     Insert: EmergencyCardInsert;
     Update: EmergencyCardUpdate;
   };
+  feedback: { Row: FeedbackRow; Insert: FeedbackInsert; Update: FeedbackUpdate };
 }
 
 export type TableName = keyof TableContracts;

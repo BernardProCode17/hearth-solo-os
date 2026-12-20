@@ -426,7 +426,7 @@ export default function ProfileScreen() {
               Profile changes sync to Settings and your Safety & ICE Card.
             </Text>
 
-            <ProfileFeedbackCard defaultEmail={draft.email || fallbackEmail} />
+            <ProfileFeedbackCard />
           </>
         )}
       </ScrollView>

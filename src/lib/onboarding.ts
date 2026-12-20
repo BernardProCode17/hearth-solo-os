@@ -107,17 +107,23 @@ async function seedStarterData(userId: string, selection: OnboardingSelection): 
   throw lastDuplicateError ?? new Error("Starter seeding could not be completed.");
 }
 
+export interface CompleteOnboardingOptions {
+  /** Set false to skip the starter seeder (replay/testing; existing rows stay untouched). */
+  seed?: boolean;
+}
+
 /**
  * Persist the onboarding wizard selection and seed starter data.
  * `onboarding_completed` is set last so a failed seed leaves onboarding
  * re-runnable; every step is safe to retry. Optional `preferences` (Routine +
  * Budget/Quiet Hours steps) are written in the same `home_profile` upsert;
- * values map to existing columns only.
+ * values map to existing columns only. Replay mode passes `{ seed: false }`.
  */
 export async function completeOnboarding(
   userId: string,
   selection: OnboardingSelection,
   preferences?: OnboardingPreferencesPayload,
+  options: CompleteOnboardingOptions = {},
 ): Promise<void> {
   const { error: profileError } = await supabase.from("home_profile").upsert(
     {
@@ -141,7 +147,9 @@ export async function completeOnboarding(
 
   if (profileError) throw profileError;
 
-  await seedStarterData(userId, selection);
+  if (options.seed !== false) {
+    await seedStarterData(userId, selection);
+  }
 
   const { data: updated, error: completeError } = await supabase
     .from("home_profile")

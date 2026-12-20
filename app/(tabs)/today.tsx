@@ -10,6 +10,7 @@ import { TodayGlanceHeader } from "@/components/today/TodayGlanceHeader";
 import { EmptyState, InlineError, ScreenHeader } from "@/components/ui";
 import { useBudget } from "@/context/BudgetContext";
 import { useConsumables } from "@/context/ConsumablesContext";
+import { useSafety } from "@/context/SafetyContext";
 import { useTasks } from "@/context/TasksContext";
 import { selectNextUpcomingBill } from "@/lib/budgetRules";
 import {
@@ -19,7 +20,11 @@ import {
   selectTodayTasks,
   type EnergyFilter,
 } from "@/lib/taskRules";
-import { buildTodayGlance, getTimeOfDayGreeting } from "@/lib/todayRules";
+import {
+  buildTodayGlance,
+  getGreetingWithName,
+  getTimeOfDayGreeting,
+} from "@/lib/todayRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { TaskRow } from "@/types/contracts";
 
@@ -50,10 +55,14 @@ export default function TodayScreen() {
   } = useBudget();
 
   const { consumables } = useConsumables();
+  const { profile: safetyProfile } = useSafety();
 
   const [energyFilter, setEnergyFilter] = useState<EnergyFilter>("all");
   const todayIso = getLocalTodayIso();
-  const greeting = getTimeOfDayGreeting();
+  const greeting = getGreetingWithName(
+    getTimeOfDayGreeting(),
+    safetyProfile?.full_name ?? null,
+  );
   const glanceItems = buildTodayGlance({ tasks, bills, consumables, todayIso });
   const { active, completedToday } = selectTodayTasks(tasks, todayIso, energyFilter);
   const hasFilteredOutToday =

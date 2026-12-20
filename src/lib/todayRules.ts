@@ -40,6 +40,26 @@ export function getTimeOfDayGreeting(now: Date = new Date()): TodayGreeting {
 }
 
 /**
+ * First display name for greetings: the first whitespace-delimited token of
+ * the profile name, or null when no name is set yet.
+ */
+export function getDisplayName(fullName: string | null | undefined): string | null {
+  const trimmed = (fullName ?? "").trim();
+  if (trimmed.length === 0) return null;
+  const first = trimmed.split(/\s+/)[0];
+  return first && first.length > 0 ? first : null;
+}
+
+/** "Good morning, Alex" when the profile has a name; otherwise the plain greeting. */
+export function getGreetingWithName(
+  greeting: TodayGreeting,
+  fullName: string | null | undefined,
+): string {
+  const name = getDisplayName(fullName);
+  return name ? `${greeting}, ${name}` : greeting;
+}
+
+/**
  * Compact glance chips for Today: overdue → due today → done today → next bill
  * → low supplies. Zero-count chips are skipped; when nothing is open a single
  * calm "All clear for today" chip is returned.

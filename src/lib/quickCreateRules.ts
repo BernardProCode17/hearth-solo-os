@@ -75,6 +75,14 @@ export function getSuggestedSupplyDocumentMode(pathname: string): SupplyDocument
   return normalizePathname(pathname) === "/vault" ? "document" : "supply";
 }
 
+/**
+ * Today's blue + opens the full Quick Create menu (all categories to choose
+ * from); every other route keeps the direct form for its suggested action.
+ */
+export function shouldOpenQuickCreateMenu(pathname: string): boolean {
+  return normalizePathname(pathname) === "/today";
+}
+
 /** Route params for `/quick-create` derived from the current path + Plan subview. */
 export function buildQuickCreateParams(
   pathname: string,

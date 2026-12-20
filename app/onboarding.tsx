@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -22,11 +22,13 @@ import {
 import { EmptyState, ScreenHeader, SelectableCard } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
+import { goBackOr } from "@/lib/navigation";
 import { completeOnboarding, getOnboardingErrorMessage } from "@/lib/onboarding";
 import {
   ONBOARDING_TOTAL_STEPS,
+  buildOnboardingPreferencesDraft,
   buildSkippedOnboardingPreferences,
-  getDefaultOnboardingPreferences,
+  isOnboardingReplayParam,
   validateOnboardingPreferences,
   type OnboardingPreferencesDraft,
 } from "@/lib/onboardingRules";
@@ -125,21 +127,34 @@ const PET_SPECIES: PetSpecies[] = ["Cat", "Dog", "Other"];
  * 5-step wizard: home type → laundry → pets → routine (default energy + week
  * start) → optional budget & quiet hours (skippable). Finishing persists
  * `home_profile`, runs the idempotent starter seeder, and lands on Today.
+ * Settings can replay the wizard at `/onboarding?replay=1`: existing answers
+ * are prefilled, Cancel returns to Settings, and finishing skips re-seeding.
  */
 export default function OnboardingScreen() {
   const { user, initializing } = useAuth();
-  const { markCompleted } = useOnboarding();
+  const { markCompleted, profile: homeProfile } = useOnboarding();
   const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ replay?: string }>();
+  const replayParam = Array.isArray(params.replay) ? params.replay[0] : params.replay;
+  const isReplay = isOnboardingReplayParam(replayParam);
 
   const [step, setStep] = useState(1);
-  const [homeType, setHomeType] = useState<HomeType>("apartment");
-  const [laundrySetup, setLaundrySetup] = useState<LaundrySetup>("none");
-  const [hasPets, setHasPets] = useState(false);
-  const [pets, setPets] = useState<PetInfo[]>([]);
+  const [homeType, setHomeType] = useState<HomeType>(() =>
+    isReplay && homeProfile ? homeProfile.home_type : "apartment",
+  );
+  const [laundrySetup, setLaundrySetup] = useState<LaundrySetup>(() =>
+    isReplay && homeProfile ? homeProfile.laundry_setup : "none",
+  );
+  const [hasPets, setHasPets] = useState(() =>
+    isReplay && homeProfile ? homeProfile.has_pets : false,
+  );
+  const [pets, setPets] = useState<PetInfo[]>(() =>
+    isReplay && homeProfile ? homeProfile.pets : [],
+  );
   const [petName, setPetName] = useState("");
   const [petSpecies, setPetSpecies] = useState<PetSpecies>("Cat");
   const [prefs, setPrefs] = useState<OnboardingPreferencesDraft>(() =>
-    getDefaultOnboardingPreferences(),
+    buildOnboardingPreferencesDraft(isReplay ? homeProfile : null),
   );
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -237,6 +252,7 @@ export default function OnboardingScreen() {
           pets: hasPets ? pets : [],
         },
         preferencesResult.payload,
+        { seed: !isReplay },
       );
       markCompleted();
       router.replace("/today");
@@ -510,6 +526,8 @@ export default function OnboardingScreen() {
     <View className="flex-1 bg-surface-secondary">
       <ScreenHeader
         title="Home Setup"
+        backLabel={isReplay ? "Cancel" : undefined}
+        onBack={isReplay ? () => goBackOr("/settings") : undefined}
         right={
           <Text className="font-inter-medium text-sm text-text-secondary">
             Step {step} of {TOTAL_STEPS}
@@ -535,6 +553,15 @@ export default function OnboardingScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          {isReplay ? (
+            <View className="mb-4 flex-row items-start rounded-xl border border-primary bg-primary-soft px-3 py-2.5">
+              <Ionicons name="refresh-outline" size={16} color={hearthTokens.colors.primary} />
+              <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
+                Replay mode — finishing re-saves your Home Setup. Starter tasks and supplies are
+                not re-seeded.
+              </Text>
+            </View>
+          ) : null}
           {isGuestPreview ? (
             <View className="mb-4 flex-row items-start rounded-xl border border-warning bg-[#FEF3C7] px-3 py-2.5">
               <Ionicons name="construct-outline" size={16} color={hearthTokens.colors.warning} />
