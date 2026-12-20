@@ -14,13 +14,25 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  QuickChoiceRow,
+  QuickTextField,
+  QuickToggleRow,
+} from "@/components/quick-create/FormControls";
 import { EmptyState, ScreenHeader, SelectableCard } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { completeOnboarding, getOnboardingErrorMessage } from "@/lib/onboarding";
+import {
+  ONBOARDING_TOTAL_STEPS,
+  buildSkippedOnboardingPreferences,
+  getDefaultOnboardingPreferences,
+  validateOnboardingPreferences,
+  type OnboardingPreferencesDraft,
+} from "@/lib/onboardingRules";
 import { cn } from "@/lib/cn";
 import { hearthTokens } from "@/theme/tokens";
-import type { HomeType, LaundrySetup, PetInfo } from "@/types/contracts";
+import type { EnergyLevel, HomeType, LaundrySetup, PetInfo, WeekStart } from "@/types/contracts";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -33,7 +45,18 @@ type ChoiceOption<T> = {
 
 type PetSpecies = "Cat" | "Dog" | "Other";
 
-const TOTAL_STEPS = 3;
+const TOTAL_STEPS = ONBOARDING_TOTAL_STEPS;
+
+const ENERGY_OPTIONS: { value: EnergyLevel; label: string }[] = [
+  { value: "low", label: "Low" },
+  { value: "medium", label: "Medium" },
+  { value: "high", label: "High" },
+];
+
+const WEEK_START_OPTIONS: { value: WeekStart; label: string }[] = [
+  { value: "sunday", label: "Sunday" },
+  { value: "monday", label: "Monday" },
+];
 
 const HOME_TYPE_OPTIONS: ChoiceOption<HomeType>[] = [
   {
@@ -99,7 +122,8 @@ const PET_SPECIES: PetSpecies[] = ["Cat", "Dog", "Other"];
 
 /**
  * Onboarding (#1) — Home Setup.
- * 30-second 3-step wizard: home type → laundry → pets. Finishing persists
+ * 5-step wizard: home type → laundry → pets → routine (default energy + week
+ * start) → optional budget & quiet hours (skippable). Finishing persists
  * `home_profile`, runs the idempotent starter seeder, and lands on Today.
  */
 export default function OnboardingScreen() {
@@ -114,8 +138,18 @@ export default function OnboardingScreen() {
   const [pets, setPets] = useState<PetInfo[]>([]);
   const [petName, setPetName] = useState("");
   const [petSpecies, setPetSpecies] = useState<PetSpecies>("Cat");
+  const [prefs, setPrefs] = useState<OnboardingPreferencesDraft>(() =>
+    getDefaultOnboardingPreferences(),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const updatePrefs = <K extends keyof OnboardingPreferencesDraft>(
+    key: K,
+    value: OnboardingPreferencesDraft[K],
+  ) => {
+    setPrefs((current) => ({ ...current, [key]: value }));
+  };
 
   if (initializing) {
     return (
@@ -135,7 +169,7 @@ export default function OnboardingScreen() {
         <EmptyState
           icon="lock-closed-outline"
           title="Sign in to save your setup"
-          description="Home Setup saves to your Hearth account. Sign in or create an account to run the 3-step wizard and seed your starter tasks and supplies."
+          description="Home Setup saves to your Hearth account. Sign in or create an account to run the quick setup wizard and seed your starter tasks and supplies."
           actionLabel="Sign in"
           onAction={() => router.replace("/sign-in")}
           className="flex-1"
@@ -170,9 +204,8 @@ export default function OnboardingScreen() {
     setStep((current) => Math.max(1, current - 1));
   };
 
-  const handleFinish = async () => {
+  const finishOnboarding = async (skipOptional: boolean) => {
     if (submitting) return;
-    setSubmitting(true);
     setErrorMessage(null);
 
     if (!user) {
@@ -182,19 +215,43 @@ export default function OnboardingScreen() {
       return;
     }
 
+    const preferencesResult = skipOptional
+      ? {
+          ok: true as const,
+          payload: buildSkippedOnboardingPreferences(prefs.defaultEnergy, prefs.weekStartsOn),
+        }
+      : validateOnboardingPreferences(prefs);
+    if (!preferencesResult.ok) {
+      setErrorMessage(preferencesResult.error);
+      return;
+    }
+
+    setSubmitting(true);
     try {
-      await completeOnboarding(user.id, {
-        homeType,
-        laundrySetup,
-        hasPets,
-        pets: hasPets ? pets : [],
-      });
+      await completeOnboarding(
+        user.id,
+        {
+          homeType,
+          laundrySetup,
+          hasPets,
+          pets: hasPets ? pets : [],
+        },
+        preferencesResult.payload,
+      );
       markCompleted();
       router.replace("/today");
     } catch (error) {
       setErrorMessage(getOnboardingErrorMessage(error));
       setSubmitting(false);
     }
+  };
+
+  const handleFinish = () => {
+    void finishOnboarding(false);
+  };
+
+  const handleSkipOptional = () => {
+    void finishOnboarding(true);
   };
 
   const renderHomeTypeStep = () => (
@@ -363,6 +420,92 @@ export default function OnboardingScreen() {
     </View>
   );
 
+  const renderRoutineStep = () => (
+    <View>
+      <Text className="font-inter-semibold text-xl text-text-primary">
+        How do you usually tackle chores?
+      </Text>
+      <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
+        Sets your default task energy and calendar week start — change either anytime in Settings.
+      </Text>
+      <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
+        <QuickChoiceRow
+          label="Usual energy for chores"
+          options={ENERGY_OPTIONS}
+          value={prefs.defaultEnergy}
+          onChange={(value) => updatePrefs("defaultEnergy", value)}
+        />
+        <QuickChoiceRow
+          label="Start my week on"
+          options={WEEK_START_OPTIONS}
+          value={prefs.weekStartsOn}
+          onChange={(value) => updatePrefs("weekStartsOn", value)}
+        />
+      </View>
+    </View>
+  );
+
+  const renderBudgetStep = () => (
+    <View>
+      <Text className="font-inter-semibold text-xl text-text-primary">Budget and quiet hours</Text>
+      <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
+        Optional — skip anything you&apos;d rather set later in Settings.
+      </Text>
+      <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
+        <QuickTextField
+          label="Monthly income (CAD)"
+          value={prefs.monthlyIncome}
+          onChangeText={(value) => updatePrefs("monthlyIncome", value)}
+          placeholder="e.g. 3200 (optional)"
+          keyboardType="decimal-pad"
+          autoCapitalize="none"
+        />
+        <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+          Used for your Budget summary. Leave it blank to add it later.
+        </Text>
+        <QuickToggleRow
+          label="Quiet hours"
+          description="Keeps the daily digest calm overnight (no notifications)."
+          value={prefs.quietHoursEnabled}
+          onChange={(value) => updatePrefs("quietHoursEnabled", value)}
+        />
+        {prefs.quietHoursEnabled ? (
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <QuickTextField
+                label="Start (HH:MM)"
+                value={prefs.quietHoursStart}
+                onChangeText={(value) => updatePrefs("quietHoursStart", value)}
+                placeholder="22:00"
+                autoCapitalize="none"
+              />
+            </View>
+            <View className="flex-1">
+              <QuickTextField
+                label="End (HH:MM)"
+                value={prefs.quietHoursEnd}
+                onChangeText={(value) => updatePrefs("quietHoursEnd", value)}
+                placeholder="07:00"
+                autoCapitalize="none"
+              />
+            </View>
+          </View>
+        ) : null}
+      </View>
+      <Pressable
+        onPress={handleSkipOptional}
+        disabled={submitting}
+        accessibilityRole="button"
+        accessibilityLabel="Skip optional budget and quiet hours"
+        className="mt-4 items-center py-2 active:opacity-70"
+      >
+        <Text className="font-inter-medium text-sm text-text-secondary">
+          Skip for now — use defaults
+        </Text>
+      </Pressable>
+    </View>
+  );
+
   return (
     <View className="flex-1 bg-surface-secondary">
       <ScreenHeader
@@ -404,6 +547,8 @@ export default function OnboardingScreen() {
           {step === 1 ? renderHomeTypeStep() : null}
           {step === 2 ? renderLaundryStep() : null}
           {step === 3 ? renderPetsStep() : null}
+          {step === 4 ? renderRoutineStep() : null}
+          {step === 5 ? renderBudgetStep() : null}
         </ScrollView>
 
         <View

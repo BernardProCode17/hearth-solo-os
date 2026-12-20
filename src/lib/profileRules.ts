@@ -35,7 +35,7 @@ function trimmedOrNull(value: string): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function isLikelyEmail(value: string): boolean {
+export function isLikelyEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 }
 

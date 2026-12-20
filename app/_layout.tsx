@@ -1,5 +1,7 @@
 import "../global.css";
 
+import { useState } from "react";
+import { View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -10,6 +12,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 
+import { HearthSplash } from "@/components/brand/HearthSplash";
 import { AuthProvider } from "@/context/AuthContext";
 import { BudgetProvider } from "@/context/BudgetContext";
 import { CalendarDataProvider } from "@/context/CalendarDataContext";
@@ -29,10 +32,16 @@ export default function RootLayout() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
+  const [splashFinished, setSplashFinished] = useState(false);
+  const fontsReady = fontsLoaded || Boolean(fontsError);
 
-  if (!fontsLoaded && !fontsError) {
-    // Keep the native splash up until Inter is ready.
-    return null;
+  if (!fontsReady) {
+    // Branded splash paints immediately while Inter loads (no blank frame).
+    return (
+      <View className="flex-1 bg-primary-soft">
+        <HearthSplash ready={false} />
+      </View>
+    );
   }
 
   return (
@@ -47,18 +56,25 @@ export default function RootLayout() {
                     <SafetyProvider>
                       <DigestProvider>
                         <StatusBar style="dark" />
-                        <Stack
-                          screenOptions={{
-                            headerShown: false,
-                            contentStyle: { backgroundColor: hearthTokens.colors.surfaceSecondary },
-                          }}
-                        >
-                          <Stack.Screen name="(tabs)" />
-                          <Stack.Screen
-                            name="quick-create"
-                            options={{ presentation: "modal", animation: "slide_from_bottom" }}
-                          />
-                        </Stack>
+                        <View className="flex-1">
+                          <Stack
+                            screenOptions={{
+                              headerShown: false,
+                              contentStyle: {
+                                backgroundColor: hearthTokens.colors.surfaceSecondary,
+                              },
+                            }}
+                          >
+                            <Stack.Screen name="(tabs)" />
+                            <Stack.Screen
+                              name="quick-create"
+                              options={{ presentation: "modal", animation: "slide_from_bottom" }}
+                            />
+                          </Stack>
+                          {!splashFinished ? (
+                            <HearthSplash ready onFinished={() => setSplashFinished(true)} />
+                          ) : null}
+                        </View>
                       </DigestProvider>
                     </SafetyProvider>
                   </DocumentsProvider>

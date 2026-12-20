@@ -22,6 +22,7 @@ import { cn } from "@/lib/cn";
 import { goBackOr } from "@/lib/navigation";
 import {
   getOrderedQuickActions,
+  resolveOptionalQuickActionParam,
   resolveQuickActionParam,
   resolveSupplyDocumentModeParam,
   type QuickCreateActionKey,
@@ -56,16 +57,19 @@ function firstParam(value: string | string[] | undefined): string | undefined {
 /**
  * Quick Create bottom sheet (#3): context-aware action list with the suggested
  * action pinned first + inline create forms backed by the shared contexts.
+ * Page-level add buttons pass `action` so the matching form opens directly;
+ * the back chevron still reveals the full action list.
  */
 export function QuickCreateSheet() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ suggest?: string; mode?: string }>();
+  const params = useLocalSearchParams<{ suggest?: string; mode?: string; action?: string }>();
 
   const suggestedAction = resolveQuickActionParam(firstParam(params.suggest));
   const supplyMode = resolveSupplyDocumentModeParam(firstParam(params.mode));
+  const directAction = resolveOptionalQuickActionParam(firstParam(params.action));
   const orderedActions = getOrderedQuickActions(suggestedAction);
 
-  const [activeAction, setActiveAction] = useState<QuickCreateActionKey | null>(null);
+  const [activeAction, setActiveAction] = useState<QuickCreateActionKey | null>(directAction);
 
   const closeSheet = () => {
     goBackOr("/today");

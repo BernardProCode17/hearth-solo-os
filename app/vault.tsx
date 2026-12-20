@@ -53,7 +53,7 @@ export default function VaultScreen() {
   const openAddDocument = () => {
     router.push({
       pathname: "/quick-create",
-      params: { suggest: "supply_document", mode: "document" },
+      params: { suggest: "supply_document", mode: "document", action: "supply_document" },
     });
   };
 

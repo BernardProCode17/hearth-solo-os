@@ -6,8 +6,10 @@ import { SettingsGearButton } from "@/components/navigation/SettingsGearButton";
 import { EnergyFilterBar } from "@/components/tasks/EnergyFilterBar";
 import { TaskItem } from "@/components/tasks/TaskItem";
 import { NextBillSlot } from "@/components/today/NextBillSlot";
+import { TodayGlanceHeader } from "@/components/today/TodayGlanceHeader";
 import { EmptyState, InlineError, ScreenHeader } from "@/components/ui";
 import { useBudget } from "@/context/BudgetContext";
+import { useConsumables } from "@/context/ConsumablesContext";
 import { useTasks } from "@/context/TasksContext";
 import { selectNextUpcomingBill } from "@/lib/budgetRules";
 import {
@@ -17,12 +19,14 @@ import {
   selectTodayTasks,
   type EnergyFilter,
 } from "@/lib/taskRules";
+import { buildTodayGlance, getTimeOfDayGreeting } from "@/lib/todayRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { TaskRow } from "@/types/contracts";
 
 /**
- * Today (#2): Low/Medium/High energy filter, tasks due today/overdue (plus a
- * "Done today" group), completion toggles, and the next upcoming bill card.
+ * Today (#2): time-of-day greeting + glance chips, Low/Medium/High energy
+ * filter, tasks due today/overdue (plus a "Done today" group), completion
+ * toggles, and the next upcoming bill card.
  */
 export default function TodayScreen() {
   const {
@@ -45,8 +49,12 @@ export default function TodayScreen() {
     refresh: refreshBudget,
   } = useBudget();
 
+  const { consumables } = useConsumables();
+
   const [energyFilter, setEnergyFilter] = useState<EnergyFilter>("all");
   const todayIso = getLocalTodayIso();
+  const greeting = getTimeOfDayGreeting();
+  const glanceItems = buildTodayGlance({ tasks, bills, consumables, todayIso });
   const { active, completedToday } = selectTodayTasks(tasks, todayIso, energyFilter);
   const hasFilteredOutToday =
     energyFilter !== "all" &&
@@ -124,9 +132,11 @@ export default function TodayScreen() {
           />
         }
       >
-        <Text className="font-inter-medium text-sm text-text-secondary">
-          {formatLongDate(todayIso)}
-        </Text>
+        <TodayGlanceHeader
+          greeting={greeting}
+          dateLabel={formatLongDate(todayIso)}
+          items={glanceItems}
+        />
 
         <EnergyFilterBar
           value={energyFilter}

@@ -2,10 +2,13 @@
   "expo": {
     "name": "Hearth",
     "slug": "hearth-solo-os",
-    "version": "0.1.0",
+    "version": "1.0.1",
     "scheme": "hearth",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#EFF6FF"
+    },
     "ios": {
       "bundleIdentifier": "com.hearth.solo-os",
       "supportsTablet": true

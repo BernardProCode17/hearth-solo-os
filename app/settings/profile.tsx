@@ -12,6 +12,7 @@ import { useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
+import { ProfileFeedbackCard } from "@/components/profile/ProfileFeedbackCard";
 import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormControls";
 import { Card, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
@@ -424,6 +425,8 @@ export default function ProfileScreen() {
             <Text className="mt-2 text-center font-inter-regular text-xs text-text-secondary">
               Profile changes sync to Settings and your Safety & ICE Card.
             </Text>
+
+            <ProfileFeedbackCard defaultEmail={draft.email || fallbackEmail} />
           </>
         )}
       </ScrollView>

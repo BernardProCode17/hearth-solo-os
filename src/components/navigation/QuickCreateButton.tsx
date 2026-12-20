@@ -3,17 +3,17 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, usePathname } from "expo-router";
 
 import { getActivePlanView } from "@/lib/planViewStore";
-import { buildQuickCreateParams } from "@/lib/quickCreateRules";
+import { buildQuickCreateTargetParams } from "@/lib/quickCreateRules";
 
 /**
- * Center "Quick Create" tab trigger: a big blue + that opens the /quick-create
- * sheet with route-aware suggestion params (screen + active Plan subview).
+ * Center "Quick Create" tab trigger: a big blue + that opens the matching
+ * create form directly for the current screen (route + active Plan subview).
  */
 export function QuickCreateButton() {
   const pathname = usePathname();
 
   const handlePress = () => {
-    const params = buildQuickCreateParams(pathname, getActivePlanView());
+    const params = buildQuickCreateTargetParams(pathname, getActivePlanView());
     router.push({ pathname: "/quick-create", params });
   };
 

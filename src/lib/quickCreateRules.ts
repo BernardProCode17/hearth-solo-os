@@ -86,6 +86,26 @@ export function buildQuickCreateParams(
   };
 }
 
+export type QuickCreateTargetParams = {
+  suggest: QuickCreateActionKey;
+  mode: SupplyDocumentMode;
+  /** Form to open immediately (page-level add buttons skip the action list). */
+  action: QuickCreateActionKey;
+};
+
+/**
+ * Route params for page-level add buttons: opens the matching create form
+ * directly via `action` while keeping `suggest` so the in-sheet action list
+ * (reachable with the back chevron) still pins the same action first.
+ */
+export function buildQuickCreateTargetParams(
+  pathname: string,
+  planView: QuickActionPlanView = "tasks",
+): QuickCreateTargetParams {
+  const base = buildQuickCreateParams(pathname, planView);
+  return { ...base, action: base.suggest };
+}
+
 /** Suggested action pinned first; all 5 actions remain in the list in standard order. */
 export function getOrderedQuickActions(suggested: QuickCreateActionKey): QuickCreateActionKey[] {
   return [suggested, ...QUICK_ACTION_ORDER.filter((key) => key !== suggested)];
@@ -99,6 +119,15 @@ export function resolveQuickActionParam(value: string | null | undefined): Quick
   if (!value) return "task";
   const normalized = value.trim().toLowerCase();
   return isQuickCreateActionKey(normalized) ? normalized : "task";
+}
+
+/** Resolve an `action` route param; null means "show the action list". */
+export function resolveOptionalQuickActionParam(
+  value: string | null | undefined,
+): QuickCreateActionKey | null {
+  if (!value) return null;
+  const normalized = value.trim().toLowerCase();
+  return isQuickCreateActionKey(normalized) ? normalized : null;
 }
 
 export function resolveSupplyDocumentModeParam(

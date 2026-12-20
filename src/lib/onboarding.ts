@@ -4,6 +4,7 @@ import {
   computeMissingStarterRows,
   type OnboardingSelection,
 } from "@/lib/onboardingSeedPlan";
+import type { OnboardingPreferencesPayload } from "@/lib/onboardingRules";
 import { buildHomeProfilePatch, type HomePreferencesPatch } from "@/lib/settingsRules";
 import type { HomeProfileRow } from "@/types/contracts";
 
@@ -109,11 +110,14 @@ async function seedStarterData(userId: string, selection: OnboardingSelection): 
 /**
  * Persist the onboarding wizard selection and seed starter data.
  * `onboarding_completed` is set last so a failed seed leaves onboarding
- * re-runnable; every step is safe to retry.
+ * re-runnable; every step is safe to retry. Optional `preferences` (Routine +
+ * Budget/Quiet Hours steps) are written in the same `home_profile` upsert;
+ * values map to existing columns only.
  */
 export async function completeOnboarding(
   userId: string,
   selection: OnboardingSelection,
+  preferences?: OnboardingPreferencesPayload,
 ): Promise<void> {
   const { error: profileError } = await supabase.from("home_profile").upsert(
     {
@@ -122,6 +126,15 @@ export async function completeOnboarding(
       laundry_setup: selection.laundrySetup,
       has_pets: selection.hasPets,
       pets: selection.hasPets ? selection.pets : [],
+      ...(preferences
+        ? {
+            default_energy: preferences.default_energy,
+            week_starts_on: preferences.week_starts_on,
+            monthly_income: preferences.monthly_income,
+            quiet_hours_start: preferences.quiet_hours_start,
+            quiet_hours_end: preferences.quiet_hours_end,
+          }
+        : {}),
     },
     { onConflict: "user_id" },
   );

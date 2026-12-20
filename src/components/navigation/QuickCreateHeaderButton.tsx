@@ -3,7 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, usePathname } from "expo-router";
 
 import { getActivePlanView } from "@/lib/planViewStore";
-import { buildQuickCreateParams } from "@/lib/quickCreateRules";
+import { buildQuickCreateTargetParams } from "@/lib/quickCreateRules";
 import { hearthTokens } from "@/theme/tokens";
 
 export type QuickCreateHeaderButtonProps = {
@@ -12,14 +12,14 @@ export type QuickCreateHeaderButtonProps = {
 };
 
 /**
- * Header trigger for stack screens (Notes / Supplies / Vault) that opens Quick
- * Create with that route's suggested action.
+ * Header trigger for stack screens (Notes / Supplies / Vault) that opens the
+ * matching create form directly (no intermediate action list).
  */
 export function QuickCreateHeaderButton({ label }: QuickCreateHeaderButtonProps = {}) {
   const pathname = usePathname();
 
   const handlePress = () => {
-    const params = buildQuickCreateParams(pathname, getActivePlanView());
+    const params = buildQuickCreateTargetParams(pathname, getActivePlanView());
     router.push({ pathname: "/quick-create", params });
   };
 
