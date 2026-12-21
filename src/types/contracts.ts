@@ -94,6 +94,10 @@ export interface ProfileFields {
   /** Optional custom tax rate as a fraction (0.12 = 12%); null uses the region preset. */
   custom_tax_rate: number | null;
   city_label: string | null;
+  /** Postal code from the structured Address form (migration 009). */
+  postal_code: string | null;
+  /** User-editable money currently on hand (CAD, migration 009) — Fund section. */
+  current_funds: number;
 }
 export interface ProfileRow extends BaseRow, ProfileFields {}
 export type ProfileInsert = BaseInsert & Partial<ProfileFields>;
@@ -237,6 +241,8 @@ export interface ConsumableFields {
   unit: string | null;
   restock_threshold: number;
   last_restocked_at: IsoTimestamp | null;
+  /** Last-bought unit price written by the Purchases → Supplies sync (migration 009). */
+  last_price: number | null;
 }
 export interface ConsumableRow extends BaseRow, ConsumableFields {}
 export type ConsumableInsert = BaseInsert &

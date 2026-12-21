@@ -29,6 +29,7 @@ export interface ProfileDraftInput {
   customTaxRate: string;
   taxInclusive: boolean;
   cityLabel: string;
+  postalCode: string;
 }
 
 export interface ProfilePayload {
@@ -44,6 +45,7 @@ export interface ProfilePayload {
   tax_inclusive: boolean;
   custom_tax_rate: number | null;
   city_label: string | null;
+  postal_code: string | null;
 }
 
 export type ProfileValidationResult =
@@ -83,6 +85,11 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
     return { ok: false, error: customRateResult.error };
   }
 
+  const postalCode = trimmedOrNull(draft.postalCode);
+  if (postalCode && !/^[A-Za-z0-9][A-Za-z0-9 -]{1,10}$/.test(postalCode)) {
+    return { ok: false, error: "Enter a valid postal code, or leave it blank." };
+  }
+
   return {
     ok: true,
     payload: {
@@ -98,6 +105,7 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
       tax_inclusive: draft.taxInclusive,
       custom_tax_rate: customRateResult.rate,
       city_label: trimmedOrNull(draft.cityLabel),
+      postal_code: postalCode,
     },
   };
 }
@@ -113,6 +121,7 @@ export interface ProfileLikeForDraft {
   custom_tax_rate?: number | null;
   tax_inclusive?: boolean | null;
   city_label?: string | null;
+  postal_code?: string | null;
 }
 
 /** Build the editable Profile draft from a row (falling back to the auth email). */
@@ -131,6 +140,7 @@ export function buildProfileDraft(
     customTaxRate: formatCustomTaxRateInput(row?.custom_tax_rate ?? null),
     taxInclusive: row?.tax_inclusive ?? false,
     cityLabel: row?.city_label ?? "",
+    postalCode: row?.postal_code ?? "",
   };
 }
 

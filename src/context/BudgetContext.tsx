@@ -29,6 +29,11 @@ import {
   type ExpenseCreateInput,
   type ExpenseUpdateInput,
 } from "@/lib/expenses";
+import {
+  adjustCurrentFunds,
+  fetchCurrentFunds,
+  updateCurrentFunds,
+} from "@/lib/funds";
 import { updateMonthlyIncome } from "@/lib/onboarding";
 import type { BudgetBillRow, ExpenseRow } from "@/types/contracts";
 
@@ -37,6 +42,9 @@ export interface BudgetContextValue {
   expenses: ExpenseRow[];
   /** Monthly income from `home_profile.monthly_income` (CAD, default 0). */
   monthlyIncome: number;
+  /** User-editable money on hand (profiles.current_funds) — auto-deducted on spend. */
+  currentFunds: number;
+  setCurrentFunds: (amount: number) => Promise<number>;
   loading: boolean;
   refreshing: boolean;
   error: string | null;
@@ -70,6 +78,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [bills, setBills] = useState<BudgetBillRow[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRow[]>([]);
   const [monthlyIncome, setMonthlyIncomeState] = useState(profileIncome);
+  const [currentFunds, setCurrentFundsState] = useState(0);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,6 +98,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     if (!ready || !user) {
       setBills([]);
       setExpenses([]);
+      setCurrentFundsState(0);
       setLoading(false);
       setRefreshing(false);
       setError(null);
@@ -100,11 +110,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
 
-    Promise.all([fetchBills(user.id), fetchExpenses(user.id)])
-      .then(([billRows, expenseRows]) => {
+    Promise.all([fetchBills(user.id), fetchExpenses(user.id), fetchCurrentFunds(user.id)])
+      .then(([billRows, expenseRows, funds]) => {
         if (!active) return;
         setBills(billRows);
         setExpenses(expenseRows);
+        setCurrentFundsState(funds);
       })
       .catch((loadError: unknown) => {
         if (!active) return;
@@ -125,12 +136,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     setRefreshing(true);
     setError(null);
     try {
-      const [billRows, expenseRows] = await Promise.all([
+      const [billRows, expenseRows, funds] = await Promise.all([
         fetchBills(user.id),
         fetchExpenses(user.id),
+        fetchCurrentFunds(user.id),
       ]);
       setBills(billRows);
       setExpenses(expenseRows);
+      setCurrentFundsState(funds);
       return true;
     } catch (loadError) {
       setError(getBudgetErrorMessage(loadError));
@@ -155,6 +168,41 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setPendingBillIds((current) => current.filter((id) => id !== billId));
     }
   }, []);
+
+  /** Best-effort Current Funds adjustment after a spend/refund (never blocks the mutation). */
+  const applyFundsDelta = useCallback(
+    async (delta: number): Promise<void> => {
+      if (!user || delta === 0) return;
+      try {
+        const next = await adjustCurrentFunds(user.id, delta);
+        setCurrentFundsState(next);
+      } catch {
+        setActionError("Saved, but Current Funds could not be updated.");
+      }
+    },
+    [user],
+  );
+
+  const setCurrentFunds = useCallback(
+    async (amount: number): Promise<number> => {
+      if (!user) {
+        const message = "Sign in to save Current Funds.";
+        setActionError(message);
+        throw new Error(message);
+      }
+      setActionError(null);
+      try {
+        const next = await updateCurrentFunds(user.id, amount);
+        setCurrentFundsState(next);
+        return next;
+      } catch (mutationError) {
+        const message = getBudgetErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
 
   const setMonthlyIncome = useCallback(
     async (amount: number): Promise<number> => {
@@ -197,6 +245,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         const paidExpense = result.expense;
         if (paidExpense) {
           setExpenses((current) => [paidExpense, ...current]);
+          // Paying a bill spends real money → subtract from Current Funds.
+          await applyFundsDelta(-paidExpense.amount);
         }
         return result.bill;
       } catch (mutationError) {
@@ -207,7 +257,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setBillPending(bill.id, false);
       }
     },
-    [user, setBillPending],
+    [user, setBillPending, applyFundsDelta],
   );
 
   const createBill = useCallback(
@@ -275,6 +325,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       try {
         const created = await createExpenseRequest(user.id, input);
         setExpenses((current) => [created, ...current]);
+        // Expenses (manual, Purchases mark-bought, etc.) spend real money.
+        await applyFundsDelta(-created.amount);
         return created;
       } catch (mutationError) {
         const message = getBudgetErrorMessage(mutationError);
@@ -282,18 +334,22 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         throw new Error(message);
       }
     },
-    [user],
+    [user, applyFundsDelta],
   );
 
   const updateExpense = useCallback(
     async (expenseId: string, patch: ExpenseUpdateInput): Promise<ExpenseRow> => {
       if (!user) throw new Error("Sign in to manage expenses.");
       setActionError(null);
+      const previousAmount = expenses.find((expense) => expense.id === expenseId)?.amount ?? 0;
       try {
         const updated = await updateExpenseRequest(user.id, expenseId, patch);
         setExpenses((current) =>
           current.map((expense) => (expense.id === updated.id ? updated : expense)),
         );
+        // Keep Current Funds in step with the edited amount.
+        const delta = Math.round((previousAmount - updated.amount) * 100) / 100;
+        await applyFundsDelta(delta);
         return updated;
       } catch (mutationError) {
         const message = getBudgetErrorMessage(mutationError);
@@ -301,23 +357,26 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         throw new Error(message);
       }
     },
-    [user],
+    [user, expenses, applyFundsDelta],
   );
 
   const deleteExpense = useCallback(
     async (expenseId: string): Promise<void> => {
       if (!user) throw new Error("Sign in to manage expenses.");
+      const previousAmount = expenses.find((expense) => expense.id === expenseId)?.amount ?? 0;
       setActionError(null);
       try {
         await deleteExpenseRequest(user.id, expenseId);
         setExpenses((current) => current.filter((expense) => expense.id !== expenseId));
+        // Refund the deleted expense back into Current Funds.
+        await applyFundsDelta(previousAmount);
       } catch (mutationError) {
         const message = getBudgetErrorMessage(mutationError);
         setActionError(message);
         throw new Error(message);
       }
     },
-    [user],
+    [user, expenses, applyFundsDelta],
   );
 
   const value = useMemo<BudgetContextValue>(
@@ -325,6 +384,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       bills,
       expenses,
       monthlyIncome,
+      currentFunds,
+      setCurrentFunds,
       loading,
       refreshing,
       error,
@@ -345,6 +406,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       bills,
       expenses,
       monthlyIncome,
+      currentFunds,
       loading,
       refreshing,
       error,
@@ -353,6 +415,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       pendingBillIds,
       refresh,
       setMonthlyIncome,
+      setCurrentFunds,
       markBillPaid,
       createBill,
       updateBill,

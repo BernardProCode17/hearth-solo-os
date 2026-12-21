@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
+import { Ionicons } from "@expo/vector-icons";
 
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { ProfileFeedbackCard } from "@/components/profile/ProfileFeedbackCard";
@@ -36,7 +37,14 @@ import {
   validateProfileDraft,
   type ProfileDraftInput,
 } from "@/lib/profileRules";
-import { DEFAULT_COUNTRY_CODE, getRegionOptions } from "@/lib/taxPresets";
+import {
+  DEFAULT_COUNTRY_CODE,
+  formatTaxRatePercent,
+  getRegionOptions,
+  getRegionPreset,
+  getTaxRateComponentsLabel,
+  parseCustomTaxRateInput,
+} from "@/lib/taxPresets";
 import { hearthTokens } from "@/theme/tokens";
 
 const REGION_OPTIONS = getRegionOptions(DEFAULT_COUNTRY_CODE).map((option) => ({
@@ -75,12 +83,22 @@ export default function ProfileScreen() {
   const [savingPets, setSavingPets] = useState(false);
   const [petError, setPetError] = useState<string | null>(null);
   const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const signedIn = user !== null;
   const hasPets = homeProfile?.has_pets ?? false;
   const showSpinner = loading && profile === null && !error;
   const avatarPath = avatarRemoved ? null : (profile?.avatar_url ?? null);
   const hasAvatarToRemove = Boolean(avatarFile) || Boolean(profile?.avatar_url && !avatarRemoved);
+
+  const regionPreset = getRegionPreset(DEFAULT_COUNTRY_CODE, draft.regionCode);
+  const parsedCustomRate = parseCustomTaxRateInput(draft.customTaxRate);
+  const taxSummaryText =
+    parsedCustomRate.ok && parsedCustomRate.rate !== null
+      ? `Custom override — ${formatTaxRatePercent(parsedCustomRate.rate)}`
+      : regionPreset
+        ? `${regionPreset.label} (${regionPreset.code}) — ${getTaxRateComponentsLabel(regionPreset)} = ${formatTaxRatePercent(regionPreset.combinedRate)}`
+        : "Choose a province or territory.";
 
   // Refresh the 1-hour avatar signed URL whenever the Profile screen gains focus.
   useFocusEffect(
@@ -104,6 +122,7 @@ export default function ProfileScreen() {
     profile?.custom_tax_rate,
     profile?.tax_inclusive,
     profile?.city_label,
+    profile?.postal_code,
     fallbackEmail,
   ]);
 
@@ -354,23 +373,28 @@ export default function ProfileScreen() {
                 keyboardType="phone-pad"
                 editable={signedIn && !saving}
               />
-              <QuickTextField
-                label="Address"
-                value={draft.address}
-                onChangeText={(value) => updateField("address", value)}
-                placeholder="123 Main St, Toronto, ON"
-                multiline
-                editable={signedIn && !saving}
-              />
             </Card>
 
             <Card className="mt-4">
-              <Text className="font-inter-semibold text-base text-text-primary">Tax & region</Text>
+              <Text className="font-inter-semibold text-base text-text-primary">Address</Text>
               <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                Used to estimate tax on your Buying list. Canada presets follow each province or
-                territory (basic groceries stay tax-exempt). Leave the custom rate blank to use the
-                preset.
+                Your province or territory sets the active tax preset automatically — basic
+                groceries stay tax-exempt.
               </Text>
+              <QuickTextField
+                label="Street (optional)"
+                value={draft.address}
+                onChangeText={(value) => updateField("address", value)}
+                placeholder="123 Main St"
+                editable={signedIn && !saving}
+              />
+              <QuickTextField
+                label="City"
+                value={draft.cityLabel}
+                onChangeText={(value) => updateField("cityLabel", value)}
+                placeholder="e.g. Vancouver"
+                editable={signedIn && !saving}
+              />
               <OptionChipGroup
                 label="Province / territory"
                 options={REGION_OPTIONS}
@@ -379,28 +403,70 @@ export default function ProfileScreen() {
                 disabled={!signedIn || saving}
               />
               <QuickTextField
-                label="Custom tax rate % (optional)"
-                value={draft.customTaxRate}
-                onChangeText={(value) => updateField("customTaxRate", value)}
-                placeholder="e.g. 12 or 14.975 — blank uses preset"
-                keyboardType="decimal-pad"
+                label="Postal code"
+                value={draft.postalCode}
+                onChangeText={(value) => updateField("postalCode", value)}
+                placeholder="e.g. V6B 1A1"
                 autoCapitalize="none"
                 editable={signedIn && !saving}
               />
-              <QuickToggleRow
-                label="Prices include tax"
-                description="Leave off for Canadian shelf prices (tax added at checkout)."
-                value={draft.taxInclusive}
-                onChange={(value) => updateField("taxInclusive", value)}
-                disabled={!signedIn || saving}
-              />
-              <QuickTextField
-                label="City (optional)"
-                value={draft.cityLabel}
-                onChangeText={(value) => updateField("cityLabel", value)}
-                placeholder="e.g. Vancouver"
-                editable={signedIn && !saving}
-              />
+              <View className="mt-3 flex-row items-center justify-between rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
+                <Text className="font-inter-medium text-sm text-text-secondary">Country</Text>
+                <Text className="font-inter-semibold text-sm text-text-primary">Canada</Text>
+              </View>
+            </Card>
+
+            <Card className="mt-4">
+              <Text className="font-inter-semibold text-base text-text-primary">Tax</Text>
+              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                Detected from your Address — updates Purchases, ExIn, and upcoming Work
+                calculations automatically.
+              </Text>
+              <View className="mt-3 rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
+                <Text className="font-inter-medium text-xs text-text-secondary">
+                  Active tax preset
+                </Text>
+                <Text className="mt-1 font-inter-semibold text-sm text-text-primary">
+                  {taxSummaryText}
+                  {draft.taxInclusive ? " · prices include tax" : ""}
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={() => setShowAdvanced((current) => !current)}
+                accessibilityRole="button"
+                accessibilityLabel={showAdvanced ? "Collapse advanced tax options" : "Expand advanced tax options"}
+                accessibilityState={{ expanded: showAdvanced }}
+                className="mt-3 flex-row items-center justify-between py-2 active:opacity-70"
+              >
+                <Text className="font-inter-semibold text-sm text-text-secondary">Advanced</Text>
+                <Ionicons
+                  name={showAdvanced ? "chevron-up" : "chevron-down"}
+                  size={16}
+                  color={hearthTokens.colors.textSecondary}
+                />
+              </Pressable>
+
+              {showAdvanced ? (
+                <View className="border-t border-border pt-1">
+                  <QuickTextField
+                    label="Custom tax rate % (optional)"
+                    value={draft.customTaxRate}
+                    onChangeText={(value) => updateField("customTaxRate", value)}
+                    placeholder="e.g. 12 or 14.975 — blank uses preset"
+                    keyboardType="decimal-pad"
+                    autoCapitalize="none"
+                    editable={signedIn && !saving}
+                  />
+                  <QuickToggleRow
+                    label="Prices include tax"
+                    description="Leave off for Canadian shelf prices (tax added at checkout)."
+                    value={draft.taxInclusive}
+                    onChange={(value) => updateField("taxInclusive", value)}
+                    disabled={!signedIn || saving}
+                  />
+                </View>
+              ) : null}
             </Card>
 
             <Card className="mt-4">

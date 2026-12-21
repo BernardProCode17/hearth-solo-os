@@ -80,11 +80,11 @@ export function QuickCreateSheet() {
     goBackOr("/today");
   };
 
-  /** Planned purchase shortcut: closes the sheet and opens the Buying add modal. */
+  /** Planned purchase shortcut: closes the sheet and opens the Purchases add modal. */
   const openPurchaseShortcut = () => {
     router.replace({
       pathname: "/budget",
-      params: { section: "buying", add: String(Date.now()) },
+      params: { section: "purchases", add: String(Date.now()) },
     });
   };
 

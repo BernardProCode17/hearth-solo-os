@@ -3,48 +3,46 @@ import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react
 import { useLocalSearchParams } from "expo-router";
 
 import { BillRow } from "@/components/budget/BillRow";
-import { BudgetSummaryCard } from "@/components/budget/BudgetSummaryCard";
+import { ExInView } from "@/components/budget/ExInView";
 import { ExpenseItem } from "@/components/budget/ExpenseItem";
+import { FundView } from "@/components/budget/FundView";
 import { BuyingView } from "@/components/buying/BuyingView";
 import { EmptyState, InlineError, ScreenHeader, SegmentedControl } from "@/components/ui";
-import { useAuth } from "@/context/AuthContext";
 import { useBudget } from "@/context/BudgetContext";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { usePurchases } from "@/context/PurchasesContext";
-import {
-  calculateBudgetSummary,
-  selectBudgetBills,
-  selectRecentExpenses,
-} from "@/lib/budgetRules";
-import { formatMonthTitle, getMonthKeyFromIso } from "@/lib/calendarRules";
+import { selectBudgetBills, selectRecentExpenses } from "@/lib/budgetRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { BudgetBillRow } from "@/types/contracts";
 
-type BudgetSection = "budget" | "expenses" | "buying";
+type BudgetSection = "fund" | "exin" | "purchases";
 
 const SECTION_OPTIONS: { value: BudgetSection; label: string }[] = [
-  { value: "budget", label: "Budget" },
-  { value: "expenses", label: "Expenses" },
-  { value: "buying", label: "Buying" },
+  { value: "fund", label: "Fund" },
+  { value: "exin", label: "ExIn" },
+  { value: "purchases", label: "Purchases" },
 ];
 
 function parseSectionParam(value: string | undefined): BudgetSection | null {
-  if (value === "budget" || value === "expenses" || value === "buying") return value;
+  if (value === "fund" || value === "exin" || value === "purchases") return value;
+  // Legacy aliases from v1.1 deep links.
+  if (value === "budget") return "fund";
+  if (value === "expenses") return "exin";
+  if (value === "buying") return "purchases";
   return null;
 }
 
 /**
- * Budget (#9): 3-button segmented switcher — Budget (monthly CAD summary +
- * Upcoming bills + Mark Paid), Expenses (recent expenses), and Buying /
- * Purchase List (v1.1, kept inside the Budget tab — no separate route).
+ * Budget tab (v1.1.1): 3-button segmented switcher — **Fund** (Current Funds
+ * − Planned Spend = Projected Leftover + Upcoming bills), **ExIn** (Income &
+ * Expense view + recent expenses), **Purchases** (Purchase List, inside this
+ * tab — no separate route).
  */
 export default function BudgetScreen() {
-  const { user } = useAuth();
   const {
     bills,
     expenses,
-    monthlyIncome,
     loading,
     refreshing,
     error,
@@ -53,7 +51,6 @@ export default function BudgetScreen() {
     pendingBillIds,
     refresh,
     markBillPaid,
-    setMonthlyIncome,
   } = useBudget();
   const { refresh: refreshPurchases, refreshing: purchasesRefreshing } = usePurchases();
   const { refresh: refreshConsumables } = useConsumables();
@@ -63,39 +60,28 @@ export default function BudgetScreen() {
   const addParam = Array.isArray(params.add) ? params.add[0] : params.add;
 
   const [section, setSection] = useState<BudgetSection>(
-    () => parseSectionParam(sectionParam) ?? "budget",
+    () => parseSectionParam(sectionParam) ?? "fund",
   );
   const [autoOpenAdd, setAutoOpenAdd] = useState(
-    () => sectionParam === "buying" && typeof addParam === "string" && addParam.length > 0,
+    () => parseSectionParam(sectionParam) === "purchases" && typeof addParam === "string" && addParam.length > 0,
   );
 
   useEffect(() => {
     const next = parseSectionParam(sectionParam);
     if (next === null) return;
     setSection(next);
-    if (next === "buying" && typeof addParam === "string" && addParam.length > 0) {
+    if (next === "purchases" && typeof addParam === "string" && addParam.length > 0) {
       setAutoOpenAdd(true);
     }
   }, [sectionParam, addParam]);
 
   const todayIso = getLocalTodayIso();
-  const monthKey = getMonthKeyFromIso(todayIso);
-  const monthLabel = formatMonthTitle(
-    Number(todayIso.slice(0, 4)),
-    Number(todayIso.slice(5, 7)),
-  );
-
-  const summary = calculateBudgetSummary(monthlyIncome, expenses, monthKey);
   const billOccurrences = selectBudgetBills(bills, todayIso);
   const recentExpenses = selectRecentExpenses(expenses, 5);
   const loadingBudget = loading && bills.length === 0 && expenses.length === 0;
 
   const handleMarkPaid = (bill: BudgetBillRow) => {
     void markBillPaid(bill).catch(() => undefined);
-  };
-
-  const handleSaveIncome = async (amount: number) => {
-    await setMonthlyIncome(amount);
   };
 
   const handleRefresh = () => {
@@ -138,22 +124,15 @@ export default function BudgetScreen() {
           <InlineError message={actionError} onDismiss={clearActionError} className="mb-4" />
         ) : null}
 
-        {section === "buying" ? (
+        {section === "purchases" ? (
           <BuyingView autoOpenAdd={autoOpenAdd} onAutoAddHandled={() => setAutoOpenAdd(false)} />
         ) : loadingBudget ? (
           <View className="items-center py-10">
             <ActivityIndicator color={hearthTokens.colors.primary} />
           </View>
-        ) : section === "budget" ? (
+        ) : section === "fund" ? (
           <>
-            <BudgetSummaryCard
-              monthLabel={monthLabel}
-              income={summary.income}
-              spent={summary.spent}
-              remaining={summary.remaining}
-              canEditIncome={user !== null}
-              onSaveIncome={handleSaveIncome}
-            />
+            <FundView />
 
             <View className="mt-6">
               <Text className="mb-2 font-inter-semibold text-sm text-text-secondary">
@@ -183,30 +162,34 @@ export default function BudgetScreen() {
             </View>
           </>
         ) : (
-          <View>
-            <Text className="mb-2 font-inter-semibold text-sm text-text-secondary">
-              Recent expenses
-            </Text>
-            {recentExpenses.length > 0 ? (
-              <View className="gap-3">
-                {recentExpenses.map((expense) => (
-                  <ExpenseItem key={expense.id} expense={expense} todayIso={todayIso} />
-                ))}
-              </View>
-            ) : (
-              <EmptyState
-                icon="card-outline"
-                title="No expenses yet"
-                description="Expenses, bill payments, and bought purchases show up here."
-                className="py-6"
-              />
-            )}
-            {expenses.length > recentExpenses.length ? (
-              <Text className="mt-3 text-center font-inter-regular text-xs text-text-secondary">
-                Showing the {recentExpenses.length} most recent of {expenses.length} expenses.
+          <>
+            <ExInView />
+
+            <View className="mt-6">
+              <Text className="mb-2 font-inter-semibold text-sm text-text-secondary">
+                Recent expenses
               </Text>
-            ) : null}
-          </View>
+              {recentExpenses.length > 0 ? (
+                <View className="gap-3">
+                  {recentExpenses.map((expense) => (
+                    <ExpenseItem key={expense.id} expense={expense} todayIso={todayIso} />
+                  ))}
+                </View>
+              ) : (
+                <EmptyState
+                  icon="card-outline"
+                  title="No expenses yet"
+                  description="Expenses, bill payments, and bought purchases show up here."
+                  className="py-6"
+                />
+              )}
+              {expenses.length > recentExpenses.length ? (
+                <Text className="mt-3 text-center font-inter-regular text-xs text-text-secondary">
+                  Showing the {recentExpenses.length} most recent of {expenses.length} expenses.
+                </Text>
+              ) : null}
+            </View>
+          </>
         )}
       </ScrollView>
     </View>

@@ -246,51 +246,8 @@ const LAUNDRY_TASKS: Record<LaundrySetup, StarterTaskTemplate[]> = {
   none: [],
 };
 
-const CORE_CONSUMABLES: StarterConsumableTemplate[] = [
-  { name: "Toilet paper", category: "Bathroom", unit: "roll", quantity: 4, restock_threshold: 2 },
-  { name: "Paper towels", category: "Kitchen", unit: "roll", quantity: 2, restock_threshold: 1 },
-  { name: "Dish soap", category: "Kitchen", unit: "bottle", quantity: 1, restock_threshold: 1 },
-  { name: "Hand soap", category: "Bathroom", unit: "bottle", quantity: 1, restock_threshold: 1 },
-  {
-    name: "All-purpose cleaner",
-    category: "Cleaning",
-    unit: "bottle",
-    quantity: 1,
-    restock_threshold: 1,
-  },
-];
-
-const LAUNDRY_DETERGENT: StarterConsumableTemplate = {
-  name: "Laundry detergent",
-  category: "Laundry",
-  unit: "bottle",
-  quantity: 1,
-  restock_threshold: 1,
-};
-
-const DRYER_SHEETS: StarterConsumableTemplate = {
-  name: "Dryer sheets",
-  category: "Laundry",
-  unit: "box",
-  quantity: 1,
-  restock_threshold: 1,
-};
-
-const LAUNDRY_QUARTERS: StarterConsumableTemplate = {
-  name: "Laundry quarters",
-  category: "Laundry",
-  unit: "roll",
-  quantity: 1,
-  restock_threshold: 1,
-};
-
-const LAUNDRY_CONSUMABLES: Record<LaundrySetup, StarterConsumableTemplate[]> = {
-  in_unit: [LAUNDRY_DETERGENT, DRYER_SHEETS],
-  in_building: [LAUNDRY_DETERGENT],
-  shared_laundromat: [LAUNDRY_DETERGENT, LAUNDRY_QUARTERS],
-  none: [],
-};
-
+// v1.1.1: Supplies starts EMPTY — users create their own supply items (the
+// catalog below seeds tasks only; `consumables` in a starter plan is always []).
 const PET_BASE_TASKS: StarterTaskTemplate[] = [
   {
     title: "Refresh pet food & water",
@@ -330,18 +287,6 @@ const DOG_TASKS: StarterTaskTemplate[] = [
     category: "Pets",
     dueOffsetDays: 0,
   },
-];
-
-const PET_BASE_CONSUMABLES: StarterConsumableTemplate[] = [
-  { name: "Pet food", category: "Pets", unit: "bag", quantity: 1, restock_threshold: 1 },
-];
-
-const CAT_CONSUMABLES: StarterConsumableTemplate[] = [
-  { name: "Cat litter", category: "Pets", unit: "box", quantity: 1, restock_threshold: 1 },
-];
-
-const DOG_CONSUMABLES: StarterConsumableTemplate[] = [
-  { name: "Dog waste bags", category: "Pets", unit: "roll", quantity: 1, restock_threshold: 1 },
 ];
 
 // ============================================================
@@ -392,9 +337,11 @@ function hasSpecies(species: string[], keywords: string[]): boolean {
 // ============================================================
 
 /**
- * Build the starter tasks + consumables for an onboarding selection.
- * Every plan is deduplicated by normalized title/name so a single run can
- * never contain duplicates, and re-running is safe when diffed with
+ * Build the starter tasks for an onboarding selection. Supplies (`consumables`)
+ * is intentionally left EMPTY — users start with a clean list and add their own
+ * (Purchases Mark bought also creates/updates supplies automatically).
+ * Every plan is deduplicated by normalized title so a single run can never
+ * contain duplicates, and re-running is safe when diffed with
  * `computeMissingStarterRows`.
  */
 export function buildStarterSeedPlan(selection: OnboardingSelection): StarterSeedPlan {
@@ -404,29 +351,21 @@ export function buildStarterSeedPlan(selection: OnboardingSelection): StarterSee
     ...LAUNDRY_TASKS[selection.laundrySetup],
   ];
 
-  const consumables: StarterConsumableTemplate[] = [
-    ...CORE_CONSUMABLES,
-    ...LAUNDRY_CONSUMABLES[selection.laundrySetup],
-  ];
-
   if (selection.hasPets) {
     tasks.push(...PET_BASE_TASKS);
-    consumables.push(...PET_BASE_CONSUMABLES);
 
     const species = petSpeciesList(selection.pets);
     if (hasSpecies(species, ["cat", "feline", "kitten"])) {
       tasks.push(...CAT_TASKS);
-      consumables.push(...CAT_CONSUMABLES);
     }
     if (hasSpecies(species, ["dog", "canine", "puppy"])) {
       tasks.push(...DOG_TASKS);
-      consumables.push(...DOG_CONSUMABLES);
     }
   }
 
   return {
     tasks: dedupeBy(tasks, (task) => task.title),
-    consumables: dedupeBy(consumables, (item) => item.name),
+    consumables: [],
   };
 }
 

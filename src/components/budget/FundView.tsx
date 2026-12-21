@@ -1,0 +1,178 @@
+import { useState } from "react";
+import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+
+import { Card } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
+import { useBudget } from "@/context/BudgetContext";
+import { getTaxSettingsFromProfile, usePurchases } from "@/context/PurchasesContext";
+import { useSafety } from "@/context/SafetyContext";
+import { cn } from "@/lib/cn";
+import { formatCAD } from "@/lib/formatCAD";
+import { buildFundsOverview } from "@/lib/fundsRules";
+import { calculatePurchaseSummary, filterPurchaseItems } from "@/lib/purchaseRules";
+import { hearthTokens } from "@/theme/tokens";
+
+/**
+ * Fund section (v1.1.1, Budget tab): Current Funds model — the money the user
+ * actually has on hand now (editable) minus Planned Spend (planned Purchases
+ * estimated total incl. tax + unpaid bills) = Projected Leftover.
+ */
+export function FundView() {
+  const { user } = useAuth();
+  const { bills, currentFunds, setCurrentFunds } = useBudget();
+  const { items } = usePurchases();
+  const { profile } = useSafety();
+  const taxSettings = getTaxSettingsFromProfile(profile);
+
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [localError, setLocalError] = useState<string | null>(null);
+
+  const plannedItems = filterPurchaseItems(items, "planned", "all");
+  const plannedSummary = calculatePurchaseSummary(plannedItems, taxSettings, "estimated");
+  const overview = buildFundsOverview({
+    currentFunds,
+    plannedPurchases: plannedSummary.total,
+    bills,
+  });
+
+  const startEditing = () => {
+    setDraft(currentFunds.toFixed(2));
+    setLocalError(null);
+    setEditing(true);
+  };
+
+  const cancelEditing = () => {
+    setEditing(false);
+    setLocalError(null);
+  };
+
+  const handleSave = async () => {
+    if (saving) return;
+    const parsed = Number(draft.trim().replace(/[$,\s]/g, ""));
+    if (draft.trim().length === 0 || !Number.isFinite(parsed) || parsed < 0) {
+      setLocalError("Enter Current Funds of 0 or more.");
+      return;
+    }
+    setSaving(true);
+    setLocalError(null);
+    try {
+      await setCurrentFunds(parsed);
+      setEditing(false);
+    } catch (error) {
+      setLocalError(error instanceof Error ? error.message : "Could not save Current Funds.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <View className="flex-row items-center justify-between">
+        <Text className="font-inter-semibold text-base text-text-primary">Current Funds</Text>
+        {user !== null && !editing ? (
+          <Pressable
+            onPress={startEditing}
+            accessibilityRole="button"
+            accessibilityLabel="Edit Current Funds"
+            hitSlop={8}
+            className="flex-row items-center active:opacity-70"
+          >
+            <Ionicons name="pencil" size={13} color={hearthTokens.colors.primary} />
+            <Text className="ml-1 font-inter-semibold text-xs text-primary">Edit</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+        The money you actually have on hand right now. Expenses, paid bills, and bought purchases
+        subtract automatically.
+      </Text>
+
+      <Text className="mt-3 font-inter-bold text-2xl text-text-primary">
+        {formatCAD(overview.currentFunds)}
+      </Text>
+
+      <View className="mt-3 border-t border-border pt-3">
+        <View className="flex-row items-center justify-between py-1">
+          <Text className="font-inter-medium text-sm text-text-secondary">Current Funds</Text>
+          <Text className="font-inter-semibold text-sm text-text-primary">
+            {formatCAD(overview.currentFunds)}
+          </Text>
+        </View>
+        <View className="flex-row items-center justify-between py-1">
+          <Text className="font-inter-medium text-sm text-text-secondary">− Planned Spend</Text>
+          <Text className="font-inter-semibold text-sm text-warning">
+            −{formatCAD(overview.plannedSpend)}
+          </Text>
+        </View>
+        <View className="mt-1 flex-row items-center justify-between border-t border-border pt-2">
+          <Text className="font-inter-semibold text-sm text-text-primary">
+            = Projected Leftover
+          </Text>
+          <Text
+            className={cn(
+              "font-inter-bold text-base",
+              overview.projectedLeftover < 0 ? "text-error" : "text-success",
+            )}
+          >
+            {formatCAD(overview.projectedLeftover)}
+          </Text>
+        </View>
+      </View>
+
+      <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+        Purchases (est.) {formatCAD(overview.plannedPurchases)} · Unpaid bills{" "}
+        {formatCAD(overview.unpaidBills)}
+      </Text>
+
+      {editing ? (
+        <View className="mt-4 border-t border-border pt-3">
+          <Text className="font-inter-medium text-sm text-text-secondary">
+            Current Funds (CAD)
+          </Text>
+          <View className="mt-2 flex-row items-center gap-2">
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              keyboardType="decimal-pad"
+              placeholder="0.00"
+              placeholderTextColor={hearthTokens.colors.textSecondary}
+              accessibilityLabel="Current Funds"
+              className="flex-1 rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary"
+            />
+            <Pressable
+              onPress={handleSave}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityLabel="Save Current Funds"
+              className={cn(
+                "items-center justify-center rounded-xl bg-primary px-4 py-2.5 active:opacity-80",
+                saving && "opacity-70",
+              )}
+            >
+              {saving ? (
+                <ActivityIndicator color={hearthTokens.colors.surface} />
+              ) : (
+                <Text className="font-inter-semibold text-sm text-white">Save</Text>
+              )}
+            </Pressable>
+            <Pressable
+              onPress={cancelEditing}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel Current Funds edit"
+              className="items-center justify-center rounded-xl border border-border-strong bg-surface px-3 py-2.5 active:opacity-80"
+            >
+              <Text className="font-inter-semibold text-sm text-text-primary">Cancel</Text>
+            </Pressable>
+          </View>
+          {localError ? (
+            <Text className="mt-2 font-inter-medium text-xs text-error">{localError}</Text>
+          ) : null}
+        </View>
+      ) : null}
+    </Card>
+  );
+}

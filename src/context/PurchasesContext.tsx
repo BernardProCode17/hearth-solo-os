@@ -25,13 +25,15 @@ import {
 } from "@/lib/purchaseItems";
 import {
   buildPurchaseExpenseInput,
+  getPurchaseCategoryLabel,
   getPurchaseErrorMessage,
+  planSupplySync,
   validateBoughtDraft,
   type BoughtDraftInput,
 } from "@/lib/purchaseRules";
 import { DEFAULT_COUNTRY_CODE, DEFAULT_REGION_CODE, type TaxSettings } from "@/lib/taxPresets";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import type { ProfileRow, PurchaseItemRow } from "@/types/contracts";
+import type { ConsumableRow, ProfileRow, PurchaseItemRow } from "@/types/contracts";
 
 export interface PurchasesContextValue {
   items: PurchaseItemRow[];
@@ -46,9 +48,10 @@ export interface PurchasesContextValue {
   updateItem: (itemId: string, patch: PurchaseItemUpdateInput) => Promise<PurchaseItemRow>;
   deleteItem: (itemId: string) => Promise<void>;
   /**
-   * Mark a planned item bought: optionally logs an Expense (total incl. tax)
-   * and optionally restocks a linked/selected Supply (+1), then moves the item
-   * to History.
+   * Mark a planned item bought: optionally logs an Expense (total incl. tax,
+   * which also deducts Current Funds) and ALWAYS syncs Supplies — restocking
+   * the chosen/matched supply or creating a new one with the bought quantity
+   * and last-bought price — then moves the item to History.
    */
   markBought: (item: PurchaseItemRow, draft: BoughtDraftInput) => Promise<PurchaseItemRow>;
 }
@@ -74,7 +77,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
   const { status: onboardingStatus } = useOnboarding();
   const { profile: safetyProfile } = useSafety();
   const { createExpense, deleteExpense } = useBudget();
-  const { consumables, restockConsumable } = useConsumables();
+  const { consumables, createConsumable, updateConsumable, deleteConsumable } = useConsumables();
 
   const [items, setItems] = useState<PurchaseItemRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -217,10 +220,14 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
 
       setActionError(null);
       setPending(item.id, true);
+      const purchasedAt = new Date().toISOString();
       let expenseId: string | null = null;
+      let supplySnapshot: ConsumableRow | null = null;
+      let createdSupplyId: string | null = null;
+      let syncedSupplyId: string | null = null;
 
       try {
-        // 1. Optionally log the purchase to Expenses (total incl. tax).
+        // 1. Optionally log the purchase to Expenses (also deducts Current Funds).
         if (bought.log_expense) {
           const taxSettings = getTaxSettingsFromProfile(safetyProfile);
           const expenseInput = buildPurchaseExpenseInput(
@@ -238,38 +245,77 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
           expenseId = expense.id;
         }
 
-        // 2. Move the purchase item to History (compensate the expense on failure).
+        // 2. ALWAYS sync Supplies: restock the chosen/matched supply or create one.
+        try {
+          const plan = planSupplySync({
+            consumables: consumables.map((row) => ({
+              id: row.id,
+              name: row.name,
+              quantity: row.quantity,
+            })),
+            itemName: item.name,
+            categoryLabel: getPurchaseCategoryLabel(item.category),
+            unit: item.unit,
+            preferredSupplyId: bought.supply_id ?? item.linked_supply_id,
+            purchasedQuantity: bought.quantity,
+            actualPrice: bought.actual_price,
+          });
+
+          if (plan.mode === "update") {
+            supplySnapshot = consumables.find((row) => row.id === plan.consumableId) ?? null;
+            const updatedSupply = await updateConsumable(plan.consumableId, {
+              quantity: plan.quantity,
+              last_restocked_at: purchasedAt,
+              last_price: plan.lastPrice,
+            });
+            syncedSupplyId = updatedSupply.id;
+          } else {
+            const createdSupply = await createConsumable({
+              name: plan.name,
+              category: plan.category,
+              quantity: plan.quantity,
+              unit: plan.unit,
+              restock_threshold: 1,
+              last_restocked_at: purchasedAt,
+              last_price: plan.lastPrice,
+            });
+            createdSupplyId = createdSupply.id;
+            syncedSupplyId = createdSupply.id;
+          }
+        } catch (supplyError) {
+          if (expenseId) await deleteExpense(expenseId).catch(() => undefined);
+          throw supplyError;
+        }
+
+        // 3. Move the purchase item to History with Expense + Supply links.
         let updated: PurchaseItemRow;
         try {
           updated = await markPurchaseItemBought(user.id, item.id, {
             ...bought,
-            purchased_at: new Date().toISOString(),
+            purchased_at: purchasedAt,
             linked_expense_id: expenseId,
-            linked_supply_id: bought.restock_supply_id,
+            linked_supply_id: syncedSupplyId,
           });
         } catch (updateError) {
-          if (expenseId) {
-            await deleteExpense(expenseId).catch(() => undefined);
+          if (expenseId) await deleteExpense(expenseId).catch(() => undefined);
+          // Best-effort revert of the supply sync so Supplies stays consistent.
+          try {
+            if (createdSupplyId) {
+              await deleteConsumable(createdSupplyId);
+            } else if (supplySnapshot) {
+              await updateConsumable(supplySnapshot.id, {
+                quantity: supplySnapshot.quantity,
+                last_restocked_at: supplySnapshot.last_restocked_at,
+                last_price: supplySnapshot.last_price,
+              });
+            }
+          } catch {
+            // Best-effort only; the original error is surfaced below.
           }
           throw updateError;
         }
 
         setItems((current) => current.map((row) => (row.id === updated.id ? updated : row)));
-
-        // 3. Best-effort supply restock (+1) when a supply is linked/selected.
-        if (bought.restock_supply_id) {
-          const supply = consumables.find((row) => row.id === bought.restock_supply_id);
-          if (supply) {
-            try {
-              await restockConsumable(supply);
-            } catch {
-              setActionError(
-                "Marked bought, but the supply could not be restocked. Restock it from Supplies.",
-              );
-            }
-          }
-        }
-
         return updated;
       } catch (mutationError) {
         const message = getPurchaseErrorMessage(mutationError);
@@ -279,7 +325,17 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
         setPending(item.id, false);
       }
     },
-    [user, safetyProfile, consumables, createExpense, deleteExpense, restockConsumable, setPending],
+    [
+      user,
+      safetyProfile,
+      consumables,
+      createExpense,
+      deleteExpense,
+      createConsumable,
+      updateConsumable,
+      deleteConsumable,
+      setPending,
+    ],
   );
 
   const value = useMemo<PurchasesContextValue>(

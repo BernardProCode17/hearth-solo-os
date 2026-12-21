@@ -17,12 +17,15 @@ import {
   QuickTextField,
   QuickToggleRow,
 } from "@/components/quick-create/FormControls";
-import { InlineError } from "@/components/ui";
+import { Badge, InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { formatCAD } from "@/lib/formatCAD";
 import {
   PURCHASE_CATEGORY_OPTIONS,
   getDefaultTaxExempt,
+  getPurchaseHistorySuggestions,
   type PurchaseDraftInput,
+  type PurchaseHistorySuggestion,
 } from "@/lib/purchaseRules";
 import { hearthTokens } from "@/theme/tokens";
 import type {
@@ -36,6 +39,8 @@ export type PurchaseItemFormModalProps = {
   /** Existing item when editing; null when adding a new planned purchase. */
   item: PurchaseItemRow | null;
   supplies: ConsumableRow[];
+  /** Bought history used for the item-name autocomplete suggestions. */
+  historyItems: PurchaseItemRow[];
   saving: boolean;
   error: string | null;
   onClose: () => void;
@@ -47,6 +52,7 @@ export function PurchaseItemFormModal({
   visible,
   item,
   supplies,
+  historyItems,
   saving,
   error,
   onClose,
@@ -63,9 +69,26 @@ export function PurchaseItemFormModal({
   const [notes, setNotes] = useState("");
   const [taxExempt, setTaxExempt] = useState(true);
   const [linkedSupplyId, setLinkedSupplyId] = useState<string | null>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const suggestions = showSuggestions
+    ? getPurchaseHistorySuggestions(historyItems, name, 5)
+    : [];
+
+  const applySuggestion = (suggestion: PurchaseHistorySuggestion) => {
+    setName(suggestion.name);
+    setCategory(suggestion.category);
+    setTaxExempt(suggestion.taxExempt);
+    setUnit(suggestion.unit ?? "");
+    setStoreLocation(suggestion.storeLocation ?? "");
+    setQuantity(String(suggestion.quantity));
+    setEstimatedPrice(suggestion.actualPrice != null ? String(suggestion.actualPrice) : "");
+    setShowSuggestions(false);
+  };
 
   useEffect(() => {
     if (!visible) return;
+    setShowSuggestions(false);
     if (item) {
       setName(item.name);
       setCategory(item.category);
@@ -155,11 +178,56 @@ export function PurchaseItemFormModal({
             <QuickTextField
               label="Item name"
               value={name}
-              onChangeText={setName}
+              onChangeText={(value) => {
+                setName(value);
+                setShowSuggestions(true);
+              }}
               placeholder="e.g. Bananas"
               required
               editable={!saving}
             />
+
+            {suggestions.length > 0 ? (
+              <View className="mt-1.5 gap-1.5">
+                <Text className="font-inter-medium text-xs text-text-secondary">
+                  From purchase history — tap to prefill
+                </Text>
+                {suggestions.map((suggestion) => (
+                  <Pressable
+                    key={suggestion.name}
+                    onPress={() => applySuggestion(suggestion)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use history item ${suggestion.name}`}
+                    className="flex-row items-center justify-between rounded-xl border border-border bg-surface-secondary px-3 py-2 active:opacity-80"
+                  >
+                    <View className="flex-1 pr-2">
+                      <Text
+                        className="font-inter-semibold text-sm text-text-primary"
+                        numberOfLines={1}
+                      >
+                        {suggestion.name}
+                      </Text>
+                      <Text
+                        className="font-inter-regular text-xs text-text-secondary"
+                        numberOfLines={1}
+                      >
+                        {[
+                          suggestion.storeLocation,
+                          suggestion.actualPrice != null
+                            ? formatCAD(suggestion.actualPrice)
+                            : null,
+                          `${suggestion.quantity}${suggestion.unit ? ` ${suggestion.unit}` : ""}`,
+                        ]
+                          .filter((part) => Boolean(part))
+                          .join(" · ")}
+                      </Text>
+                    </View>
+                    {suggestion.taxExempt ? <Badge label="Tax-exempt" tone="success" /> : null}
+                  </Pressable>
+                ))}
+              </View>
+            ) : null}
+
             <QuickChoiceRow
               label="Category"
               options={PURCHASE_CATEGORY_OPTIONS}

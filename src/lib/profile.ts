@@ -31,6 +31,7 @@ export type ProfileUpdateInput = Pick<
   | "tax_inclusive"
   | "custom_tax_rate"
   | "city_label"
+  | "postal_code"
 >;
 
 export interface AvatarFileInput {

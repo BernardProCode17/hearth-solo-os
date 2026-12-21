@@ -10,7 +10,8 @@ import type { HomeProfileRow } from "@/types/contracts";
 
 /**
  * Onboarding data access: persist `home_profile` and run the idempotent
- * starter seeder (`tasks` with `is_seeded = true` + `consumables`).
+ * starter seeder (`tasks` with `is_seeded = true`; `consumables` start empty
+ * since v1.1.1 — users create their own supplies).
  *
  * Duplicate-seed safety is threefold:
  * 1. The pure planner dedupes titles/names inside a single plan.

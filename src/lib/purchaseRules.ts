@@ -129,14 +129,18 @@ export interface BoughtDraftInput {
   actualPrice: string;
   quantity: string;
   logExpense: boolean;
-  restockSupplyId: string | null;
+  /**
+   * Optional supply to sync to (restock). `null` = automatic: match an
+   * existing supply by name or create a new one — Supplies always updates.
+   */
+  supplyId: string | null;
 }
 
 export interface BoughtPayload {
   actual_price: number;
   quantity: number;
   log_expense: boolean;
-  restock_supply_id: string | null;
+  supply_id: string | null;
 }
 
 export type BoughtValidationResult =
@@ -174,7 +178,7 @@ export function validateBoughtDraft(
       actual_price: roundMoney(actualPrice),
       quantity: roundMoney(quantity),
       log_expense: draft.logExpense,
-      restock_supply_id: draft.restockSupplyId,
+      supply_id: draft.supplyId,
     },
   };
 }
@@ -328,6 +332,128 @@ export function filterPurchaseItems(
       if (a.created_at !== b.created_at) return a.created_at < b.created_at ? 1 : -1;
       return a.name.localeCompare(b.name, "en", { sensitivity: "base" });
     });
+}
+
+export interface PurchaseHistorySuggestion {
+  name: string;
+  category: PurchaseItemCategory;
+  storeLocation: string | null;
+  unit: string | null;
+  quantity: number;
+  /** Last paid per-unit price (actual, falling back to the estimate). */
+  actualPrice: number | null;
+  taxExempt: boolean;
+  purchasedAt: IsoTimestamp | null;
+}
+
+/**
+ * Autocomplete suggestions from purchase history (bought items): case-insensitive
+ * name match, deduped by normalized name keeping the most recent purchase,
+ * newest first, capped at `limit`. Empty query returns no suggestions.
+ */
+export function getPurchaseHistorySuggestions(
+  items: PurchaseItemRow[],
+  query: string,
+  limit = 5,
+): PurchaseHistorySuggestion[] {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery.length === 0) return [];
+
+  const latestByName = new Map<string, PurchaseItemRow>();
+  for (const item of items) {
+    if (item.status !== "bought") continue;
+    const key = item.name.trim().toLowerCase();
+    if (key.length === 0 || !key.includes(normalizedQuery)) continue;
+    const existing = latestByName.get(key);
+    if (!existing) {
+      latestByName.set(key, item);
+      continue;
+    }
+    const existingAt = existing.purchased_at ?? existing.created_at;
+    const itemAt = item.purchased_at ?? item.created_at;
+    if (itemAt > existingAt) latestByName.set(key, item);
+  }
+
+  return [...latestByName.values()]
+    .sort((a, b) => {
+      const aAt = a.purchased_at ?? a.created_at;
+      const bAt = b.purchased_at ?? b.created_at;
+      if (aAt !== bAt) return aAt < bAt ? 1 : -1;
+      return a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+    })
+    .slice(0, Math.max(0, limit))
+    .map((item) => ({
+      name: item.name,
+      category: item.category,
+      storeLocation: item.store_location,
+      unit: item.unit,
+      quantity: item.quantity,
+      actualPrice: item.actual_price ?? item.estimated_price,
+      taxExempt: item.tax_exempt,
+      purchasedAt: item.purchased_at,
+    }));
+}
+
+export interface SupplySyncSource {
+  id: string;
+  name: string;
+  quantity: number;
+}
+
+export type SupplySyncPlan =
+  | { mode: "update"; consumableId: string; quantity: number; lastPrice: number }
+  | {
+      mode: "create";
+      name: string;
+      category: string;
+      quantity: number;
+      unit: string | null;
+      lastPrice: number;
+    };
+
+/**
+ * Decide how Mark bought syncs Supplies: restock the chosen supply id, else
+ * match an existing supply by case-insensitive name, else create a new one.
+ * Quantity increases by the bought quantity; `lastPrice` is the actual unit price.
+ */
+export function planSupplySync(input: {
+  consumables: SupplySyncSource[];
+  itemName: string;
+  categoryLabel: string;
+  unit: string | null;
+  preferredSupplyId: string | null;
+  purchasedQuantity: number;
+  actualPrice: number;
+}): SupplySyncPlan {
+  const quantity = roundMoney(input.purchasedQuantity);
+  const lastPrice = roundMoney(Math.max(0, input.actualPrice));
+
+  const preferred = input.preferredSupplyId
+    ? (input.consumables.find((item) => item.id === input.preferredSupplyId) ?? null)
+    : null;
+  const normalizedName = input.itemName.trim().toLowerCase();
+  const matched =
+    preferred ??
+    input.consumables.find((item) => item.name.trim().toLowerCase() === normalizedName) ??
+    null;
+
+  if (matched) {
+    return {
+      mode: "update",
+      consumableId: matched.id,
+      quantity: roundMoney(matched.quantity + quantity),
+      lastPrice,
+    };
+  }
+
+  return {
+    mode: "create",
+    name: input.itemName.trim(),
+    category: input.categoryLabel,
+    quantity,
+    unit: input.unit,
+    lastPrice,
+  };
 }
 
 /** "Bought Dec 20" label from a `purchased_at` timestamp (null when unset/invalid). */

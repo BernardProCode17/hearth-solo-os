@@ -1,4 +1,5 @@
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { router } from "expo-router";
 
 import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
 import { SupplyRow } from "@/components/supplies/SupplyRow";
@@ -108,7 +109,14 @@ export default function SuppliesScreen() {
           <EmptyState
             icon="cube-outline"
             title="No supplies yet"
-            description="Tap + to add your first supply."
+            description="Add supplies you keep at home — or they'll appear automatically when you mark a purchase bought."
+            actionLabel="Add supply"
+            onAction={() =>
+              router.push({
+                pathname: "/quick-create",
+                params: { suggest: "supply_document", mode: "supply", action: "supply_document" },
+              })
+            }
             className="py-10"
           />
         )}

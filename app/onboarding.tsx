@@ -184,7 +184,7 @@ export default function OnboardingScreen() {
         <EmptyState
           icon="lock-closed-outline"
           title="Sign in to save your setup"
-          description="Home Setup saves to your Hearth account. Sign in or create an account to run the quick setup wizard and seed your starter tasks and supplies."
+          description="Home Setup saves to your Hearth account. Sign in or create an account to run the quick setup wizard and seed your starter tasks."
           actionLabel="Sign in"
           onAction={() => router.replace("/sign-in")}
           className="flex-1"
@@ -299,7 +299,7 @@ export default function OnboardingScreen() {
         How do you do laundry?
       </Text>
       <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
-        We&apos;ll add the right laundry tasks and supplies.
+        We&apos;ll add the right laundry tasks.
       </Text>
       <View className="mt-5 gap-3">
         {LAUNDRY_OPTIONS.map((option) => (
@@ -320,7 +320,7 @@ export default function OnboardingScreen() {
     <View>
       <Text className="font-inter-semibold text-xl text-text-primary">Do you have any pets?</Text>
       <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
-        Pets add daily care tasks and supplies.
+        Pets add daily care tasks.
       </Text>
       <View className="mt-5 gap-3">
         <SelectableCard
@@ -557,8 +557,7 @@ export default function OnboardingScreen() {
             <View className="mb-4 flex-row items-start rounded-xl border border-primary bg-primary-soft px-3 py-2.5">
               <Ionicons name="refresh-outline" size={16} color={hearthTokens.colors.primary} />
               <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
-                Replay mode — finishing re-saves your Home Setup. Starter tasks and supplies are
-                not re-seeded.
+                Replay mode — finishing re-saves your Home Setup. Starter tasks are not re-seeded.
               </Text>
             </View>
           ) : null}

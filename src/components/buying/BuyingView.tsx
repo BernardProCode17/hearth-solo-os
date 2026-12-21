@@ -84,6 +84,7 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
 
   const plannedItems = filterPurchaseItems(items, "planned", categoryFilter);
   const historyItems = filterPurchaseItems(items, "bought", categoryFilter);
+  const allHistoryItems = filterPurchaseItems(items, "bought", "all");
   const plannedSummary = calculatePurchaseSummary(plannedItems, taxSettings, "estimated");
   const historySummary = calculatePurchaseSummary(historyItems, taxSettings, "actual");
   const visibleItems = statusTab === "planned" ? plannedItems : historyItems;
@@ -199,9 +200,9 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
 
       <View className="flex-row items-center justify-between">
         <View className="flex-1">
-          <Text className="font-inter-semibold text-base text-text-primary">Buying</Text>
+          <Text className="font-inter-semibold text-base text-text-primary">Purchases</Text>
           <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-            Plan purchases and record what you paid — separate from Supplies you own.
+            Plan purchases and record what you paid — Supplies updates automatically when bought.
           </Text>
         </View>
         <Pressable
@@ -308,6 +309,7 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
         visible={formVisible}
         item={editingItem}
         supplies={consumables}
+        historyItems={allHistoryItems}
         saving={formSaving}
         error={formError}
         onClose={() => {

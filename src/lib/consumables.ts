@@ -12,11 +12,24 @@ export interface ConsumableCreateInput {
   quantity?: number;
   unit?: string | null;
   restock_threshold?: number;
+  /** Optional last-bought timestamp (set by the Purchases → Supplies sync). */
+  last_restocked_at?: IsoTimestamp | null;
+  /** Optional last-bought unit price (CAD). */
+  last_price?: number | null;
 }
 
 export interface ConsumableUpdateInput extends Partial<ConsumableCreateInput> {
-  /** Stamped by tap-to-restock in Supplies (#4). */
+  /** Stamped by tap-to-restock in Supplies (#4) and the Purchases sync. */
   last_restocked_at?: IsoTimestamp | null;
+  last_price?: number | null;
+}
+
+function validateOptionalPrice(value: number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error("Price must be a number of 0 or more.");
+  }
+  return Math.round(value * 100) / 100;
 }
 
 function normalizeName(name: string): string {
@@ -59,7 +72,8 @@ export async function createConsumable(
       quantity: validateQuantity(input.quantity ?? 1, "Quantity"),
       unit: input.unit ?? null,
       restock_threshold: validateQuantity(input.restock_threshold ?? 1, "Restock threshold"),
-      last_restocked_at: null,
+      last_restocked_at: input.last_restocked_at ?? null,
+      last_price: validateOptionalPrice(input.last_price),
     })
     .select("*")
     .maybeSingle();
@@ -90,6 +104,9 @@ export async function updateConsumable(
   }
   if (patch.last_restocked_at !== undefined) {
     update.last_restocked_at = patch.last_restocked_at;
+  }
+  if (patch.last_price !== undefined) {
+    update.last_price = validateOptionalPrice(patch.last_price);
   }
 
   const { data, error } = await supabase

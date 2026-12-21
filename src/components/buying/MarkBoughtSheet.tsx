@@ -49,18 +49,15 @@ export function MarkBoughtSheet({
   const [actualPrice, setActualPrice] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [logExpense, setLogExpense] = useState(true);
-  const [restockEnabled, setRestockEnabled] = useState(false);
-  const [restockSupplyId, setRestockSupplyId] = useState<string | null>(null);
-  const [localError, setLocalError] = useState<string | null>(null);
+  /** null = automatic Supplies sync (match by name or create a new supply). */
+  const [supplyId, setSupplyId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!item) return;
     setActualPrice(item.estimated_price != null ? item.estimated_price.toFixed(2) : "");
     setQuantity(String(item.quantity));
     setLogExpense(true);
-    setRestockSupplyId(item.linked_supply_id);
-    setRestockEnabled(Boolean(item.linked_supply_id));
-    setLocalError(null);
+    setSupplyId(item.linked_supply_id);
   }, [item?.id]);
 
   const parsedPrice = (() => {
@@ -86,20 +83,15 @@ export function MarkBoughtSheet({
   );
 
   const handleConfirm = () => {
-    setLocalError(null);
-    if (restockEnabled && !restockSupplyId) {
-      setLocalError("Choose a supply to restock, or turn Restock off.");
-      return;
-    }
     onConfirm({
       actualPrice,
       quantity,
       logExpense,
-      restockSupplyId: restockEnabled ? restockSupplyId : null,
+      supplyId,
     });
   };
 
-  const displayError = localError ?? error;
+  const displayError = error;
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -202,47 +194,59 @@ export function MarkBoughtSheet({
               disabled={saving}
             />
 
-            <QuickToggleRow
-              label="Restock in Supplies"
-              description={
-                supplies.length === 0
-                  ? "No supplies on file yet — add one from Supplies first."
-                  : "Adds +1 to the linked or selected supply."
-              }
-              value={restockEnabled}
-              onChange={setRestockEnabled}
-              disabled={saving || supplies.length === 0}
-            />
-
-            {restockEnabled && supplies.length > 0 ? (
-              <View className="mt-2 flex-row flex-wrap gap-2">
-                {supplies.map((supply) => {
-                  const selected = restockSupplyId === supply.id;
-                  return (
-                    <Pressable
-                      key={supply.id}
-                      onPress={() => setRestockSupplyId(supply.id)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Restock ${supply.name}`}
-                      accessibilityState={{ selected }}
+            <Text className="mt-4 font-inter-medium text-sm text-text-secondary">
+              Supplies sync
+            </Text>
+            <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+              Always updates Supplies — pick a supply to restock, or let Hearth match by name /
+              create one with the bought quantity and last price.
+            </Text>
+            <View className="mt-2 flex-row flex-wrap gap-2">
+              <Pressable
+                onPress={() => setSupplyId(null)}
+                accessibilityRole="button"
+                accessibilityLabel="Auto match or create supply"
+                accessibilityState={{ selected: supplyId === null }}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 active:opacity-80",
+                  supplyId === null ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                )}
+              >
+                <Text
+                  className={cn(
+                    "font-inter-semibold text-sm",
+                    supplyId === null ? "text-primary" : "text-text-secondary",
+                  )}
+                >
+                  Auto (match or create)
+                </Text>
+              </Pressable>
+              {supplies.map((supply) => {
+                const selected = supplyId === supply.id;
+                return (
+                  <Pressable
+                    key={supply.id}
+                    onPress={() => setSupplyId(supply.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Restock ${supply.name}`}
+                    accessibilityState={{ selected }}
+                    className={cn(
+                      "rounded-full border px-3.5 py-1.5 active:opacity-80",
+                      selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                    )}
+                  >
+                    <Text
                       className={cn(
-                        "rounded-full border px-3.5 py-1.5 active:opacity-80",
-                        selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                        "font-inter-semibold text-sm",
+                        selected ? "text-primary" : "text-text-secondary",
                       )}
                     >
-                      <Text
-                        className={cn(
-                          "font-inter-semibold text-sm",
-                          selected ? "text-primary" : "text-text-secondary",
-                        )}
-                      >
-                        {supply.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
+                      {supply.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
 
             <View className="mt-5 flex-row gap-3">
               <Pressable
