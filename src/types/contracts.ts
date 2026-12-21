@@ -318,6 +318,54 @@ export type PurchaseItemInsert = BaseInsert &
 export type PurchaseItemUpdate = BaseUpdate & Partial<PurchaseItemFields>;
 
 // ============================================================
+// jobs + work_shifts (migration 011_work_tracker.sql)
+// ============================================================
+
+export type WorkJobType = "full_time" | "part_time" | "gig" | "other";
+export type WorkPayType = "hourly" | "salary" | "per_shift";
+export type WorkPayFrequency = "weekly" | "biweekly" | "semi_monthly" | "monthly";
+
+export interface JobFields {
+  name: string;
+  job_type: WorkJobType;
+  location: string | null;
+  /** Days / typical hours, free text. */
+  schedule_notes: string | null;
+  pay_type: WorkPayType;
+  /** Hourly rate, annual salary (pay_type 'salary'), or amount per shift (CAD). */
+  pay_rate: number;
+  pay_frequency: WorkPayFrequency;
+  /** Anchor date for the next payday (ISO date). */
+  next_payday: IsoDate | null;
+  /** Percentage (0–100) for CPP/EI/union/benefits taken off gross. */
+  deductions_pct: number;
+  /** Fixed deductions (CAD per month) taken off gross. */
+  deductions_fixed: number;
+  /** Estimated income tax percentage (0–100) taken off gross. */
+  income_tax_pct: number;
+  is_active: boolean;
+}
+export interface JobRow extends BaseRow, JobFields {}
+export type JobInsert = BaseInsert &
+  Partial<Omit<JobFields, "name" | "pay_rate">> & { name: string; pay_rate: number };
+export type JobUpdate = BaseUpdate & Partial<JobFields>;
+
+export interface WorkShiftFields {
+  job_id: string;
+  work_date: IsoDate;
+  hours_worked: number;
+  notes: string | null;
+}
+export interface WorkShiftRow extends BaseRow, WorkShiftFields {}
+export type WorkShiftInsert = BaseInsert &
+  Partial<Omit<WorkShiftFields, "job_id" | "work_date" | "hours_worked">> & {
+    job_id: string;
+    work_date: IsoDate;
+    hours_worked: number;
+  };
+export type WorkShiftUpdate = BaseUpdate & Partial<WorkShiftFields>;
+
+// ============================================================
 // feedback (migration 007_feedback.sql)
 // ============================================================
 
@@ -373,6 +421,12 @@ export interface TableContracts {
     Row: PurchaseItemRow;
     Insert: PurchaseItemInsert;
     Update: PurchaseItemUpdate;
+  };
+  jobs: { Row: JobRow; Insert: JobInsert; Update: JobUpdate };
+  work_shifts: {
+    Row: WorkShiftRow;
+    Insert: WorkShiftInsert;
+    Update: WorkShiftUpdate;
   };
 }
 

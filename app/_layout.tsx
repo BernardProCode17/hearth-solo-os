@@ -24,6 +24,7 @@ import { OnboardingProvider } from "@/context/OnboardingContext";
 import { PurchasesProvider } from "@/context/PurchasesContext";
 import { SafetyProvider } from "@/context/SafetyContext";
 import { TasksProvider } from "@/context/TasksContext";
+import { WorkProvider } from "@/context/WorkContext";
 import { hearthTokens } from "@/theme/tokens";
 
 export default function RootLayout() {
@@ -55,7 +56,8 @@ export default function RootLayout() {
                 <ConsumablesProvider>
                   <DocumentsProvider>
                     <SafetyProvider>
-                      <PurchasesProvider>
+                      <WorkProvider>
+                        <PurchasesProvider>
                         <DigestProvider>
                           <StatusBar style="dark" />
                           <View className="flex-1">
@@ -78,7 +80,8 @@ export default function RootLayout() {
                             ) : null}
                           </View>
                         </DigestProvider>
-                      </PurchasesProvider>
+                        </PurchasesProvider>
+                      </WorkProvider>
                     </SafetyProvider>
                   </DocumentsProvider>
                 </ConsumablesProvider>

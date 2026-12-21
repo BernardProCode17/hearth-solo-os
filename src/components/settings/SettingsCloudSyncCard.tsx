@@ -12,6 +12,7 @@ import { useNotes } from "@/context/NotesContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useTasks } from "@/context/TasksContext";
+import { useWork } from "@/context/WorkContext";
 import { cn } from "@/lib/cn";
 import { hearthTokens } from "@/theme/tokens";
 
@@ -26,6 +27,7 @@ export function SettingsCloudSyncCard() {
   const { refresh: refreshConsumables } = useConsumables();
   const { refresh: refreshDocuments } = useDocuments();
   const { refresh: refreshSafety } = useSafety();
+  const { refresh: refreshWork } = useWork();
 
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -46,6 +48,7 @@ export function SettingsCloudSyncCard() {
         refreshConsumables(),
         refreshDocuments(),
         refreshSafety(),
+        refreshWork(),
       ]);
       if (results.every((succeeded) => succeeded)) {
         setNotice("Synced just now.");

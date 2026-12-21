@@ -5,22 +5,36 @@ import {
   type ExpenseLike,
 } from "@/lib/budgetRules";
 import { getEffectiveTaxInfo, type TaxSettings } from "@/lib/taxPresets";
+import { buildWorkSummary, type JobLike, type ShiftLike } from "@/lib/workRules";
 import type { IsoDate } from "@/types/contracts";
 
 /**
- * Pure ExIn (Income & Expense) rules for the Budget tab: last month's income,
- * this month's estimated income (work hours arrive with the v1.2 Work
- * Tracker — gracefully $0 until then), and actual expenses vs last month.
- * Zero runtime dependencies beyond the other pure rule modules.
+ * Pure ExIn (Income & Expense) rules for the Budget tab: last month's income
+ * (Work gross when last month has work data, else the saved monthly income
+ * setting), this month's estimated net take-home from the v1.2 Work Tracker
+ * (all active jobs' logged shifts + deductions/taxes), and actual expenses vs
+ * last month. Zero runtime dependencies beyond the other pure rule modules.
  */
+
+export type ExInIncomeSource = "work" | "manual";
 
 export interface ExInSummary {
   currentMonthKey: string;
   lastMonthKey: string;
-  /** Monthly income setting (`home_profile.monthly_income`) treated as last month's income. */
+  /** Last month's total income (Work gross when available, else the saved setting). */
   lastMonthIncome: number;
-  /** Always 0 until the v1.2 Work Tracker logs work hours. */
+  /** Where `lastMonthIncome` came from. */
+  lastMonthIncomeSource: ExInIncomeSource;
+  /** Estimated net take-home this month across all active jobs. */
   thisMonthEstimatedIncome: number;
+  /** Gross work income this month (before deductions/taxes). */
+  thisMonthGrossIncome: number;
+  /** Total deductions & taxes this month (income tax + % deductions + fixed). */
+  thisMonthDeductionsAndTaxes: number;
+  thisMonthHours: number;
+  thisMonthShiftCount: number;
+  activeJobCount: number;
+  /** True once at least one active job exists in Work. */
   workTrackerAvailable: boolean;
   /** Actual expenses posted this month (purchases bought + paid bills + manual expenses). */
   thisMonthExpenses: number;
@@ -37,6 +51,8 @@ export function buildExInSummary(input: {
   expenses: ExpenseLike[];
   todayIso: IsoDate;
   taxSettings: TaxSettings;
+  jobs?: JobLike[];
+  shifts?: ShiftLike[];
 }): ExInSummary {
   const currentMonthKey = getMonthKeyFromIso(input.todayIso);
   const lastMonthKey = shiftMonthKey(currentMonthKey, -1);
@@ -48,12 +64,27 @@ export function buildExInSummary(input: {
   const lastMonthExpenses = Math.round(lastMonth.spent * 100) / 100;
   const safeIncome = Number.isFinite(input.monthlyIncome) ? Math.max(0, input.monthlyIncome) : 0;
 
+  const work = buildWorkSummary({
+    jobs: input.jobs ?? [],
+    shifts: input.shifts ?? [],
+    todayIso: input.todayIso,
+  });
+  const lastMonthFromWork = work.activeJobCount > 0 && work.lastMonth.gross > 0;
+
   return {
     currentMonthKey,
     lastMonthKey,
-    lastMonthIncome: Math.round(safeIncome * 100) / 100,
-    thisMonthEstimatedIncome: 0,
-    workTrackerAvailable: false,
+    lastMonthIncome: lastMonthFromWork
+      ? Math.round(work.lastMonth.gross * 100) / 100
+      : Math.round(safeIncome * 100) / 100,
+    lastMonthIncomeSource: lastMonthFromWork ? "work" : "manual",
+    thisMonthEstimatedIncome: work.thisMonth.net,
+    thisMonthGrossIncome: work.thisMonth.gross,
+    thisMonthDeductionsAndTaxes: work.thisMonth.totalDeductions,
+    thisMonthHours: work.thisMonth.hours,
+    thisMonthShiftCount: work.thisMonth.shiftCount,
+    activeJobCount: work.activeJobCount,
+    workTrackerAvailable: work.activeJobCount > 0,
     thisMonthExpenses,
     lastMonthExpenses,
     expensesDelta: Math.round((thisMonthExpenses - lastMonthExpenses) * 100) / 100,

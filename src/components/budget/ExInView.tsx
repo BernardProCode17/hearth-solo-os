@@ -1,28 +1,33 @@
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 
-import { Badge, Card } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useBudget } from "@/context/BudgetContext";
 import { getTaxSettingsFromProfile } from "@/context/PurchasesContext";
 import { useSafety } from "@/context/SafetyContext";
+import { useWork } from "@/context/WorkContext";
 import { cn } from "@/lib/cn";
 import { buildExInSummary } from "@/lib/exInRules";
 import { formatCAD } from "@/lib/formatCAD";
 import { getLocalTodayIso } from "@/lib/taskRules";
+import { formatHours } from "@/lib/workRules";
 import { hearthTokens } from "@/theme/tokens";
 
 /**
- * ExIn section (v1.1.1, Budget tab): Income & Expense view — last month's
- * income, this month's estimated income (Work Tracker arrives in v1.2), and
- * actual expenses posted from Purchases + paid bills, with a last-month
- * expense comparison preview.
+ * ExIn section (Budget tab, v1.2): Income & Expense view — last month's total
+ * income (Work gross when available, else the saved monthly income setting),
+ * this month's estimated net take-home read live from all active jobs' logged
+ * shifts + deductions/taxes (v1.2 Work Tracker), and actual expenses posted
+ * from Purchases + paid bills with a last-month comparison preview.
  */
 export function ExInView() {
   const { user } = useAuth();
   const { expenses, monthlyIncome, setMonthlyIncome } = useBudget();
   const { profile } = useSafety();
+  const { jobs, shifts } = useWork();
   const taxSettings = getTaxSettingsFromProfile(profile);
 
   const [editingIncome, setEditingIncome] = useState(false);
@@ -35,6 +40,8 @@ export function ExInView() {
     expenses,
     todayIso: getLocalTodayIso(),
     taxSettings,
+    jobs,
+    shifts,
   });
 
   const startEditingIncome = () => {
@@ -79,7 +86,7 @@ export function ExInView() {
       <Card>
         <View className="flex-row items-center justify-between">
           <Text className="font-inter-semibold text-base text-text-primary">Income</Text>
-          {user !== null && !editingIncome ? (
+          {user !== null && !editingIncome && summary.lastMonthIncomeSource === "manual" ? (
             <Pressable
               onPress={startEditingIncome}
               accessibilityRole="button"
@@ -101,28 +108,51 @@ export function ExInView() {
             {formatCAD(summary.lastMonthIncome)}
           </Text>
           <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-            From your monthly income setting.
+            {summary.lastMonthIncomeSource === "work"
+              ? "Gross from work logged in Work last month."
+              : "From your monthly income setting."}
           </Text>
         </View>
 
         <View className="mt-3 border-t border-border pt-3">
-          <View className="flex-row items-center justify-between">
-            <Text className="font-inter-medium text-xs text-text-secondary">
-              This month&apos;s estimated income
-            </Text>
-            <Badge label="v1.2 Work" tone="primary" />
-          </View>
+          <Text className="font-inter-medium text-xs text-text-secondary">
+            This month&apos;s estimated income
+          </Text>
           <Text className="mt-1 font-inter-bold text-xl text-text-primary">
             {formatCAD(summary.thisMonthEstimatedIncome)}
           </Text>
           <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-            Add a job in Work to estimate — Work Tracker arrives in v1.2.
+            {summary.workTrackerAvailable
+              ? `Net take-home · Gross ${formatCAD(summary.thisMonthGrossIncome)} · Deductions & taxes ${formatCAD(summary.thisMonthDeductionsAndTaxes)} · ${formatHours(summary.thisMonthHours)} across ${summary.activeJobCount} active ${summary.activeJobCount === 1 ? "job" : "jobs"}.`
+              : "Add a job in Work to estimate your income from logged shifts."}
           </Text>
         </View>
 
         <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
           Tax preset: {summary.taxPresetLabel}
         </Text>
+
+        <Pressable
+          onPress={() =>
+            router.push(
+              summary.workTrackerAvailable
+                ? { pathname: "/work", params: { log: "1" } }
+                : "/work",
+            )
+          }
+          accessibilityRole="button"
+          accessibilityLabel={summary.workTrackerAvailable ? "Log shift in Work" : "Set up Work"}
+          className="mt-3 flex-row items-center justify-center rounded-xl border border-primary bg-surface px-4 py-2.5 active:opacity-80"
+        >
+          <Ionicons
+            name="briefcase-outline"
+            size={15}
+            color={hearthTokens.colors.primary}
+          />
+          <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
+            {summary.workTrackerAvailable ? "Log shift in Work" : "Set up Work"}
+          </Text>
+        </Pressable>
 
         {editingIncome ? (
           <View className="mt-4 border-t border-border pt-3">

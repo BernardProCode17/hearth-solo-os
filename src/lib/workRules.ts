@@ -1,0 +1,741 @@
+import { getMonthKeyFromIso, shiftMonthKey } from "@/lib/budgetRules";
+import { formatCAD } from "@/lib/formatCAD";
+import { parseCurrencyInput, parseDecimalInput, parseIsoDateInput } from "@/lib/quickCreateRules";
+import type {
+  IsoDate,
+  IsoTimestamp,
+  WorkJobType,
+  WorkPayFrequency,
+  WorkPayType,
+} from "@/types/contracts";
+
+/**
+ * Pure Work & Income Tracker rules (v1.2): job / shift option lists, editable
+ * tax + deduction estimates prefilled from the Profile province, monthly pay
+ * math (hourly / per-shift / annual salary), next-payday recurrence, and
+ * draft validation / payload builders. Zero runtime side effects so the logic
+ * can be executed directly with Node for verification.
+ */
+
+export const JOB_TYPE_OPTIONS: { value: WorkJobType; label: string }[] = [
+  { value: "full_time", label: "Full-time" },
+  { value: "part_time", label: "Part-time" },
+  { value: "gig", label: "Gig / side job" },
+  { value: "other", label: "Other" },
+];
+
+export const PAY_TYPE_OPTIONS: { value: WorkPayType; label: string }[] = [
+  { value: "hourly", label: "Hourly" },
+  { value: "salary", label: "Salary" },
+  { value: "per_shift", label: "Per shift" },
+];
+
+export const PAY_FREQUENCY_OPTIONS: { value: WorkPayFrequency; label: string }[] = [
+  { value: "weekly", label: "Weekly" },
+  { value: "biweekly", label: "Biweekly" },
+  { value: "semi_monthly", label: "Semi-monthly" },
+  { value: "monthly", label: "Monthly" },
+];
+
+export function getJobTypeLabel(jobType: WorkJobType | string): string {
+  return JOB_TYPE_OPTIONS.find((option) => option.value === jobType)?.label ?? "Other";
+}
+
+export function getPayTypeLabel(payType: WorkPayType | string): string {
+  return PAY_TYPE_OPTIONS.find((option) => option.value === payType)?.label ?? "Hourly";
+}
+
+export function getPayFrequencyLabel(frequency: WorkPayFrequency | string): string {
+  return PAY_FREQUENCY_OPTIONS.find((option) => option.value === frequency)?.label ?? "Biweekly";
+}
+
+/** Input label for the job's pay rate field. */
+export function getPayRateLabel(payType: WorkPayType): string {
+  if (payType === "salary") return "Annual salary (CAD)";
+  if (payType === "per_shift") return "Amount per shift (CAD)";
+  return "Hourly rate (CAD)";
+}
+
+/**
+ * Rough combined federal + provincial/territorial income-tax estimates
+ * (percent, lowest bracket) used only to PREFILL a job's editable
+ * `income_tax_pct`. Not payroll-grade tax advice — CPP/EI/union/benefits are
+ * entered separately in the deduction fields.
+ */
+export const INCOME_TAX_ESTIMATE_BY_REGION: Record<string, number> = {
+  AB: 25,
+  BC: 20.1,
+  MB: 25.8,
+  NB: 24.4,
+  NL: 23.7,
+  NS: 23.8,
+  NT: 20.9,
+  NU: 19,
+  ON: 20.05,
+  PE: 24.5,
+  QC: 30,
+  SK: 25.5,
+  YT: 21.4,
+};
+
+export const DEFAULT_INCOME_TAX_ESTIMATE_PCT = 20;
+
+/** Province/territory income-tax estimate (percent) for the Profile region. */
+export function getDefaultIncomeTaxPct(regionCode: string | null | undefined): number {
+  const normalized = (regionCode ?? "").trim().toUpperCase();
+  const estimate = INCOME_TAX_ESTIMATE_BY_REGION[normalized];
+  return estimate !== undefined ? estimate : DEFAULT_INCOME_TAX_ESTIMATE_PCT;
+}
+
+/** Hint shown next to the job's income tax field, e.g. "BC estimate 20.1% · editable". */
+export function formatIncomeTaxEstimateHint(regionCode: string | null | undefined): string {
+  const normalized = (regionCode ?? "").trim().toUpperCase();
+  const pct = getDefaultIncomeTaxPct(normalized);
+  if (normalized.length > 0 && INCOME_TAX_ESTIMATE_BY_REGION[normalized] !== undefined) {
+    return `${normalized} estimate ${pct}% · based on your Profile province, editable`;
+  }
+  return `Default estimate ${pct}% · editable`;
+}
+
+export function formatPercentValue(pct: number): string {
+  if (!Number.isFinite(pct)) return "0";
+  return String(Math.round(pct * 1000) / 1000);
+}
+
+// ------------------------------------------------------------------
+// Date helpers (local calendar-day ISO strings, UTC-safe arithmetic)
+// ------------------------------------------------------------------
+
+function pad2(value: number): string {
+  return String(value).padStart(2, "0");
+}
+
+function parseIsoDateParts(iso: IsoDate): { year: number; month: number; day: number } {
+  const [yearPart, monthPart, dayPart] = iso.split("-");
+  return { year: Number(yearPart), month: Number(monthPart), day: Number(dayPart) };
+}
+
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function makeIsoDate(year: number, month: number, day: number): IsoDate {
+  return `${year}-${pad2(month)}-${pad2(day)}`;
+}
+
+function addDaysToIso(iso: IsoDate, days: number): IsoDate {
+  const { year, month, day } = parseIsoDateParts(iso);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return makeIsoDate(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, shifted.getUTCDate());
+}
+
+/** Whole days from `fromIso` to `toIso` (positive when `toIso` is later). */
+export function diffDaysIso(fromIso: IsoDate, toIso: IsoDate): number {
+  const from = parseIsoDateParts(fromIso);
+  const to = parseIsoDateParts(toIso);
+  const fromMs = Date.UTC(from.year, from.month - 1, from.day);
+  const toMs = Date.UTC(to.year, to.month - 1, to.day);
+  return Math.round((toMs - fromMs) / 86_400_000);
+}
+
+function addMonthsClamped(iso: IsoDate, months: number): IsoDate {
+  const { year, month, day } = parseIsoDateParts(iso);
+  const total = year * 12 + (month - 1) + months;
+  const nextYear = Math.floor(total / 12);
+  const nextMonth = (((total % 12) + 12) % 12) + 1;
+  return makeIsoDate(nextYear, nextMonth, Math.min(day, daysInMonth(nextYear, nextMonth)));
+}
+
+// ------------------------------------------------------------------
+// Shapes
+// ------------------------------------------------------------------
+
+export interface JobLike {
+  id: string;
+  name: string;
+  job_type: WorkJobType;
+  pay_type: WorkPayType;
+  pay_rate: number;
+  pay_frequency: WorkPayFrequency;
+  next_payday: IsoDate | null;
+  deductions_pct: number;
+  deductions_fixed: number;
+  income_tax_pct: number;
+  is_active: boolean;
+}
+
+export interface ShiftLike {
+  id: string;
+  job_id: string;
+  work_date: IsoDate;
+  hours_worked: number;
+  notes?: string | null;
+  created_at?: IsoTimestamp;
+}
+
+export interface JobMonthBreakdown {
+  jobId: string;
+  name: string;
+  payType: WorkPayType;
+  hours: number;
+  shiftCount: number;
+  gross: number;
+  incomeTax: number;
+  deductionsPct: number;
+  deductionsFixed: number;
+  totalDeductions: number;
+  net: number;
+}
+
+export interface MonthTotals {
+  monthKey: string;
+  hours: number;
+  shiftCount: number;
+  gross: number;
+  incomeTax: number;
+  deductionsPct: number;
+  deductionsFixed: number;
+  totalDeductions: number;
+  net: number;
+}
+
+export interface NextPaydayEntry {
+  jobId: string;
+  name: string;
+  payday: IsoDate;
+  isSoonest: boolean;
+}
+
+export interface WorkSummary {
+  currentMonthKey: string;
+  lastMonthKey: string;
+  activeJobCount: number;
+  archivedJobCount: number;
+  thisMonth: MonthTotals;
+  lastMonth: MonthTotals;
+  perJob: JobMonthBreakdown[];
+  /** Soonest upcoming payday across active jobs (ISO date) or null. */
+  nextPayday: IsoDate | null;
+  /** Every active job with a payday, soonest first. */
+  nextPaydays: NextPaydayEntry[];
+}
+
+// ------------------------------------------------------------------
+// Pay math (integer cents)
+// ------------------------------------------------------------------
+
+function toCents(amount: number): number {
+  if (!Number.isFinite(amount)) return 0;
+  return Math.round(amount * 100);
+}
+
+function fromCents(cents: number): number {
+  return cents / 100;
+}
+
+function clampPct(pct: number): number {
+  if (!Number.isFinite(pct)) return 0;
+  return Math.min(100, Math.max(0, pct));
+}
+
+export function getShiftsForJobInMonth(
+  shifts: ShiftLike[],
+  jobId: string,
+  monthKey: string,
+): { shifts: ShiftLike[]; hours: number; shiftCount: number } {
+  const matched = shifts.filter(
+    (shift) => shift.job_id === jobId && getMonthKeyFromIso(shift.work_date) === monthKey,
+  );
+  const hours = Math.round(matched.reduce((sum, shift) => sum + shift.hours_worked, 0) * 100) / 100;
+  return { shifts: matched, hours, shiftCount: matched.length };
+}
+
+/**
+ * Monthly gross (cents) for one job:
+ * - hourly: Σ hours worked in the month × pay_rate
+ * - per_shift: shift count in the month × pay_rate
+ * - salary: annual salary ÷ 12 (accrues for every month the job is active)
+ */
+export function getMonthlyGrossCents(job: JobLike, monthKey: string, shifts: ShiftLike[]): number {
+  if (job.pay_type === "salary") {
+    return Math.round(toCents(job.pay_rate) / 12);
+  }
+  const rateCents = toCents(job.pay_rate);
+  const matched = shifts.filter(
+    (shift) => shift.job_id === job.id && getMonthKeyFromIso(shift.work_date) === monthKey,
+  );
+  if (job.pay_type === "per_shift") {
+    return matched.length * rateCents;
+  }
+  const rawCents = matched.reduce((sum, shift) => sum + shift.hours_worked * rateCents, 0);
+  return Math.round(rawCents);
+}
+
+/** Full month breakdown for one job (gross → tax + % deductions + fixed → net). */
+export function getJobMonthBreakdown(
+  job: JobLike,
+  shifts: ShiftLike[],
+  monthKey: string,
+): JobMonthBreakdown {
+  const { hours, shiftCount } = getShiftsForJobInMonth(shifts, job.id, monthKey);
+  const grossCents = getMonthlyGrossCents(job, monthKey, shifts);
+  const incomeTaxCents = Math.round((grossCents * clampPct(job.income_tax_pct)) / 100);
+  const deductionsPctCents = Math.round((grossCents * clampPct(job.deductions_pct)) / 100);
+  const deductionsFixedCents = toCents(Math.max(0, job.deductions_fixed));
+  const totalDeductionsCents = incomeTaxCents + deductionsPctCents + deductionsFixedCents;
+  const netCents = Math.max(0, grossCents - totalDeductionsCents);
+
+  return {
+    jobId: job.id,
+    name: job.name,
+    payType: job.pay_type,
+    hours,
+    shiftCount,
+    gross: fromCents(grossCents),
+    incomeTax: fromCents(incomeTaxCents),
+    deductionsPct: fromCents(deductionsPctCents),
+    deductionsFixed: fromCents(deductionsFixedCents),
+    totalDeductions: fromCents(totalDeductionsCents),
+    net: fromCents(netCents),
+  };
+}
+
+// ------------------------------------------------------------------
+// Next payday
+// ------------------------------------------------------------------
+
+function stepNextPayday(anchor: IsoDate, frequency: WorkPayFrequency): IsoDate | null {
+  if (frequency === "weekly") return addDaysToIso(anchor, 7);
+  if (frequency === "biweekly") return addDaysToIso(anchor, 14);
+  if (frequency === "monthly") return addMonthsClamped(anchor, 1);
+  // Semi-monthly: paid on the 1st and 16th of each month.
+  const { year, month, day } = parseIsoDateParts(anchor);
+  if (day < 16) return makeIsoDate(year, month, 16);
+  const nextMonthTotal = year * 12 + (month - 1) + 1;
+  const nextYear = Math.floor(nextMonthTotal / 12);
+  const nextMonth = (((nextMonthTotal % 12) + 12) % 12) + 1;
+  return makeIsoDate(nextYear, nextMonth, 1);
+}
+
+/**
+ * Next payday (>= today) for a job, advancing from its `next_payday` anchor
+ * by `pay_frequency` until the date lands on or after today. Null when the
+ * job has no anchor date.
+ */
+export function getNextPayday(job: JobLike, todayIso: IsoDate): IsoDate | null {
+  const anchor = job.next_payday;
+  if (!anchor) return null;
+  if (anchor >= todayIso) return anchor;
+
+  let candidate = anchor;
+  for (let step = 0; step < 600; step++) {
+    // Monthly steps stay anchored to the original day-of-month (a 31st anchor
+    // clamps to Feb 28 but returns to Mar 31 instead of drifting to the 28th).
+    const next =
+      job.pay_frequency === "monthly"
+        ? addMonthsClamped(anchor, step + 1)
+        : stepNextPayday(candidate, job.pay_frequency);
+    if (!next) return null;
+    candidate = next;
+    if (candidate >= todayIso) return candidate;
+  }
+  return null;
+}
+
+/** Friendly countdown label, e.g. "Today", "Tomorrow", "In 5 days". */
+export function getPaydayCountdownLabel(paydayIso: IsoDate, todayIso: IsoDate): string {
+  const days = diffDaysIso(todayIso, paydayIso);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return `In ${days} days`;
+}
+
+// ------------------------------------------------------------------
+// Summary across all active jobs
+// ------------------------------------------------------------------
+
+function sumMonthTotals(monthKey: string, rows: JobMonthBreakdown[]): MonthTotals {
+  let hours = 0;
+  let shiftCount = 0;
+  let grossCents = 0;
+  let incomeTaxCents = 0;
+  let deductionsPctCents = 0;
+  let deductionsFixedCents = 0;
+  let totalDeductionsCents = 0;
+  let netCents = 0;
+  for (const row of rows) {
+    hours += row.hours;
+    shiftCount += row.shiftCount;
+    grossCents += toCents(row.gross);
+    incomeTaxCents += toCents(row.incomeTax);
+    deductionsPctCents += toCents(row.deductionsPct);
+    deductionsFixedCents += toCents(row.deductionsFixed);
+    totalDeductionsCents += toCents(row.totalDeductions);
+    netCents += toCents(row.net);
+  }
+  return {
+    monthKey,
+    hours: Math.round(hours * 100) / 100,
+    shiftCount,
+    gross: fromCents(grossCents),
+    incomeTax: fromCents(incomeTaxCents),
+    deductionsPct: fromCents(deductionsPctCents),
+    deductionsFixed: fromCents(deductionsFixedCents),
+    totalDeductions: fromCents(totalDeductionsCents),
+    net: fromCents(netCents),
+  };
+}
+
+/** Summary header across ALL active jobs: this/last month + next paydays. */
+export function buildWorkSummary(input: {
+  jobs: JobLike[];
+  shifts: ShiftLike[];
+  todayIso: IsoDate;
+}): WorkSummary {
+  const currentMonthKey = getMonthKeyFromIso(input.todayIso);
+  const lastMonthKey = shiftMonthKey(currentMonthKey, -1);
+
+  const activeJobs = input.jobs.filter((job) => job.is_active);
+  const perJob = activeJobs.map((job) =>
+    getJobMonthBreakdown(job, input.shifts, currentMonthKey),
+  );
+  const lastMonthRows = activeJobs.map((job) =>
+    getJobMonthBreakdown(job, input.shifts, lastMonthKey),
+  );
+
+  const withPayday: NextPaydayEntry[] = [];
+  for (const job of activeJobs) {
+    const payday = getNextPayday(job, input.todayIso);
+    if (!payday) continue;
+    withPayday.push({ jobId: job.id, name: job.name, payday, isSoonest: false });
+  }
+  withPayday.sort((a, b) => {
+    if (a.payday !== b.payday) return a.payday < b.payday ? -1 : 1;
+    return a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+  });
+  const nextPaydays = withPayday.map((entry, index) => ({ ...entry, isSoonest: index === 0 }));
+
+  return {
+    currentMonthKey,
+    lastMonthKey,
+    activeJobCount: activeJobs.length,
+    archivedJobCount: input.jobs.length - activeJobs.length,
+    thisMonth: sumMonthTotals(currentMonthKey, perJob),
+    lastMonth: sumMonthTotals(lastMonthKey, lastMonthRows),
+    perJob: [...perJob].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" })),
+    nextPayday: nextPaydays[0]?.payday ?? null,
+    nextPaydays,
+  };
+}
+
+// ------------------------------------------------------------------
+// Display helpers
+// ------------------------------------------------------------------
+
+export function formatHours(hours: number): string {
+  if (!Number.isFinite(hours)) return "0 h";
+  return `${Math.round(hours * 100) / 100} h`;
+}
+
+/** One-line pay description, e.g. "$22.00/h · Biweekly" or "$54,000.00/yr · Monthly". */
+export function formatPaySummary(job: JobLike): string {
+  const frequency = getPayFrequencyLabel(job.pay_frequency);
+  if (job.pay_type === "salary") return `${formatCAD(job.pay_rate)}/yr · ${frequency}`;
+  if (job.pay_type === "per_shift") return `${formatCAD(job.pay_rate)}/shift · ${frequency}`;
+  return `${formatCAD(job.pay_rate)}/hr · ${frequency}`;
+}
+
+/** Active jobs first (name-sorted), then archived jobs (name-sorted). */
+export function sortJobsForWork<T extends JobLike>(jobs: T[]): T[] {
+  return [...jobs].sort((a, b) => {
+    if (a.is_active !== b.is_active) return a.is_active ? -1 : 1;
+    return a.name.localeCompare(b.name, "en", { sensitivity: "base" });
+  });
+}
+
+export interface RecentShiftEntry<T extends ShiftLike = ShiftLike> {
+  shift: T;
+  jobName: string;
+  jobArchived: boolean;
+}
+
+/** Shifts newest first (work_date desc, created_at desc), capped at `limit`. */
+export function selectRecentShifts<T extends ShiftLike>(
+  shifts: T[],
+  jobs: JobLike[],
+  limit = 12,
+): RecentShiftEntry<T>[] {
+  const jobById = new Map(jobs.map((job) => [job.id, job]));
+  return [...shifts]
+    .sort((a, b) => {
+      if (a.work_date !== b.work_date) return a.work_date < b.work_date ? 1 : -1;
+      const aCreated = a.created_at ?? "";
+      const bCreated = b.created_at ?? "";
+      if (aCreated !== bCreated) return aCreated < bCreated ? 1 : -1;
+      return a.id.localeCompare(b.id);
+    })
+    .slice(0, Math.max(0, limit))
+    .map((shift) => {
+      const job = jobById.get(shift.job_id);
+      return {
+        shift,
+        jobName: job?.name ?? "Removed job",
+        jobArchived: job ? !job.is_active : false,
+      };
+    });
+}
+
+export function getWorkErrorMessage(error: unknown): string {
+  if (typeof error === "object" && error !== null && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string" && message.trim().length > 0) return message;
+  }
+  return "Something went wrong while updating Work. Please try again.";
+}
+
+// ------------------------------------------------------------------
+// Drafts + validation
+// ------------------------------------------------------------------
+
+export interface JobDraftInput {
+  name: string;
+  jobType: WorkJobType;
+  location: string;
+  scheduleNotes: string;
+  payType: WorkPayType;
+  /** Pay rate input (hourly rate / annual salary / per shift). */
+  payRate: string;
+  payFrequency: WorkPayFrequency;
+  /** Optional ISO date (YYYY-MM-DD). */
+  nextPayday: string;
+  incomeTaxPct: string;
+  deductionsPct: string;
+  deductionsFixed: string;
+  isActive: boolean;
+}
+
+export interface JobPayload {
+  name: string;
+  job_type: WorkJobType;
+  location: string | null;
+  schedule_notes: string | null;
+  pay_type: WorkPayType;
+  pay_rate: number;
+  pay_frequency: WorkPayFrequency;
+  next_payday: IsoDate | null;
+  deductions_pct: number;
+  deductions_fixed: number;
+  income_tax_pct: number;
+  is_active: boolean;
+}
+
+export interface ShiftDraftInput {
+  jobId: string;
+  workDate: string;
+  hours: string;
+  notes: string;
+}
+
+export interface ShiftPayload {
+  job_id: string;
+  work_date: IsoDate;
+  hours_worked: number;
+  notes: string | null;
+}
+
+export type WorkDraftResult<T> = { ok: true; payload: T } | { ok: false; error: string };
+
+function trimmedOrNull(value: string): string | null {
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function parsePercentValue(input: string): { value: number | null; error: string | null } {
+  const cleaned = input.trim().replace(/%/g, "").replace(/,/g, "").trim();
+  if (cleaned.length === 0) return { value: 0, error: null };
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) {
+    return { value: null, error: "Enter a percentage between 0 and 100." };
+  }
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || value < 0 || value > 100) {
+    return { value: null, error: "Enter a percentage between 0 and 100." };
+  }
+  return { value: Math.round(value * 1000) / 1000, error: null };
+}
+
+/** Default draft for a new job, prefilling income tax from the Profile province. */
+export function buildNewJobDraft(regionCode: string | null | undefined): JobDraftInput {
+  return {
+    name: "",
+    jobType: "part_time",
+    location: "",
+    scheduleNotes: "",
+    payType: "hourly",
+    payRate: "",
+    payFrequency: "biweekly",
+    nextPayday: "",
+    incomeTaxPct: formatPercentValue(getDefaultIncomeTaxPct(regionCode)),
+    deductionsPct: "0",
+    deductionsFixed: "0",
+    isActive: true,
+  };
+}
+
+/** Row shape accepted by the Edit Job draft builder. */
+export interface JobDraftSource {
+  name: string;
+  job_type: WorkJobType;
+  location?: string | null;
+  schedule_notes?: string | null;
+  pay_type: WorkPayType;
+  pay_rate: number;
+  pay_frequency: WorkPayFrequency;
+  next_payday: IsoDate | null;
+  income_tax_pct: number;
+  deductions_pct: number;
+  deductions_fixed: number;
+  is_active: boolean;
+}
+
+/** Prefill an Edit Job draft from a row (new-job defaults + region estimate when null). */
+export function buildJobDraft(
+  row: JobDraftSource | null,
+  regionCode: string | null | undefined,
+): JobDraftInput {
+  if (!row) return buildNewJobDraft(regionCode);
+  return {
+    name: row.name,
+    jobType: row.job_type,
+    location: row.location ?? "",
+    scheduleNotes: row.schedule_notes ?? "",
+    payType: row.pay_type,
+    payRate: String(row.pay_rate),
+    payFrequency: row.pay_frequency,
+    nextPayday: row.next_payday ?? "",
+    incomeTaxPct: formatPercentValue(row.income_tax_pct),
+    deductionsPct: formatPercentValue(row.deductions_pct),
+    deductionsFixed: String(row.deductions_fixed),
+    isActive: row.is_active,
+  };
+}
+
+export function validateJobDraft(draft: JobDraftInput): WorkDraftResult<JobPayload> {
+  const name = draft.name.trim();
+  if (name.length === 0) return { ok: false, error: "Enter a job name." };
+
+  if (!JOB_TYPE_OPTIONS.some((option) => option.value === draft.jobType)) {
+    return { ok: false, error: "Choose a job type." };
+  }
+  if (!PAY_TYPE_OPTIONS.some((option) => option.value === draft.payType)) {
+    return { ok: false, error: "Choose a pay type." };
+  }
+  if (!PAY_FREQUENCY_OPTIONS.some((option) => option.value === draft.payFrequency)) {
+    return { ok: false, error: "Choose a pay frequency." };
+  }
+
+  const rateResult = parseCurrencyInput(draft.payRate);
+  if (rateResult.error !== null || rateResult.value === null) {
+    const message =
+      rateResult.error === "Enter an amount."
+        ? "Enter a pay rate of 0 or more."
+        : (rateResult.error ?? "Enter a pay rate of 0 or more.");
+    return { ok: false, error: message };
+  }
+
+  let nextPayday: IsoDate | null = null;
+  if (draft.nextPayday.trim().length > 0) {
+    const dateResult = parseIsoDateInput(draft.nextPayday);
+    if (dateResult.error !== null || dateResult.value === null) {
+      return { ok: false, error: dateResult.error ?? "Enter a date as YYYY-MM-DD." };
+    }
+    nextPayday = dateResult.value;
+  }
+
+  const incomeTax = parsePercentValue(draft.incomeTaxPct);
+  if (incomeTax.error !== null || incomeTax.value === null) {
+    return { ok: false, error: incomeTax.error ?? "Enter a percentage between 0 and 100." };
+  }
+  const deductionsPct = parsePercentValue(draft.deductionsPct);
+  if (deductionsPct.error !== null || deductionsPct.value === null) {
+    return { ok: false, error: deductionsPct.error ?? "Enter a percentage between 0 and 100." };
+  }
+
+  let deductionsFixed = 0;
+  if (draft.deductionsFixed.trim().length > 0) {
+    const fixedResult = parseCurrencyInput(draft.deductionsFixed);
+    if (fixedResult.error !== null || fixedResult.value === null) {
+      return { ok: false, error: fixedResult.error ?? "Enter a fixed deduction of 0 or more." };
+    }
+    deductionsFixed = fixedResult.value;
+  }
+
+  return {
+    ok: true,
+    payload: {
+      name,
+      job_type: draft.jobType,
+      location: trimmedOrNull(draft.location),
+      schedule_notes: trimmedOrNull(draft.scheduleNotes),
+      pay_type: draft.payType,
+      pay_rate: rateResult.value,
+      pay_frequency: draft.payFrequency,
+      next_payday: nextPayday,
+      deductions_pct: deductionsPct.value,
+      deductions_fixed: deductionsFixed,
+      income_tax_pct: incomeTax.value,
+      is_active: draft.isActive,
+    },
+  };
+}
+
+export function buildNewShiftDraft(
+  defaultJobId: string | null,
+  todayIso: IsoDate,
+): ShiftDraftInput {
+  return { jobId: defaultJobId ?? "", workDate: todayIso, hours: "", notes: "" };
+}
+
+export function buildShiftDraft(
+  shift: ShiftLike | null,
+  defaultJobId: string | null,
+  todayIso: IsoDate,
+): ShiftDraftInput {
+  if (!shift) return buildNewShiftDraft(defaultJobId, todayIso);
+  return {
+    jobId: shift.job_id,
+    workDate: shift.work_date,
+    hours: String(shift.hours_worked),
+    notes: shift.notes ?? "",
+  };
+}
+
+export function validateShiftDraft(
+  draft: ShiftDraftInput,
+  jobs: JobLike[],
+): WorkDraftResult<ShiftPayload> {
+  const job = jobs.find((candidate) => candidate.id === draft.jobId);
+  if (!job) return { ok: false, error: "Choose a job for this shift." };
+
+  const dateResult = parseIsoDateInput(draft.workDate);
+  if (dateResult.error !== null || dateResult.value === null) {
+    return { ok: false, error: dateResult.error ?? "Enter a date as YYYY-MM-DD." };
+  }
+
+  const hoursResult = parseDecimalInput(draft.hours, "Hours worked");
+  if (hoursResult.error !== null || hoursResult.value === null) {
+    return { ok: false, error: hoursResult.error ?? "Enter the hours worked." };
+  }
+  if (hoursResult.value <= 0 || hoursResult.value > 24) {
+    return { ok: false, error: "Hours worked must be more than 0 and at most 24." };
+  }
+
+  return {
+    ok: true,
+    payload: {
+      job_id: job.id,
+      work_date: dateResult.value,
+      hours_worked: hoursResult.value,
+      notes: trimmedOrNull(draft.notes),
+    },
+  };
+}

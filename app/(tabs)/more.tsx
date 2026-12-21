@@ -8,6 +8,7 @@ import { Badge, Card, ScreenHeader, type BadgeTone } from "@/components/ui";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { useDocuments } from "@/context/DocumentsContext";
 import { useNotes } from "@/context/NotesContext";
+import { useWork } from "@/context/WorkContext";
 import { cn } from "@/lib/cn";
 import { countLowStock } from "@/lib/supplyRules";
 import { hearthTokens } from "@/theme/tokens";
@@ -31,10 +32,23 @@ export default function MoreScreen() {
   const { consumables } = useConsumables();
   const { notes } = useNotes();
   const { documents } = useDocuments();
+  const { jobs } = useWork();
 
   const lowSupplyCount = countLowStock(consumables);
+  const activeJobCount = jobs.filter((job) => job.is_active).length;
 
   const links: MoreLink[] = [
+    {
+      key: "work",
+      label: "Work & Income",
+      description: "Jobs, shifts, and estimated take-home",
+      href: "/work",
+      icon: "briefcase-outline",
+      badge:
+        activeJobCount > 0
+          ? { label: `${activeJobCount} active`, tone: "primary" }
+          : undefined,
+    },
     {
       key: "supplies",
       label: "Supplies",
