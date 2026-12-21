@@ -108,7 +108,7 @@ export function MarkBoughtSheet({
         />
         <View
           className="max-h-[90%] overflow-hidden rounded-t-3xl bg-surface"
-          style={{ paddingBottom: insets.bottom + 16 }}
+          style={{ paddingBottom: insets.bottom + 20 }}
         >
           <View className="items-center pt-2.5">
             <View className="h-1.5 w-10 rounded-full bg-border-strong" />
@@ -201,14 +201,14 @@ export function MarkBoughtSheet({
               Always updates Supplies — pick a supply to restock, or let Hearth match by name /
               create one with the bought quantity and last price.
             </Text>
-            <View className="mt-2 flex-row flex-wrap gap-2">
+            <View className="mt-2 flex-row flex-wrap gap-2.5">
               <Pressable
                 onPress={() => setSupplyId(null)}
                 accessibilityRole="button"
                 accessibilityLabel="Auto match or create supply"
                 accessibilityState={{ selected: supplyId === null }}
                 className={cn(
-                  "rounded-full border px-3.5 py-1.5 active:opacity-80",
+                  "rounded-full border px-3.5 py-2 active:opacity-80",
                   supplyId === null ? "border-primary bg-primary-soft" : "border-border bg-surface",
                 )}
               >
@@ -231,7 +231,7 @@ export function MarkBoughtSheet({
                     accessibilityLabel={`Restock ${supply.name}`}
                     accessibilityState={{ selected }}
                     className={cn(
-                      "rounded-full border px-3.5 py-1.5 active:opacity-80",
+                      "rounded-full border px-3.5 py-2 active:opacity-80",
                       selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
                     )}
                   >

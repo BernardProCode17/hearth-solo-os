@@ -6,7 +6,7 @@ import {
   QuickTextField,
   type QuickFormProps,
 } from "@/components/quick-create/FormControls";
-import { InlineError } from "@/components/ui";
+import { CalendarDateField, InlineError } from "@/components/ui";
 import { useBudget } from "@/context/BudgetContext";
 import { validateBillDraft, validateExpenseDraft } from "@/lib/quickCreateRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
@@ -120,12 +120,11 @@ export function MoneyQuickForm({ onSaved }: QuickFormProps) {
 
       {mode === "expense" ? (
         <>
-          <QuickTextField
+          <CalendarDateField
             label="Date"
             value={date}
-            onChangeText={setDate}
-            placeholder="YYYY-MM-DD"
-            autoCapitalize="none"
+            onChange={setDate}
+            placeholder="Pick a date"
           />
           <QuickTextField
             label="Note"

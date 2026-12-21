@@ -80,7 +80,7 @@ export function NotebookPickerChips({
               />
               <Text
                 className={cn(
-                  "font-inter-semibold text-sm",
+                  "max-w-[150px] font-inter-semibold text-sm",
                   selected ? "text-primary" : "text-text-secondary",
                 )}
                 numberOfLines={1}

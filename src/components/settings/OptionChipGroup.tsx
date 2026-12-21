@@ -22,7 +22,7 @@ export function OptionChipGroup<T extends string>({
   return (
     <View className="mt-3">
       <Text className="font-inter-medium text-sm text-text-secondary">{label}</Text>
-      <View className="mt-2 flex-row flex-wrap gap-2">
+      <View className="mt-2 flex-row flex-wrap gap-2.5">
         {options.map((option) => {
           const selected = option.value === value;
           return (
@@ -34,7 +34,7 @@ export function OptionChipGroup<T extends string>({
               accessibilityLabel={`${label}: ${option.label}`}
               accessibilityState={{ selected, disabled }}
               className={cn(
-                "rounded-full border px-3.5 py-1.5 active:opacity-80",
+                "rounded-full border px-3.5 py-2 active:opacity-80",
                 selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
                 disabled && "opacity-60",
               )}

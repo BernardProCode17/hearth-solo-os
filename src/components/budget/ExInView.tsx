@@ -76,9 +76,9 @@ export function ExInView() {
 
   const deltaLabel =
     summary.expensesDelta > 0
-      ? `${formatCAD(summary.expensesDelta)} more than last month`
+      ? `+${formatCAD(summary.expensesDelta)} vs. last mo`
       : summary.expensesDelta < 0
-        ? `${formatCAD(Math.abs(summary.expensesDelta))} less than last month`
+        ? `-${formatCAD(Math.abs(summary.expensesDelta))} vs. last mo`
         : "Same as last month";
 
   return (
@@ -227,11 +227,10 @@ export function ExInView() {
           </View>
         </View>
 
-        <View className="mt-3 flex-row items-center justify-between rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
-          <Text className="flex-1 font-inter-medium text-xs text-text-secondary">
-            vs. last month
-          </Text>
+        <View className="mt-3 flex-row items-center rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
           <Text
+            numberOfLines={1}
+            style={{ flexShrink: 1 }}
             className={cn(
               "font-inter-semibold text-sm",
               summary.expensesDelta > 0

@@ -6,7 +6,7 @@ import {
   QuickTextField,
   type QuickFormProps,
 } from "@/components/quick-create/FormControls";
-import { InlineError } from "@/components/ui";
+import { CalendarDateField, InlineError } from "@/components/ui";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useTasks } from "@/context/TasksContext";
 import { validateTaskDraft } from "@/lib/quickCreateRules";
@@ -77,12 +77,11 @@ export function TaskQuickForm({ onSaved }: QuickFormProps) {
 
       <QuickChoiceRow label="Energy level" options={ENERGY_OPTIONS} value={energy} onChange={setEnergy} />
 
-      <QuickTextField
-        label="Due date"
+      <CalendarDateField
+        label="Due date (optional)"
         value={dueDate}
-        onChangeText={setDueDate}
-        placeholder="YYYY-MM-DD (optional)"
-        autoCapitalize="none"
+        onChange={setDueDate}
+        placeholder="Pick a due date"
       />
 
       <QuickChoiceRow
