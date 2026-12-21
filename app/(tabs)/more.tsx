@@ -1,11 +1,17 @@
 import type { ComponentProps } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 
 import { MoreSignOutButton } from "@/components/navigation/MoreSignOutButton";
 import { SettingsGearButton } from "@/components/navigation/SettingsGearButton";
-import { Badge, Card, ScreenHeader, type BadgeTone } from "@/components/ui";
+import {
+  GroupedCard,
+  ListRow,
+  ScreenHeader,
+  StatusDot,
+  type StatusDotTone,
+} from "@/components/ui";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { useContacts } from "@/context/ContactsContext";
 import { useDocuments } from "@/context/DocumentsContext";
@@ -15,7 +21,6 @@ import { useRenterCare } from "@/context/RenterCareContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useVehicles } from "@/context/VehiclesContext";
 import { useWork } from "@/context/WorkContext";
-import { cn } from "@/lib/cn";
 import { countExpiringIdCards } from "@/lib/idCardRules";
 import {
   buildLeaseCountdown,
@@ -25,7 +30,7 @@ import {
 import { countLowStock } from "@/lib/supplyRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
 import { countDueVehicleReminders, getVehicleReminders } from "@/lib/vehicleRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -35,15 +40,26 @@ type MoreLink = {
   description: string;
   href: Href;
   icon: IoniconName;
-  badge?: { label: string; tone: BadgeTone };
+  /** Muted trailing count/label (e.g. "3 open"). */
+  count?: string;
+  /** Optional subtle status dot shown before the count. */
+  dot?: StatusDotTone;
+};
+
+type MoreSection = {
+  key: string;
+  title: string;
+  links: MoreLink[];
 };
 
 /**
- * More hub (#11): Supplies, Notes, Vault, Safety & ICE card with live counts,
- * Renter Care rows, ID Cards + Contacts (v1.4), and — only when the profile
- * owns transport (v1.3.1) — a Vehicles row. Settings + Profile sit at the
- * bottom for quick access; the left side of the header has a small sign-out
- * icon (with confirmation) and the top-right gear still opens Settings.
+ * More hub (#11, v1.5 UI 3): grouped white cards separated by hairline
+ * dividers — Work & Supplies, Home & Care, Records & People, and App
+ * (Settings + Profile at the bottom). Rows are flat `ListRow`s with muted
+ * trailing counts and subtle status dots instead of loud badges. Vehicles only
+ * appears when the profile owns transport (v1.3.1); Pet Care lives inside
+ * Safety & ICE Card (gated by `home_profile.has_pets`). The header keeps the
+ * sign-out icon + confirm modal (left) and the Settings gear (right).
  */
 export default function MoreScreen() {
   const { consumables } = useConsumables();
@@ -69,42 +85,15 @@ export default function MoreScreen() {
   const dueVehicleCount = countDueVehicleReminders(getVehicleReminders(vehicles, todayIso));
   const expiringIdCount = countExpiringIdCards(cards, todayIso);
 
-  const vehiclesLink: MoreLink | null = hasTransport
-    ? {
-        key: "vehicles",
-        label: "Vehicles",
-        description: "Insurance, registration, and service dates",
-        href: "/vehicles",
-        icon: "car-outline",
-        badge:
-          dueVehicleCount > 0
-            ? { label: `${dueVehicleCount} due`, tone: "warning" }
-            : undefined,
-      }
-    : null;
-
-  const links: MoreLink[] = [
-    {
-      key: "work",
-      label: "Work & Income",
-      description: "Jobs, shifts, and estimated take-home",
-      href: "/work",
-      icon: "briefcase-outline",
-      badge:
-        activeJobCount > 0
-          ? { label: `${activeJobCount} active`, tone: "primary" }
-          : undefined,
-    },
+  const homeAndCareLinks: MoreLink[] = [
     {
       key: "maintenance",
       label: "Maintenance",
       description: "Repair requests, priority, and key dates",
       href: "/maintenance",
       icon: "construct-outline",
-      badge:
-        openMaintenanceCount > 0
-          ? { label: `${openMaintenanceCount} open`, tone: "warning" }
-          : undefined,
+      count: openMaintenanceCount > 0 ? `${openMaintenanceCount} open` : undefined,
+      dot: openMaintenanceCount > 0 ? "amber" : undefined,
     },
     {
       key: "lease",
@@ -112,42 +101,30 @@ export default function MoreScreen() {
       description: "Countdowns, notice deadline, and move-in/out log",
       href: "/lease",
       icon: "home-outline",
-      badge:
+      count:
         leaseDaysLeft !== null
-          ? {
-              label: leaseDaysLeft < 0 ? "Ended" : `${leaseDaysLeft}d left`,
-              tone:
-                leaseDaysLeft < 0 ? "neutral" : leaseDaysLeft <= 30 ? "warning" : "primary",
-            }
+          ? leaseDaysLeft < 0
+            ? "Ended"
+            : `${leaseDaysLeft}d left`
+          : undefined,
+      dot:
+        leaseDaysLeft !== null && leaseDaysLeft >= 0 && leaseDaysLeft <= 30
+          ? "amber"
           : undefined,
     },
-    ...(vehiclesLink ? [vehiclesLink] : []),
-    {
-      key: "supplies",
-      label: "Supplies",
-      description: "Restock household consumables",
-      href: "/supplies",
-      icon: "cube-outline",
-      badge:
-        lowSupplyCount > 0 ? { label: `${lowSupplyCount} low`, tone: "warning" } : undefined,
-    },
-    {
-      key: "notes",
-      label: "Notes",
-      description: "Searchable reference notes",
-      href: "/notes",
-      icon: "document-text-outline",
-      badge: notes.length > 0 ? { label: `${notes.length}`, tone: "neutral" } : undefined,
-    },
-    {
-      key: "vault",
-      label: "Vault",
-      description: "Home documents in one place",
-      href: "/vault",
-      icon: "folder-open-outline",
-      badge:
-        documents.length > 0 ? { label: `${documents.length}`, tone: "neutral" } : undefined,
-    },
+    ...(hasTransport
+      ? [
+          {
+            key: "vehicles",
+            label: "Vehicles",
+            description: "Insurance, registration, and service dates",
+            href: "/vehicles" as Href,
+            icon: "car-outline" as IoniconName,
+            count: dueVehicleCount > 0 ? `${dueVehicleCount} due` : undefined,
+            dot: dueVehicleCount > 0 ? ("amber" as StatusDotTone) : undefined,
+          },
+        ]
+      : []),
     {
       key: "safety",
       label: "Safety & ICE Card",
@@ -155,83 +132,151 @@ export default function MoreScreen() {
       href: "/safety",
       icon: "shield-checkmark-outline",
     },
+  ];
+
+  const sections: MoreSection[] = [
     {
-      key: "ids",
-      label: "ID Cards",
-      description: "Private wallet for IDs and scans",
-      href: "/ids",
-      icon: "id-card-outline",
-      badge:
-        expiringIdCount > 0
-          ? { label: `${expiringIdCount} expiring`, tone: "warning" }
-          : undefined,
+      key: "work-supplies",
+      title: "Work & Supplies",
+      links: [
+        {
+          key: "work",
+          label: "Work & Income",
+          description: "Jobs, shifts, and estimated take-home",
+          href: "/work",
+          icon: "briefcase-outline",
+          count: activeJobCount > 0 ? `${activeJobCount} active` : undefined,
+        },
+        {
+          key: "supplies",
+          label: "Supplies",
+          description: "Restock household consumables",
+          href: "/supplies",
+          icon: "cube-outline",
+          count: lowSupplyCount > 0 ? `${lowSupplyCount} low` : undefined,
+          dot: lowSupplyCount > 0 ? "amber" : undefined,
+        },
+      ],
     },
     {
-      key: "contacts",
-      label: "Contacts",
-      description: "People, services, and emergency numbers",
-      href: "/contacts",
-      icon: "people-outline",
-      badge: contacts.length > 0 ? { label: `${contacts.length}`, tone: "neutral" } : undefined,
+      key: "home-care",
+      title: "Home & Care",
+      links: homeAndCareLinks,
     },
     {
-      key: "settings",
-      label: "Settings",
-      description: "Home setup, preferences, and data",
-      href: "/settings",
-      icon: "settings-outline",
+      key: "records-people",
+      title: "Records & People",
+      links: [
+        {
+          key: "notes",
+          label: "Notes",
+          description: "Searchable reference notes",
+          href: "/notes",
+          icon: "document-text-outline",
+          count: notes.length > 0 ? `${notes.length}` : undefined,
+        },
+        {
+          key: "vault",
+          label: "Vault",
+          description: "Home documents in one place",
+          href: "/vault",
+          icon: "folder-open-outline",
+          count: documents.length > 0 ? `${documents.length}` : undefined,
+        },
+        {
+          key: "ids",
+          label: "ID Cards",
+          description: "Private wallet for IDs and scans",
+          href: "/ids",
+          icon: "id-card-outline",
+          count: expiringIdCount > 0 ? `${expiringIdCount} expiring` : undefined,
+          dot: expiringIdCount > 0 ? "amber" : undefined,
+        },
+        {
+          key: "contacts",
+          label: "Contacts",
+          description: "People, services, and emergency numbers",
+          href: "/contacts",
+          icon: "people-outline",
+          count: contacts.length > 0 ? `${contacts.length}` : undefined,
+        },
+      ],
     },
     {
-      key: "profile",
-      label: "Profile",
-      description: "Photo, contact details, and address",
-      href: "/settings/profile",
-      icon: "person-circle-outline",
+      key: "app",
+      title: "App",
+      links: [
+        {
+          key: "settings",
+          label: "Settings",
+          description: "Home setup, preferences, and data",
+          href: "/settings",
+          icon: "settings-outline",
+        },
+        {
+          key: "profile",
+          label: "Profile",
+          description: "Photo, contact details, and address",
+          href: "/settings/profile",
+          icon: "person-circle-outline",
+        },
+      ],
     },
   ];
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader title="More" left={<MoreSignOutButton />} right={<SettingsGearButton />} />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 28 }}
       >
-        <Card className="p-0">
-          {links.map((link, index) => (
-            <Pressable
-              key={link.key}
-              onPress={() => router.push(link.href)}
-              accessibilityRole="button"
-              accessibilityLabel={link.label}
-              className={cn(
-                "flex-row items-center px-4 py-3.5 active:bg-surface-secondary",
-                index > 0 && "border-t border-border",
-              )}
+        {sections.map((section, sectionIndex) => (
+          <View key={section.key} className={sectionIndex === 0 ? "mt-2" : "mt-5"}>
+            <Text
+              className="mb-2 font-inter-semibold text-[11px] uppercase text-text-secondary"
+              style={{ letterSpacing: 0.9 }}
             >
-              <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
-                <Ionicons name={link.icon} size={20} color={hearthTokens.colors.primary} />
-              </View>
-              <View className="flex-1">
-                <Text className="font-inter-semibold text-base text-text-primary">
-                  {link.label}
-                </Text>
-                <Text className="font-inter-regular text-sm text-text-secondary">
-                  {link.description}
-                </Text>
-              </View>
-              {link.badge ? (
-                <Badge label={link.badge.label} tone={link.badge.tone} className="mr-2" />
-              ) : null}
-              <Ionicons
-                name="chevron-forward"
-                size={18}
-                color={hearthTokens.colors.textSecondary}
-              />
-            </Pressable>
-          ))}
-        </Card>
+              {section.title}
+            </Text>
+            <GroupedCard>
+              {section.links.map((link, index) => (
+                <ListRow
+                  key={link.key}
+                  title={link.label}
+                  subtitle={link.description}
+                  divider={index > 0}
+                  showChevron
+                  onPress={() => router.push(link.href)}
+                  accessibilityLabel={link.label}
+                  leading={
+                    <View className="h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
+                      <Ionicons name={link.icon} size={16} color={hearthTokens.colors.primary} />
+                    </View>
+                  }
+                  right={
+                    link.count ? (
+                      <View className="flex-row items-center">
+                        {link.dot ? (
+                          <View className="mr-1.5">
+                            <StatusDot tone={link.dot} size={6} />
+                          </View>
+                        ) : null}
+                        <Text
+                          style={tabularNums}
+                          className="font-inter-medium text-xs text-text-secondary"
+                        >
+                          {link.count}
+                        </Text>
+                      </View>
+                    ) : undefined
+                  }
+                />
+              ))}
+            </GroupedCard>
+          </View>
+        ))}
       </ScrollView>
     </View>
   );

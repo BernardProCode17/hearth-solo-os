@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import {
   VAULT_MAX_BYTES,
+  buildMaintenanceStoragePath,
   buildVaultStoragePath,
   isPendingStoragePath,
   validateVaultFile,
@@ -30,13 +31,17 @@ export interface UploadedVaultFile {
 export async function uploadVaultFile(
   userId: string,
   file: VaultFileInput,
+  options: { folder?: "maintenance" } = {},
 ): Promise<UploadedVaultFile> {
   const validation = validateVaultFile({ mimeType: file.mimeType, size: file.size });
   if (!validation.ok) {
     throw new Error(validation.error);
   }
 
-  const storagePath = buildVaultStoragePath(userId, file.name);
+  const storagePath =
+    options.folder === "maintenance"
+      ? buildMaintenanceStoragePath(userId, file.name)
+      : buildVaultStoragePath(userId, file.name);
   const contentType = validation.mimeType;
 
   let bytes: ArrayBuffer;
@@ -88,6 +93,16 @@ export async function removeVaultFile(storagePath: string): Promise<void> {
   const { error } = await supabase.storage.from(VAULT_BUCKET).remove([storagePath]);
   if (error) {
     throw new Error(error.message || "Could not remove the stored file.");
+  }
+}
+
+/** Remove several vault objects in one request (best-effort callers wrap in catch). */
+export async function removeVaultFiles(storagePaths: string[]): Promise<void> {
+  const targets = storagePaths.filter((path) => path.length > 0 && !isPendingStoragePath(path));
+  if (targets.length === 0) return;
+  const { error } = await supabase.storage.from(VAULT_BUCKET).remove(targets);
+  if (error) {
+    throw new Error(error.message || "Could not remove the stored files.");
   }
 }
 

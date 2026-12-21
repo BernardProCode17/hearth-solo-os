@@ -13,13 +13,14 @@ import { useAuth } from "@/context/AuthContext";
 import { useBudget } from "@/context/BudgetContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useTasks } from "@/context/TasksContext";
-import { buildDailyDigestPlan } from "@/lib/digestRules";
+import { DEFAULT_DIGEST_HOUR, buildDailyDigestPlan } from "@/lib/digestRules";
 import {
   DIGEST_NOTIFICATIONS_SUPPORTED,
   DIGEST_SCHEDULING_AVAILABLE,
   EXPO_GO_ANDROID_DIGEST_NOTICE,
   IS_EXPO_GO_ANDROID,
   cancelScheduledDigest,
+  clampDigestHour,
   getDigestErrorMessage,
   getDigestPermissionGranted,
   isDigestSchedulingUnavailableError,
@@ -41,7 +42,11 @@ export interface DigestContextValue {
   clearError: () => void;
   /** Scheduled local delivery time, or null when nothing needs attention. */
   nextDigestAt: Date | null;
+  /** Morning reminder hour (0–23, device-local pref; default 9). */
+  digestHour: number;
   setEnabled: (enabled: boolean) => Promise<void>;
+  /** Save the morning reminder hour (device-local) and reschedule. */
+  setDigestHour: (hour: number) => Promise<void>;
   refreshSchedule: () => void;
 }
 
@@ -65,6 +70,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [runtimeInfoNote, setRuntimeInfoNote] = useState<string | null>(null);
   const [nextDigestAt, setNextDigestAt] = useState<Date | null>(null);
+  const [digestHour, setDigestHourState] = useState(DEFAULT_DIGEST_HOUR);
   const [syncToken, setSyncToken] = useState(0);
   const activeUserIdRef = useRef<string | null>(null);
   const generationRef = useRef(0);
@@ -106,6 +112,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
       .then((prefs) => {
         if (!active) return;
         setEnabledState(prefs.enabled);
+        setDigestHourState(prefs.digestHour);
       })
       .catch(() => undefined);
 
@@ -134,6 +141,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
           bills,
           quietStart: profile?.quiet_hours_start ?? null,
           quietEnd: profile?.quiet_hours_end ?? null,
+          digestHour: prefs.digestHour,
         });
         if (!active || generation !== generationRef.current) return;
         setNextDigestAt(plan.shouldNotify ? plan.nextDigestAt : null);
@@ -182,6 +190,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
           enabled: true,
           scheduledId,
           lastScheduledKey: plan.dedupeKey,
+          digestHour: prefs.digestHour,
         });
         if (active) {
           setRuntimeInfoNote(null);
@@ -295,6 +304,22 @@ export function DigestProvider({ children }: { children: ReactNode }) {
     [supported, user, schedulingAvailable],
   );
 
+  const setDigestHour = useCallback(
+    async (hour: number) => {
+      const nextHour = clampDigestHour(hour);
+      setDigestHourState(nextHour);
+      if (!user) return;
+      try {
+        const prefs = await readDigestPrefs(user.id);
+        await writeDigestPrefs(user.id, { ...prefs, digestHour: nextHour });
+        setSyncToken((token) => token + 1);
+      } catch {
+        // Keep the in-memory hour even if AsyncStorage fails.
+      }
+    },
+    [user],
+  );
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -319,7 +344,9 @@ export function DigestProvider({ children }: { children: ReactNode }) {
       infoNote,
       clearError,
       nextDigestAt,
+      digestHour,
       setEnabled,
+      setDigestHour,
       refreshSchedule,
     }),
     [
@@ -331,7 +358,9 @@ export function DigestProvider({ children }: { children: ReactNode }) {
       infoNote,
       clearError,
       nextDigestAt,
+      digestHour,
       setEnabled,
+      setDigestHour,
       refreshSchedule,
     ],
   );

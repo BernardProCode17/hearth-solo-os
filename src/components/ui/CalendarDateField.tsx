@@ -75,7 +75,6 @@ export function CalendarDateField({
   const yearRange = getPickerYearRange(todayYear, pickerYear);
   const monthShortLabel = PICKER_MONTH_OPTIONS[pickerMonth - 1]?.label ?? "";
   const yearPage = buildPickerYearPage(yearPageStart, yearRange);
-  const yearPageDescending = [...yearPage].reverse();
   const canPrevYearPage = yearPageStart > yearRange.min;
   const canNextYearPage = yearPageStart + PICKER_YEAR_PAGE_SIZE - 1 < yearRange.max;
 
@@ -372,7 +371,7 @@ export function CalendarDateField({
                 </View>
 
                 <View className="mt-2 flex-row flex-wrap justify-between">
-                  {yearPageDescending.map((year) => {
+                  {yearPage.map((year) => {
                     const selected = year === pickerYear;
                     const isThisYear = year === todayYear;
                     return (

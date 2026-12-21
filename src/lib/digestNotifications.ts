@@ -3,6 +3,8 @@ import Constants, { AppOwnership, ExecutionEnvironment } from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
+import { DEFAULT_DIGEST_HOUR } from "@/lib/digestRules";
+
 /**
  * Device-local daily digest notifications: AsyncStorage prefs (per user),
  * permission helpers, and one-shot scheduling through expo-notifications.
@@ -60,6 +62,8 @@ export interface DigestPrefs {
   enabled: boolean;
   scheduledId: string | null;
   lastScheduledKey: string | null;
+  /** Local hour (0–23) the morning reminder fires (default 9). Device-local only. */
+  digestHour: number;
 }
 
 export interface DigestNotificationInput {
@@ -72,7 +76,15 @@ const DEFAULT_PREFS: DigestPrefs = {
   enabled: false,
   scheduledId: null,
   lastScheduledKey: null,
+  digestHour: DEFAULT_DIGEST_HOUR,
 };
+
+/** Clamp a reminder hour to a whole 0–23 value (falls back to the default). */
+export function clampDigestHour(hour: unknown, fallback: number = DEFAULT_DIGEST_HOUR): number {
+  const value = typeof hour === "number" ? hour : Number(hour);
+  if (!Number.isFinite(value)) return fallback;
+  return Math.min(23, Math.max(0, Math.round(value)));
+}
 
 if (DIGEST_SCHEDULING_AVAILABLE) {
   Notifications.setNotificationHandler({
@@ -95,6 +107,7 @@ export async function readDigestPrefs(userId: string): Promise<DigestPrefs> {
       scheduledId: typeof parsed.scheduledId === "string" ? parsed.scheduledId : null,
       lastScheduledKey:
         typeof parsed.lastScheduledKey === "string" ? parsed.lastScheduledKey : null,
+      digestHour: clampDigestHour(parsed.digestHour),
     };
   } catch {
     return { ...DEFAULT_PREFS };

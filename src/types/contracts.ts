@@ -432,6 +432,8 @@ export interface MaintenanceRequestFields {
   scheduled_date: IsoDate | null;
   resolved_date: IsoDate | null;
   cost_estimate: number | null;
+  /** Private vault Storage object paths (`<uid>/maintenance/...`), migration 016. */
+  photo_paths: string[];
 }
 export interface MaintenanceRequestRow extends BaseRow, MaintenanceRequestFields {}
 export type MaintenanceRequestInsert = BaseInsert &

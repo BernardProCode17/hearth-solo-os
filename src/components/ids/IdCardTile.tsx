@@ -19,23 +19,28 @@ export type IdCardTileProps = {
   card: IdCardRow;
   todayIso: IsoDate;
   onEdit: () => void;
+  /** Bumped by the screen on pull-to-refresh / blur to re-mask every card. */
+  resetKey?: number | string;
 };
 
 /**
- * Wallet-style ID card tile (v1.4). The document number is masked by default
- * (`•••••4567`) and only revealed after tapping the eye toggle; front/back
- * private Vault scans stay hidden behind the same reveal gate. Reveal state is
- * local to the tile, so leaving/refreshing re-masks everything.
+ * Wallet-style ID card tile (v1.4, v1.5 UI 3 fixes). The document number is
+ * masked by default (`•••••4567`) and revealed only via the eye/eye-off
+ * toggle, which now renders on every card that has a number OR scans. The same
+ * reveal gate hides both the masked number and the front/back private Vault
+ * scan previews. Reveal state resets when the card changes, on refresh, and on
+ * screen blur (via `resetKey`).
  */
-export function IdCardTile({ card, todayIso, onEdit }: IdCardTileProps) {
+export function IdCardTile({ card, todayIso, onEdit, resetKey = 0 }: IdCardTileProps) {
   const [revealed, setRevealed] = useState(false);
   const [expandedSide, setExpandedSide] = useState<"front" | "back" | null>(null);
 
-  // Re-mask whenever a different card row is rendered in this slot.
+  // Re-mask whenever a different card row is rendered in this slot, on refresh
+  // (resetKey bump) and when the screen loses focus.
   useEffect(() => {
     setRevealed(false);
     setExpandedSide(null);
-  }, [card.id, card.updated_at]);
+  }, [card.id, card.updated_at, resetKey]);
 
   const expiry = getIdCardExpiry(card, todayIso);
   const expiryLabel = getIdCardExpiryLabel(expiry, todayIso);
@@ -109,19 +114,23 @@ export function IdCardTile({ card, todayIso, onEdit }: IdCardTileProps) {
             >
               {numberDisplay ?? "Not set"}
             </Text>
-            {hasNumber ? (
+            {hasNumber || hasPhotos ? (
               <Pressable
                 onPress={toggleReveal}
                 accessibilityRole="button"
-                accessibilityLabel={
-                  revealed ? "Hide document number" : "Reveal document number"
-                }
-                hitSlop={8}
-                className="ml-2 h-7 w-7 items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
+                accessibilityLabel={revealed ? "Hide card details" : "Reveal card details"}
+                accessibilityState={{ expanded: revealed }}
+                hitSlop={10}
+                className={cn(
+                  "ml-2 h-9 w-9 items-center justify-center rounded-full border active:opacity-80",
+                  revealed
+                    ? "border-primary bg-primary-soft"
+                    : "border-border-strong bg-surface",
+                )}
               >
                 <Ionicons
                   name={revealed ? "eye-off-outline" : "eye-outline"}
-                  size={15}
+                  size={18}
                   color={hearthTokens.colors.primary}
                 />
               </Pressable>
@@ -210,16 +219,21 @@ export function IdCardTile({ card, todayIso, onEdit }: IdCardTileProps) {
             </Text>
           </View>
         ) : (
-          <View className="mt-3 flex-row items-center rounded-xl border border-border bg-surface-secondary px-3 py-2">
+          <Pressable
+            onPress={toggleReveal}
+            accessibilityRole="button"
+            accessibilityLabel="Reveal card details and scans"
+            className="mt-3 flex-row items-center rounded-xl border border-border bg-surface-secondary px-3 py-2 active:opacity-80"
+          >
             <Ionicons
               name="lock-closed-outline"
               size={14}
               color={hearthTokens.colors.textSecondary}
             />
             <Text className="ml-2 flex-1 font-inter-regular text-xs text-text-secondary">
-              Front/back scans hidden — tap the eye to reveal this card.
+              Front/back scans hidden — tap the eye (or here) to reveal this card.
             </Text>
-          </View>
+          </Pressable>
         )
       ) : null}
 

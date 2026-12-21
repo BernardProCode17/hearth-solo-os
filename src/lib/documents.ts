@@ -2,8 +2,9 @@ import { supabase } from "@/lib/supabase";
 import type { DocumentRow, DocumentType, DocumentUpdate } from "@/types/contracts";
 
 /**
- * Vault document metadata access. Files live in Supabase Storage ([C9]);
- * until then Quick Create stores a `pending/<timestamp>` storage_path.
+ * Vault document metadata access. Files live in the private `vault` Storage
+ * bucket (per-user folder RLS); `storage_path` holds the object path and the UI
+ * resolves short-lived signed URLs for previews.
  */
 
 export interface DocumentCreateInput {

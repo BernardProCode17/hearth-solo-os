@@ -43,6 +43,8 @@ export function SegmentedControl<T extends string>({
           >
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               className={cn(
                 "font-inter-semibold text-[13px]",
                 selected ? "text-white" : "text-text-secondary",

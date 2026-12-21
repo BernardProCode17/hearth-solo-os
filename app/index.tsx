@@ -2,16 +2,23 @@ import { View } from "react-native";
 import { Redirect, type Href } from "expo-router";
 
 import { EmptyState } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 
 /**
- * Entry route: signed-out → /sign-in, signed-in with incomplete Home Setup
+ * Entry route: an active password-recovery session → /reset-password;
+ * signed-out → /sign-in, signed-in with incomplete Home Setup
  * (no home_profile row or onboarding_completed = false) → /onboarding,
  * complete → /today. Query failures surface a retry state only — there is no
  * link into protected tabs while the onboarding status is unknown.
  */
 export default function Index() {
+  const { passwordRecovery } = useAuth();
   const { status, errorMessage, refresh } = useOnboarding();
+
+  if (passwordRecovery) {
+    return <Redirect href="/reset-password" />;
+  }
 
   if (status === "loading") {
     return <View className="flex-1 bg-surface-secondary" />;

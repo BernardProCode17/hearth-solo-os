@@ -14,9 +14,11 @@ import { Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HearthMark } from "@/components/brand/HearthMark";
+import { ForgotPasswordSheet } from "@/components/auth/ForgotPasswordSheet";
 import { SegmentedControl } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
+import { getFriendlyAuthError } from "@/lib/passwordRecoveryRules";
 import { hearthTokens } from "@/theme/tokens";
 
 type AuthMode = "sign-in" | "sign-up";
@@ -44,6 +46,7 @@ export default function SignInScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [forgotVisible, setForgotVisible] = useState(false);
 
   if (!initializing && user) {
     return <Redirect href="/" />;
@@ -80,7 +83,7 @@ export default function SignInScreen() {
           : await signUpWithEmail(trimmedEmail, password);
 
       if (authError) {
-        setErrorMessage(authError.message);
+        setErrorMessage(getFriendlyAuthError(authError.message));
         return;
       }
 
@@ -91,9 +94,7 @@ export default function SignInScreen() {
       }
     } catch (submitError) {
       setErrorMessage(
-        submitError instanceof Error && submitError.message
-          ? submitError.message
-          : "Could not complete sign in. Please try again.",
+        getFriendlyAuthError(submitError instanceof Error ? submitError.message : null),
       );
     } finally {
       setSubmitting(false);
@@ -192,6 +193,21 @@ export default function SignInScreen() {
               className="mt-1.5 rounded-xl border border-border bg-canvas px-3 py-2.5 font-inter-regular text-base text-text-primary"
             />
 
+            {mode === "sign-in" ? (
+              <Pressable
+                onPress={() => {
+                  setErrorMessage(null);
+                  setForgotVisible(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Forgot password"
+                hitSlop={8}
+                className="mt-2 self-end py-1 active:opacity-70"
+              >
+                <Text className="font-inter-semibold text-xs text-primary">Forgot password?</Text>
+              </Pressable>
+            ) : null}
+
             <Pressable
               onPress={handleSubmit}
               disabled={submitting}
@@ -234,6 +250,12 @@ export default function SignInScreen() {
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
+
+      <ForgotPasswordSheet
+        visible={forgotVisible}
+        initialEmail={email}
+        onClose={() => setForgotVisible(false)}
+      />
     </View>
   );
 }

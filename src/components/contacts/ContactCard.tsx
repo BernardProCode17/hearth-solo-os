@@ -1,7 +1,6 @@
 import { ActivityIndicator, Linking, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { Badge } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
   buildMailtoHref,
@@ -15,56 +14,67 @@ import type { ContactRow } from "@/types/contracts";
 export type ContactCardProps = {
   contact: ContactRow;
   pending: boolean;
+  /** Draw the hairline top divider (false for the first row in a GroupedCard). */
+  divider?: boolean;
   onEdit: () => void;
   onToggleFavorite: () => void;
 };
 
 /**
- * Contact book card (v1.4): initials avatar, name + relationship badge,
- * favorite star toggle, tap-to-call / tap-to-email pills, address, social
- * handles, and notes. Pencil opens the edit modal (with two-step delete).
+ * Contact book flat row (v1.5 UI 3): hairline-divided row inside a GroupedCard —
+ * initials avatar, name + muted relationship meta, favorite star + edit pencil,
+ * compact tap-to-call / tap-to-email links, then address / social / notes as
+ * muted single lines.
  */
-export function ContactCard({ contact, pending, onEdit, onToggleFavorite }: ContactCardProps) {
+export function ContactCard({
+  contact,
+  pending,
+  divider = false,
+  onEdit,
+  onToggleFavorite,
+}: ContactCardProps) {
   const telHref = buildTelHref(contact.phone);
   const mailtoHref = buildMailtoHref(contact.email);
+  const metaParts = [getContactRelationshipLabel(contact.relationship), contact.phone].filter(
+    (part): part is string => Boolean(part),
+  );
 
   const openLink = (url: string) => {
     void Linking.openURL(url).catch(() => undefined);
   };
 
   return (
-    <View
-      className={cn(
-        "rounded-2xl border bg-surface p-4",
-        contact.is_favorite ? "border-primary" : "border-border",
-      )}
-    >
-      <View className="flex-row items-start">
-        <View className="mr-3 h-11 w-11 items-center justify-center rounded-full bg-primary-soft">
-          <Text className="font-inter-bold text-base text-primary">
+    <View className={cn("px-4 py-3", divider && "border-t border-border")}>
+      <View className="flex-row items-center">
+        <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
+          <Text className="font-inter-semibold text-xs text-primary">
             {getContactInitials(contact.full_name)}
           </Text>
         </View>
-        <View className="flex-1">
-          <View className="flex-row flex-wrap items-center gap-2">
-            <Text className="font-inter-semibold text-base text-text-primary" numberOfLines={1}>
-              {contact.full_name}
+        <View className="flex-1 pr-2">
+          <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
+            {contact.full_name}
+          </Text>
+          {metaParts.length > 0 ? (
+            <Text
+              className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+              numberOfLines={1}
+            >
+              {metaParts.join(" · ")}
             </Text>
-            <Badge
-              label={getContactRelationshipLabel(contact.relationship)}
-              tone="neutral"
-            />
-          </View>
+          ) : null}
         </View>
         <Pressable
           onPress={onToggleFavorite}
           disabled={pending}
           accessibilityRole="button"
           accessibilityLabel={
-            contact.is_favorite ? `Remove ${contact.full_name} from favorites` : `Favorite ${contact.full_name}`
+            contact.is_favorite
+              ? `Remove ${contact.full_name} from favorites`
+              : `Favorite ${contact.full_name}`
           }
           hitSlop={8}
-          className="ml-1 h-8 w-8 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
+          className="h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary"
         >
           {pending ? (
             <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
@@ -85,25 +95,24 @@ export function ContactCard({ contact, pending, onEdit, onToggleFavorite }: Cont
           accessibilityRole="button"
           accessibilityLabel={`Edit ${contact.full_name}`}
           hitSlop={8}
-          className="ml-1 h-8 w-8 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
+          className="h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary"
         >
-          <Ionicons name="pencil-outline" size={16} color={hearthTokens.colors.primary} />
+          <Ionicons name="pencil-outline" size={15} color={hearthTokens.colors.textSecondary} />
         </Pressable>
       </View>
 
       {contact.phone || contact.email ? (
-        <View className="mt-3 flex-row flex-wrap gap-2">
+        <View className="mt-1.5 flex-row flex-wrap items-center gap-x-4 gap-y-1 pl-11">
           {contact.phone && telHref ? (
             <Pressable
               onPress={() => openLink(telHref)}
               accessibilityRole="link"
               accessibilityLabel={`Call ${contact.full_name} at ${contact.phone}`}
-              className="flex-row items-center rounded-xl border border-primary bg-primary-soft px-3 py-1.5 active:opacity-80"
+              hitSlop={6}
+              className="flex-row items-center active:opacity-70"
             >
-              <Ionicons name="call-outline" size={14} color={hearthTokens.colors.primary} />
-              <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
-                {contact.phone}
-              </Text>
+              <Ionicons name="call-outline" size={12} color={hearthTokens.colors.primary} />
+              <Text className="ml-1 font-inter-medium text-xs text-primary">{contact.phone}</Text>
             </Pressable>
           ) : null}
           {contact.email && mailtoHref ? (
@@ -111,11 +120,12 @@ export function ContactCard({ contact, pending, onEdit, onToggleFavorite }: Cont
               onPress={() => openLink(mailtoHref)}
               accessibilityRole="link"
               accessibilityLabel={`Email ${contact.full_name} at ${contact.email}`}
-              className="flex-row items-center rounded-xl border border-border bg-surface px-3 py-1.5 active:opacity-80"
+              hitSlop={6}
+              className="flex-row items-center active:opacity-70"
             >
-              <Ionicons name="mail-outline" size={14} color={hearthTokens.colors.primary} />
+              <Ionicons name="mail-outline" size={12} color={hearthTokens.colors.primary} />
               <Text
-                className="ml-1.5 max-w-[180px] font-inter-semibold text-sm text-text-primary"
+                className="ml-1 max-w-[170px] font-inter-medium text-xs text-primary"
                 numberOfLines={1}
               >
                 {contact.email}
@@ -126,29 +136,26 @@ export function ContactCard({ contact, pending, onEdit, onToggleFavorite }: Cont
       ) : null}
 
       {contact.address ? (
-        <View className="mt-2.5 flex-row items-start">
-          <Ionicons
-            name="location-outline"
-            size={14}
-            color={hearthTokens.colors.textSecondary}
-          />
-          <Text className="ml-2 flex-1 font-inter-regular text-sm text-text-secondary">
-            {contact.address}
-          </Text>
-        </View>
+        <Text
+          className="mt-1 font-inter-regular text-[11px] text-text-secondary"
+          numberOfLines={1}
+        >
+          {contact.address}
+        </Text>
       ) : null}
-
       {contact.social_handles ? (
-        <View className="mt-2 flex-row items-start">
-          <Ionicons name="at-outline" size={14} color={hearthTokens.colors.textSecondary} />
-          <Text className="ml-2 flex-1 font-inter-regular text-sm text-text-secondary">
-            {contact.social_handles}
-          </Text>
-        </View>
+        <Text
+          className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+          numberOfLines={1}
+        >
+          {contact.social_handles}
+        </Text>
       ) : null}
-
       {contact.notes ? (
-        <Text className="mt-3 font-inter-regular text-sm text-text-secondary">
+        <Text
+          className="mt-1 font-inter-regular text-xs text-text-secondary"
+          numberOfLines={2}
+        >
           {contact.notes}
         </Text>
       ) : null}

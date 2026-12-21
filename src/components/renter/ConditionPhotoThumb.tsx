@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
 
-import { getVaultSignedUrl } from "@/lib/vaultStorage";
+import { getCachedVaultSignedUrl } from "@/lib/signedUrlCache";
 import { hearthTokens } from "@/theme/tokens";
 
 export type ConditionPhotoThumbProps = {
@@ -19,7 +19,7 @@ export function ConditionPhotoThumb({ photoPath, size = 88 }: ConditionPhotoThum
     let active = true;
     setUrl(null);
     setFailed(false);
-    getVaultSignedUrl(photoPath, 300)
+    getCachedVaultSignedUrl(photoPath, 300)
       .then((signed) => {
         if (active) setUrl(signed);
       })
@@ -42,6 +42,7 @@ export function ConditionPhotoThumb({ photoPath, size = 88 }: ConditionPhotoThum
           style={{ width: size, height: size }}
           resizeMode="cover"
           accessibilityLabel="Room condition photo"
+          onError={() => setFailed(true)}
         />
       ) : failed ? (
         <Text className="px-2 text-center font-inter-regular text-[10px] text-text-secondary">

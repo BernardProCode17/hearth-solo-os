@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect } from "expo-router";
 
 import { IdCardFormModal } from "@/components/ids/IdCardFormModal";
 import { IdCardTile } from "@/components/ids/IdCardTile";
@@ -48,6 +49,22 @@ export default function IdCardsScreen() {
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingCard, setEditingCard] = useState<IdCardRow | null>(null);
+  /** Bumped on pull-to-refresh and when the screen loses focus to re-mask every card. */
+  const [revealResetKey, setRevealResetKey] = useState(0);
+
+  useFocusEffect(
+    useCallback(() => {
+      // On blur (leaving the screen) re-mask all cards so nothing stays revealed.
+      return () => {
+        setRevealResetKey((key) => key + 1);
+      };
+    }, []),
+  );
+
+  const handleRefresh = () => {
+    setRevealResetKey((key) => key + 1);
+    void refresh();
+  };
 
   const todayIso = getLocalTodayIso();
   const sortedCards = sortIdCards(cards);
@@ -80,7 +97,7 @@ export default function IdCardsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader
         title="ID Cards"
         backLabel="More"
@@ -105,9 +122,7 @@ export default function IdCardsScreen() {
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => {
-              void refresh();
-            }}
+            onRefresh={handleRefresh}
             tintColor={hearthTokens.colors.primary}
             colors={[hearthTokens.colors.primary]}
           />
@@ -192,6 +207,7 @@ export default function IdCardsScreen() {
                     key={card.id}
                     card={card}
                     todayIso={todayIso}
+                    resetKey={revealResetKey}
                     onEdit={() => openEditModal(card)}
                   />
                 ))}

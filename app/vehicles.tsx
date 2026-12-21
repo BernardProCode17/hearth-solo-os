@@ -9,7 +9,14 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { Badge, EmptyState, InlineError, ScreenHeader, type BadgeTone } from "@/components/ui";
+import {
+  EmptyState,
+  GroupedCard,
+  InlineError,
+  ScreenHeader,
+  StatusDot,
+  type StatusDotTone,
+} from "@/components/ui";
 import { VehicleFormModal } from "@/components/vehicles/VehicleFormModal";
 import { useSafety } from "@/context/SafetyContext";
 import { useVehicles } from "@/context/VehiclesContext";
@@ -29,9 +36,9 @@ import {
 import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type { IsoDate, VehicleRow } from "@/types/contracts";
 
-function getReminderBadgeTone(status: VehicleReminderStatus): BadgeTone {
-  if (status === "overdue") return "error";
-  if (status === "due-soon") return "warning";
+function getReminderDotTone(status: VehicleReminderStatus): StatusDotTone {
+  if (status === "overdue") return "danger";
+  if (status === "due-soon") return "amber";
   return "neutral";
 }
 
@@ -108,7 +115,7 @@ export default function VehiclesScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader
         title="Vehicles"
         backLabel="More"
@@ -173,49 +180,56 @@ export default function VehiclesScreen() {
         ) : (
           <>
             {highlightReminders.length > 0 ? (
-              <View className="mb-4 rounded-2xl border border-border bg-surface p-4">
-                <View className="flex-row items-center justify-between">
-                  <Text className="font-inter-semibold text-base text-text-primary">
-                    Key-date reminders
-                  </Text>
-                  {dueCount > 0 ? (
-                    <Badge label={`${dueCount} due`} tone="warning" />
-                  ) : (
-                    <Badge label="On track" tone="success" />
-                  )}
-                </View>
-                <View className="mt-2 gap-2.5">
-                  {highlightReminders.map((reminder) => (
-                    <View
-                      key={`${reminder.vehicleId}-${reminder.kind}`}
-                      className="flex-row items-center justify-between"
-                    >
-                      <View className="flex-1 pr-2">
-                        <Text
-                          className="font-inter-semibold text-sm text-text-primary"
-                          numberOfLines={1}
-                        >
-                          {reminder.label}
-                        </Text>
-                        <Text
-                          className="font-inter-regular text-xs text-text-secondary"
-                          numberOfLines={1}
-                        >
-                          {reminder.vehicleName}
-                        </Text>
-                      </View>
-                      <Badge
-                        label={getVehicleDateLine(reminder.date, todayIso).daysLabel}
-                        tone={getReminderBadgeTone(reminder.status)}
-                      />
+              <GroupedCard
+                className="mb-4"
+                title="Key-date reminders"
+                right={
+                  <View className="flex-row items-center">
+                    <StatusDot tone={dueCount > 0 ? "amber" : "sage"} size={6} />
+                    <Text className="ml-1.5 font-inter-medium text-xs text-text-secondary">
+                      {dueCount > 0 ? `${dueCount} due` : "On track"}
+                    </Text>
+                  </View>
+                }
+              >
+                {highlightReminders.map((reminder, index) => (
+                  <View
+                    key={`${reminder.vehicleId}-${reminder.kind}`}
+                    className={cn(
+                      "flex-row items-center justify-between px-4 py-2.5",
+                      index > 0 && "border-t border-border",
+                    )}
+                  >
+                    <View className="flex-1 pr-2">
+                      <Text
+                        className="font-inter-medium text-sm text-text-primary"
+                        numberOfLines={1}
+                      >
+                        {reminder.label}
+                      </Text>
+                      <Text
+                        className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+                        numberOfLines={1}
+                      >
+                        {reminder.vehicleName}
+                      </Text>
                     </View>
-                  ))}
-                </View>
-              </View>
+                    <View className="flex-row items-center">
+                      <StatusDot tone={getReminderDotTone(reminder.status)} size={6} />
+                      <Text
+                        style={tabularNums}
+                        className="ml-1.5 font-inter-medium text-xs text-text-secondary"
+                      >
+                        {getVehicleDateLine(reminder.date, todayIso).daysLabel}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+              </GroupedCard>
             ) : null}
 
             <View className="mb-2 flex-row items-center justify-between">
-              <Text className="font-inter-semibold text-base text-text-primary">
+              <Text className="font-inter-semibold text-sm text-text-secondary">
                 Your vehicles
               </Text>
               <Text className="font-inter-regular text-xs text-text-secondary">
@@ -223,52 +237,50 @@ export default function VehiclesScreen() {
               </Text>
             </View>
 
-
             {sortedVehicles.length > 0 ? (
-              <View className="gap-3">
-                {sortedVehicles.map((vehicle) => (
+              <GroupedCard>
+                {sortedVehicles.map((vehicle, index) => (
                   <View
                     key={vehicle.id}
-                    className="rounded-2xl border border-border bg-surface p-4"
+                    className={cn("px-4 py-3", index > 0 && "border-t border-border")}
                   >
-                    <View className="flex-row items-start">
-                      <View className="flex-1">
-                        <View className="flex-row flex-wrap items-center gap-2">
-                          <Text
-                            className="font-inter-semibold text-base text-text-primary"
-                            numberOfLines={1}
-                          >
-                            {vehicle.name}
-                          </Text>
-                          <Badge label={getVehicleTypeLabel(vehicle.vehicle_type)} tone="neutral" />
-                        </View>
-                        {vehicle.make_model ? (
-                          <Text className="mt-0.5 font-inter-regular text-sm text-text-secondary">
-                            {vehicle.make_model}
-                          </Text>
-                        ) : null}
-                        {vehicle.plate_or_serial ? (
-                          <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                            Plate / serial: {vehicle.plate_or_serial}
-                          </Text>
-                        ) : null}
+                    <View className="flex-row items-center">
+                      <View className="flex-1 pr-2">
+                        <Text
+                          className="font-inter-medium text-sm text-text-primary"
+                          numberOfLines={1}
+                        >
+                          {vehicle.name}
+                        </Text>
+                        <Text
+                          className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+                          numberOfLines={1}
+                        >
+                          {[
+                            getVehicleTypeLabel(vehicle.vehicle_type),
+                            vehicle.make_model,
+                            vehicle.plate_or_serial,
+                          ]
+                            .filter((part) => Boolean(part))
+                            .join(" · ")}
+                        </Text>
                       </View>
                       <Pressable
                         onPress={() => openEditModal(vehicle)}
                         accessibilityRole="button"
                         accessibilityLabel={`Edit ${vehicle.name}`}
                         hitSlop={8}
-                        className="ml-2 h-8 w-8 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
+                        className="h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary"
                       >
                         <Ionicons
                           name="pencil-outline"
-                          size={16}
-                          color={hearthTokens.colors.primary}
+                          size={15}
+                          color={hearthTokens.colors.textSecondary}
                         />
                       </Pressable>
                     </View>
 
-                    <View className="mt-3 gap-2 rounded-xl bg-surface-secondary p-3">
+                    <View className="mt-2 gap-1.5 border-t border-border pt-2">
                       {renderDateRow("Insurance renewal", vehicle.insurance_renewal_date, true)}
                       {renderDateRow(
                         "Registration renewal",
@@ -280,13 +292,16 @@ export default function VehiclesScreen() {
                     </View>
 
                     {vehicle.notes ? (
-                      <Text className="mt-3 font-inter-regular text-sm text-text-secondary">
+                      <Text
+                        className="mt-2 font-inter-regular text-xs text-text-secondary"
+                        numberOfLines={2}
+                      >
                         {vehicle.notes}
                       </Text>
                     ) : null}
                   </View>
                 ))}
-              </View>
+              </GroupedCard>
             ) : (
               <EmptyState
                 icon="car-outline"

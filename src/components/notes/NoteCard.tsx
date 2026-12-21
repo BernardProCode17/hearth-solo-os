@@ -1,6 +1,7 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+import { cn } from "@/lib/cn";
 import { getNoteExcerpt, getNoteUpdatedLabel, getNotebookColorHex } from "@/lib/noteRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { IsoDate, NoteRow } from "@/types/contracts";
@@ -16,16 +17,23 @@ export type NoteCardProps = {
   pending: boolean;
   /** Notebook badge shown when the note belongs to a notebook (v1.3.1). */
   notebook?: NoteCardNotebookBadge | null;
+  /** Draw the hairline top divider (false for the first row in a GroupedCard). */
+  divider?: boolean;
   onEdit: () => void;
   onTogglePin: () => void;
 };
 
-/** Notes list card: tap the body to edit; trailing pin toggles pinned state. */
+/**
+ * Notes flat row (v1.5 UI 3): hairline-divided row inside a GroupedCard — pin
+ * marker, title, muted notebook dot + updated meta, excerpt, and a trailing pin
+ * toggle. Tap the body to edit.
+ */
 export function NoteCard({
   note,
   todayIso,
   pending,
   notebook,
+  divider = false,
   onEdit,
   onTogglePin,
 }: NoteCardProps) {
@@ -33,7 +41,7 @@ export function NoteCard({
   const updatedLabel = getNoteUpdatedLabel(note.updated_at, todayIso);
 
   return (
-    <View className="flex-row items-start rounded-2xl border border-border bg-surface p-4">
+    <View className={cn("flex-row items-start px-4 py-3", divider && "border-t border-border")}>
       <Pressable
         onPress={onEdit}
         accessibilityRole="button"
@@ -43,41 +51,40 @@ export function NoteCard({
         <View className="flex-row items-center">
           {note.pinned ? (
             <View className="mr-1.5">
-              <Ionicons name="pin" size={14} color={hearthTokens.colors.primary} />
+              <Ionicons name="pin" size={12} color={hearthTokens.colors.primary} />
             </View>
           ) : null}
-          <Text
-            className="flex-1 font-inter-semibold text-base text-text-primary"
-            numberOfLines={1}
-          >
+          <Text className="flex-1 font-inter-medium text-sm text-text-primary" numberOfLines={1}>
             {note.title}
           </Text>
         </View>
-        {notebook ? (
-          <View className="mt-1.5 flex-row items-center self-start rounded-full border border-border bg-surface-secondary px-2 py-0.5">
-            <View
-              className="mr-1.5 h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: getNotebookColorHex(notebook.color) }}
-            />
-            <Text
-              className="font-inter-medium text-xs text-text-secondary"
-              numberOfLines={1}
-            >
-              {notebook.title}
-            </Text>
-          </View>
-        ) : null}
+        <View className="mt-0.5 flex-row items-center">
+          {notebook ? (
+            <>
+              <View
+                className="mr-1.5 h-2 w-2 rounded-full"
+                style={{ backgroundColor: getNotebookColorHex(notebook.color) }}
+              />
+              <Text
+                className="font-inter-regular text-[11px] text-text-secondary"
+                numberOfLines={1}
+                style={{ maxWidth: 120 }}
+              >
+                {notebook.title}
+              </Text>
+              <Text className="mx-1 font-inter-regular text-[11px] text-text-secondary">·</Text>
+            </>
+          ) : null}
+          <Text className="font-inter-regular text-[11px] text-text-secondary">{updatedLabel}</Text>
+        </View>
         {excerpt ? (
           <Text
-            className="mt-1 font-inter-regular text-sm text-text-secondary"
+            className="mt-1 font-inter-regular text-xs text-text-secondary"
             numberOfLines={2}
           >
             {excerpt}
           </Text>
         ) : null}
-        <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-          {updatedLabel}
-        </Text>
       </Pressable>
 
       <Pressable
@@ -86,14 +93,14 @@ export function NoteCard({
         accessibilityRole="button"
         accessibilityLabel={note.pinned ? `Unpin ${note.title}` : `Pin ${note.title}`}
         hitSlop={8}
-        className="ml-3 h-8 w-8 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
+        className="ml-2 h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary"
       >
         {pending ? (
           <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
         ) : (
           <Ionicons
             name={note.pinned ? "pin" : "pin-outline"}
-            size={16}
+            size={15}
             color={
               note.pinned ? hearthTokens.colors.primary : hearthTokens.colors.textSecondary
             }

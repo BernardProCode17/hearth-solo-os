@@ -14,7 +14,7 @@ import { router } from "expo-router";
 
 import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
 import { DocumentCard } from "@/components/vault/DocumentCard";
-import { EmptyState, InlineError, ScreenHeader } from "@/components/ui";
+import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
 import { useDocuments } from "@/context/DocumentsContext";
 import { goBackOr } from "@/lib/navigation";
 import { getLocalTodayIso } from "@/lib/taskRules";
@@ -77,7 +77,7 @@ export default function VaultScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader
         title="Vault"
         backLabel="More"
@@ -157,8 +157,8 @@ export default function VaultScreen() {
             <ActivityIndicator color={hearthTokens.colors.primary} />
           </View>
         ) : displayDocuments.length > 0 ? (
-          <View className="mt-3 gap-3">
-            {displayDocuments.map((doc) => (
+          <GroupedCard className="mt-3">
+            {displayDocuments.map((doc, index) => (
               <DocumentCard
                 key={doc.id}
                 document={doc}
@@ -166,6 +166,7 @@ export default function VaultScreen() {
                 pending={pendingIds.includes(doc.id)}
                 opening={openingId === doc.id}
                 confirmDelete={confirmDeleteId === doc.id}
+                divider={index > 0}
                 onOpen={() => {
                   void handleOpen(doc);
                 }}
@@ -174,7 +175,7 @@ export default function VaultScreen() {
                 onConfirmDelete={() => handleDelete(doc)}
               />
             ))}
-          </View>
+          </GroupedCard>
         ) : documents.length === 0 ? (
           <EmptyState
             icon="folder-open-outline"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
 import { JobFormModal } from "@/components/work/JobFormModal";
@@ -110,11 +110,14 @@ export default function WorkScreen() {
     setShiftModalVisible(true);
   }, []);
 
-  // ExIn shortcut ("Log shift") passes ?log=1 → open the Log Shift modal once.
+  // ExIn shortcut ("Log shift") and onboarding ("I have a primary job") pass
+  // ?log=1 → open the Log Shift / Job form exactly once, then clear the param so
+  // re-renders, refreshes, or navigating back never re-trigger the modal.
   useEffect(() => {
     if (logParam !== "1" || autoLogHandled.current) return;
     if (loading) return;
     autoLogHandled.current = true;
+    router.setParams({ log: "" });
     if (activeJobs.length > 0) {
       setEditingShift(null);
       setShiftModalVisible(true);

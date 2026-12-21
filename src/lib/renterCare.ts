@@ -75,6 +75,7 @@ export async function updateMaintenanceRequest(
   if (patch.scheduled_date !== undefined) update.scheduled_date = patch.scheduled_date;
   if (patch.resolved_date !== undefined) update.resolved_date = patch.resolved_date;
   if (patch.cost_estimate !== undefined) update.cost_estimate = patch.cost_estimate;
+  if (patch.photo_paths !== undefined) update.photo_paths = patch.photo_paths;
 
   if (Object.keys(update).length === 0) {
     throw new Error("Nothing to update for this maintenance request.");
@@ -93,17 +94,22 @@ export async function updateMaintenanceRequest(
   return data;
 }
 
-export async function deleteMaintenanceRequest(userId: string, requestId: string): Promise<void> {
+export async function deleteMaintenanceRequest(
+  userId: string,
+  requestId: string,
+): Promise<{ photo_paths: string[] }> {
   const { data, error } = await supabase
     .from("maintenance_requests")
     .delete()
     .eq("id", requestId)
     .eq("user_id", userId)
-    .select("id")
+    .select("id, photo_paths")
     .maybeSingle();
 
   if (error) throw error;
   if (!data) throw new Error("Maintenance request not found or already deleted.");
+  const paths = (data as { photo_paths?: string[] | null }).photo_paths ?? [];
+  return { photo_paths: paths.filter((path) => path.trim().length > 0) };
 }
 
 /** All lease profiles for a user (active + historical), newest lease first. */

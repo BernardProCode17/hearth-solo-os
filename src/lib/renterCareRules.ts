@@ -3,6 +3,7 @@ import { isLikelyEmail } from "@/lib/profileRules";
 import { parseCurrencyInput, parseIsoDateInput, parseWholeNumberInput } from "@/lib/quickCreateRules";
 import { escapeHtml } from "@/lib/safetyRules";
 import { formatShortDate, getLocalTodayIso } from "@/lib/taskRules";
+import { MAX_MAINTENANCE_PHOTOS } from "@/lib/vaultRules";
 import type {
   ConditionLogType,
   ConditionRating,
@@ -149,6 +150,8 @@ export interface MaintenanceRequestLike {
   scheduled_date: IsoDate | null;
   resolved_date: IsoDate | null;
   cost_estimate: number | null;
+  /** Private vault photo object paths (migration 016; optional on older rows). */
+  photo_paths?: string[] | null;
   created_at?: IsoTimestamp;
 }
 
@@ -164,6 +167,8 @@ export interface MaintenanceDraftInput {
   scheduledDate: string;
   resolvedDate: string;
   costEstimate: string;
+  /** Existing + newly uploaded vault object paths (max 6). */
+  photoPaths: string[];
 }
 
 export interface MaintenancePayload {
@@ -178,6 +183,7 @@ export interface MaintenancePayload {
   scheduled_date: IsoDate | null;
   resolved_date: IsoDate | null;
   cost_estimate: number | null;
+  photo_paths: string[];
 }
 
 export function buildNewMaintenanceDraft(
@@ -195,6 +201,7 @@ export function buildNewMaintenanceDraft(
     scheduledDate: "",
     resolvedDate: "",
     costEstimate: "",
+    photoPaths: [],
   };
 }
 
@@ -215,6 +222,7 @@ export function buildMaintenanceDraft(
     scheduledDate: row.scheduled_date ?? "",
     resolvedDate: row.resolved_date ?? "",
     costEstimate: row.cost_estimate != null ? String(row.cost_estimate) : "",
+    photoPaths: (row.photo_paths ?? []).filter((path) => path.trim().length > 0),
   };
 }
 
@@ -251,6 +259,13 @@ export function validateMaintenanceDraft(
   // Marking a request resolved without a date stamps today.
   const resolvedDate = resolved.value ?? (draft.status === "resolved" ? todayIso : null);
 
+  const photoPaths = (draft.photoPaths ?? [])
+    .map((path) => path.trim())
+    .filter((path) => path.length > 0);
+  if (photoPaths.length > MAX_MAINTENANCE_PHOTOS) {
+    return { ok: false, error: `Keep up to ${MAX_MAINTENANCE_PHOTOS} photos per request.` };
+  }
+
   return {
     ok: true,
     payload: {
@@ -265,6 +280,7 @@ export function validateMaintenanceDraft(
       scheduled_date: scheduled.value,
       resolved_date: resolvedDate,
       cost_estimate: cost.value,
+      photo_paths: photoPaths,
     },
   };
 }

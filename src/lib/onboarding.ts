@@ -6,10 +6,11 @@ import {
 } from "@/lib/onboardingSeedPlan";
 import type {
   OnboardingPreferencesPayload,
+  OnboardingProfilePatch,
   OnboardingTransportPayload,
 } from "@/lib/onboardingRules";
 import { buildHomeProfilePatch, type HomePreferencesPatch } from "@/lib/settingsRules";
-import type { HomeProfileRow } from "@/types/contracts";
+import type { HomeProfileRow, ProfileUpdate } from "@/types/contracts";
 
 /**
  * Onboarding data access: persist `home_profile` and run the idempotent
@@ -119,6 +120,12 @@ export interface CompleteOnboardingOptions {
    * `profiles.transport_types` (migration 014). Omitted → profiles untouched.
    */
   transport?: OnboardingTransportPayload;
+  /**
+   * v1.5 UI 3 — existing `profiles` columns from the five-step wizard
+   * (first name → full_name, address fields, region, current_funds). Written in
+   * the same row-verified `profiles` update as transport.
+   */
+  profilePatch?: OnboardingProfilePatch;
 }
 
 /**
@@ -157,19 +164,34 @@ export async function completeOnboarding(
 
   if (profileError) throw profileError;
 
+  const profileUpdate: ProfileUpdate = {};
   if (options.transport) {
     const hasTransport = Boolean(options.transport.has_transport);
-    const transportTypes = hasTransport ? options.transport.transport_types : [];
-    const { data: profileUpdated, error: transportError } = await supabase
+    profileUpdate.has_transport = hasTransport;
+    profileUpdate.transport_types = hasTransport ? options.transport.transport_types : [];
+  }
+  if (options.profilePatch) {
+    const patch = options.profilePatch;
+    if (patch.full_name !== undefined) profileUpdate.full_name = patch.full_name;
+    if (patch.address !== undefined) profileUpdate.address = patch.address;
+    if (patch.address_unit !== undefined) profileUpdate.address_unit = patch.address_unit;
+    if (patch.city_label !== undefined) profileUpdate.city_label = patch.city_label;
+    if (patch.region_code !== undefined) profileUpdate.region_code = patch.region_code;
+    if (patch.country_code !== undefined) profileUpdate.country_code = patch.country_code;
+    if (patch.current_funds !== undefined) profileUpdate.current_funds = patch.current_funds;
+  }
+
+  if (Object.keys(profileUpdate).length > 0) {
+    const { data: profileUpdated, error: profileUpdateError } = await supabase
       .from("profiles")
-      .update({ has_transport: hasTransport, transport_types: transportTypes })
+      .update(profileUpdate)
       .eq("user_id", userId)
       .select("user_id, has_transport")
       .maybeSingle();
 
-    if (transportError) throw transportError;
+    if (profileUpdateError) throw profileUpdateError;
     if (!profileUpdated) {
-      throw new Error("Your home setup was saved but your transport answer could not be saved.");
+      throw new Error("Your home setup was saved but your profile details could not be saved.");
     }
   }
 

@@ -32,6 +32,7 @@ import {
 } from "@/lib/renterCare";
 import { getRenterCareErrorMessage } from "@/lib/renterCareRules";
 import { removeVaultFile } from "@/lib/vaultStorage";
+import { invalidateSignedUrl } from "@/lib/signedUrlCache";
 import type {
   ConditionLogRow,
   LeaseProfileRow,
@@ -201,7 +202,12 @@ export function RenterCareProvider({ children }: { children: ReactNode }) {
       if (!user) throw new Error("Sign in to manage maintenance requests.");
       setActionError(null);
       try {
-        await deleteMaintenanceRequestRequest(user.id, requestId);
+        const deleted = await deleteMaintenanceRequestRequest(user.id, requestId);
+        // Row-first cleanup: remove the request's private vault photos best-effort.
+        for (const path of deleted.photo_paths) {
+          invalidateSignedUrl(path);
+          void removeVaultFile(path).catch(() => undefined);
+        }
         setRequests((current) => current.filter((row) => row.id !== requestId));
       } catch (mutationError) {
         const message = getRenterCareErrorMessage(mutationError);

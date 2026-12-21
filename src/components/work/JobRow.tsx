@@ -96,34 +96,32 @@ export function JobRow({
       ) : null}
 
       <View className="mt-1.5 flex-row items-center justify-between">
-        <Text
-          className="flex-1 pr-2 font-inter-regular text-[11px] text-text-secondary"
-          numberOfLines={2}
-        >
+        <Text className="flex-1 pr-2 font-inter-regular text-[11px] text-text-secondary" numberOfLines={2}>
           {taxCaption}
         </Text>
-        <View className="flex-row items-center gap-4">
-          <Pressable
-            onPress={onEdit}
-            accessibilityRole="button"
-            accessibilityLabel={`Edit ${job.name}`}
-            hitSlop={6}
-            className="active:opacity-70"
-          >
-            <Text className="font-inter-semibold text-xs text-primary">Edit</Text>
-          </Pressable>
-          <Pressable
-            onPress={onToggleActive}
-            accessibilityRole="button"
-            accessibilityLabel={job.is_active ? `Archive ${job.name}` : `Restore ${job.name}`}
-            hitSlop={6}
-            className="active:opacity-70"
-          >
-            <Text className="font-inter-semibold text-xs text-text-secondary">
-              {job.is_active ? "Archive" : "Restore"}
-            </Text>
-          </Pressable>
-        </View>
+      </View>
+
+      <View className="mt-1.5 flex-row items-center justify-end gap-5">
+        <Pressable
+          onPress={onEdit}
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${job.name}`}
+          hitSlop={6}
+          className="active:opacity-70"
+        >
+          <Text className="font-inter-semibold text-xs text-primary">Edit</Text>
+        </Pressable>
+        <Pressable
+          onPress={onToggleActive}
+          accessibilityRole="button"
+          accessibilityLabel={job.is_active ? `Archive ${job.name}` : `Restore ${job.name}`}
+          hitSlop={6}
+          className="active:opacity-70"
+        >
+          <Text className="font-inter-semibold text-xs text-text-secondary">
+            {job.is_active ? "Archive" : "Restore"}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );

@@ -23,7 +23,7 @@ import {
   type EnergyFilter,
   type PlanSegment,
 } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type { TaskRow as TaskRowData } from "@/types/contracts";
 
 const SEGMENT_OPTIONS: { value: PlanSegment; label: string }[] = [
@@ -154,32 +154,38 @@ export function PlanTasksView() {
       }
     >
       <View className="flex-row items-center justify-between">
-        <View className="flex-1 flex-row items-center gap-5">
-          {segmentOptions.map((option) => {
+        <View className="flex-1 flex-row flex-wrap items-center">
+          {segmentOptions.map((option, index) => {
             const selected = option.value === segment;
             return (
-              <Pressable
-                key={option.value}
-                onPress={() => setSegment(option.value)}
-                accessibilityRole="tab"
-                accessibilityLabel={`${option.label}, ${option.count} ${option.count === 1 ? "task" : "tasks"}`}
-                accessibilityState={{ selected }}
-                hitSlop={6}
-                className={cn(
-                  "border-b-2 pb-1.5 active:opacity-70",
-                  selected ? "border-primary" : "border-transparent",
-                )}
-              >
-                <Text
+              <View key={option.value} className="flex-row items-center">
+                {index > 0 ? (
+                  <Text className="mx-2 font-inter-regular text-sm text-text-secondary">·</Text>
+                ) : null}
+                <Pressable
+                  onPress={() => setSegment(option.value)}
+                  accessibilityRole="tab"
+                  accessibilityLabel={`${option.label}, ${option.count} ${option.count === 1 ? "task" : "tasks"}`}
+                  accessibilityState={{ selected }}
+                  hitSlop={6}
                   className={cn(
-                    "font-inter-semibold text-sm",
-                    selected ? "text-primary" : "text-text-secondary",
+                    "border-b-2 pb-1 active:opacity-70",
+                    selected ? "border-primary" : "border-transparent",
                   )}
                 >
-                  {option.label}
-                  <Text className="font-inter-regular text-xs"> {option.count}</Text>
-                </Text>
-              </Pressable>
+                  <Text
+                    className={cn(
+                      "font-inter-semibold text-sm",
+                      selected ? "text-primary" : "text-text-secondary",
+                    )}
+                  >
+                    {option.label}{" "}
+                    <Text style={tabularNums} className="font-inter-medium text-[13px]">
+                      {option.count}
+                    </Text>
+                  </Text>
+                </Pressable>
+              </View>
             );
           })}
         </View>

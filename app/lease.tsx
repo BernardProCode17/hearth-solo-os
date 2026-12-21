@@ -14,13 +14,15 @@ import { ConditionLogFormModal } from "@/components/renter/ConditionLogFormModal
 import { ConditionPhotoThumb } from "@/components/renter/ConditionPhotoThumb";
 import { LeaseFormModal } from "@/components/renter/LeaseFormModal";
 import {
-  Badge,
   Card,
   EmptyState,
+  GroupedCard,
   InlineError,
+  ListRow,
   ScreenHeader,
   SegmentedControl,
-  type BadgeTone,
+  StatusDot,
+  type StatusDotTone,
 } from "@/components/ui";
 import { useRenterCare } from "@/context/RenterCareContext";
 import { cn } from "@/lib/cn";
@@ -50,11 +52,11 @@ import type {
   LeaseProfileRow,
 } from "@/types/contracts";
 
-const RATING_TONE: Record<ConditionRating, BadgeTone> = {
-  excellent: "success",
-  good: "primary",
-  fair: "warning",
-  damaged: "error",
+const RATING_TONE: Record<ConditionRating, StatusDotTone> = {
+  excellent: "sage",
+  good: "sage",
+  fair: "amber",
+  damaged: "danger",
 };
 
 /**
@@ -221,7 +223,7 @@ export default function LeaseScreen() {
           : "text-text-primary";
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader title="Lease & Condition Log" backLabel="More" onBack={() => goBackOr("/more")} />
 
       <ScrollView
@@ -254,7 +256,9 @@ export default function LeaseScreen() {
         ) : null}
 
         <View className="flex-row items-center justify-between">
-          <Text className="font-inter-bold text-lg text-text-primary">Lease &amp; key dates</Text>
+          <Text className="font-inter-semibold text-sm text-text-secondary">
+            Lease &amp; key dates
+          </Text>
           <Pressable
             onPress={activeLease ? () => openEditLease(activeLease) : openAddLease}
             accessibilityRole="button"
@@ -287,10 +291,12 @@ export default function LeaseScreen() {
                   {formatDate(activeLease.lease_start)} – {formatDate(activeLease.lease_end)}
                 </Text>
               </View>
-              <Badge
-                label={countdown.isExpired ? "Ended" : "Active"}
-                tone={countdown.isExpired ? "neutral" : "success"}
-              />
+              <View className="flex-row items-center">
+                <StatusDot tone={countdown.isExpired ? "neutral" : "sage"} size={7} />
+                <Text className="ml-1.5 font-inter-medium text-xs text-text-secondary">
+                  {countdown.isExpired ? "Ended" : "Active"}
+                </Text>
+              </View>
             </View>
 
             <View className="mt-3 flex-row border-t border-border pt-3">
@@ -341,7 +347,7 @@ export default function LeaseScreen() {
             </View>
 
             {activeLease.landlord_name || activeLease.landlord_phone || activeLease.landlord_email ? (
-              <View className="mt-3 rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
+              <View className="mt-3 border-t border-border pt-2.5">
                 <Text className="font-inter-medium text-xs text-text-secondary">
                   Landlord contact
                 </Text>
@@ -416,42 +422,31 @@ export default function LeaseScreen() {
 
         {historicalLeases.length > 0 ? (
           <>
-            <Text className="mt-5 font-inter-semibold text-sm text-text-secondary">
+            <Text className="mb-2 mt-5 font-inter-semibold text-sm text-text-secondary">
               Lease history
             </Text>
-            <View className="mt-2 gap-2">
-              {historicalLeases.map((lease) => (
-                <Card
+            <GroupedCard>
+              {historicalLeases.map((lease, index) => (
+                <ListRow
                   key={lease.id}
+                  title={lease.property_label ?? "Lease"}
+                  subtitle={`${formatDate(lease.lease_start)} – ${formatDate(lease.lease_end)}${
+                    lease.deposit_amount != null
+                      ? ` · Deposit ${formatCAD(lease.deposit_amount)}`
+                      : ""
+                  }`}
+                  divider={index > 0}
+                  showChevron
                   onPress={() => openEditLease(lease)}
                   accessibilityLabel={`Edit lease ${lease.property_label ?? ""}`}
-                >
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-1 pr-2">
-                      <Text className="font-inter-medium text-sm text-text-primary">
-                        {lease.property_label ?? "Lease"}
-                      </Text>
-                      <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                        {formatDate(lease.lease_start)} – {formatDate(lease.lease_end)}
-                        {lease.deposit_amount != null
-                          ? ` · Deposit ${formatCAD(lease.deposit_amount)}`
-                          : ""}
-                      </Text>
-                    </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={16}
-                      color={hearthTokens.colors.textSecondary}
-                    />
-                  </View>
-                </Card>
+                />
               ))}
-            </View>
+            </GroupedCard>
           </>
         ) : null}
 
         <View className="mt-6 flex-row items-center justify-between">
-          <Text className="font-inter-bold text-lg text-text-primary">Condition log</Text>
+          <Text className="font-inter-semibold text-sm text-text-secondary">Condition log</Text>
           <Pressable
             onPress={openAddLog}
             accessibilityRole="button"
@@ -520,12 +515,15 @@ export default function LeaseScreen() {
                     <View className="flex-row items-start justify-between">
                       <View className="flex-1 pr-2">
                         <View className="flex-row flex-wrap items-center gap-1.5">
-                          <Badge
-                            label={getConditionRatingLabel(entry.condition_rating)}
+                          <StatusDot
                             tone={RATING_TONE[entry.condition_rating]}
+                            size={7}
                           />
+                          <Text className="font-inter-medium text-xs text-text-primary">
+                            {getConditionRatingLabel(entry.condition_rating)}
+                          </Text>
                           <Text className="font-inter-regular text-xs text-text-secondary">
-                            {formatDate(entry.logged_date)}
+                            · {formatDate(entry.logged_date)}
                           </Text>
                         </View>
                         {entry.notes ? (

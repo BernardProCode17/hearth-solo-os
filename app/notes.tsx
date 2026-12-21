@@ -17,7 +17,7 @@ import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHead
 import { NoteCard } from "@/components/notes/NoteCard";
 import { NoteEditorCard } from "@/components/notes/NoteEditorCard";
 import { NotebookFormModal } from "@/components/notes/NotebookFormModal";
-import { EmptyState, InlineError, ScreenHeader } from "@/components/ui";
+import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
 import { useNotes } from "@/context/NotesContext";
 import { cn } from "@/lib/cn";
 import { goBackOr } from "@/lib/navigation";
@@ -115,7 +115,7 @@ export default function NotesScreen() {
     });
   };
 
-  const renderNoteItem = (note: NoteRow, showNotebookBadge: boolean) => {
+  const renderNoteItem = (note: NoteRow, showNotebookBadge: boolean, divider: boolean) => {
     if (editingId === note.id) {
       return (
         <NoteEditorCard
@@ -134,6 +134,7 @@ export default function NotesScreen() {
         todayIso={todayIso}
         pending={pinPendingIds.includes(note.id)}
         notebook={notebook ? { title: notebook.title, color: notebook.color } : null}
+        divider={divider}
         onEdit={() => setEditingId(note.id)}
         onTogglePin={() => handleTogglePin(note)}
       />
@@ -141,7 +142,7 @@ export default function NotesScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader
         title="Notes"
         backLabel="More"
@@ -235,9 +236,9 @@ export default function NotesScreen() {
             </View>
           ) : searching ? (
             displayNotes.length > 0 ? (
-              <View className="mt-3 gap-3">
-                {displayNotes.map((note) => renderNoteItem(note, true))}
-              </View>
+              <GroupedCard className="mt-3">
+                {displayNotes.map((note, index) => renderNoteItem(note, true, index > 0))}
+              </GroupedCard>
             ) : (
               <EmptyState
                 icon="search-outline"
@@ -384,9 +385,9 @@ export default function NotesScreen() {
                   </View>
 
                   {selectedGroup.notes.length > 0 ? (
-                    <View className="mt-3 gap-3">
-                      {selectedGroup.notes.map((note) => renderNoteItem(note, false))}
-                    </View>
+                    <GroupedCard className="mt-3">
+                      {selectedGroup.notes.map((note, index) => renderNoteItem(note, false, index > 0))}
+                    </GroupedCard>
                   ) : (
                     <EmptyState
                       icon="document-text-outline"
@@ -409,9 +410,11 @@ export default function NotesScreen() {
                     </Text>
                   </View>
                   {grouping.singleNotes.length > 0 ? (
-                    <View className="mt-2 gap-3">
-                      {grouping.singleNotes.map((note) => renderNoteItem(note, false))}
-                    </View>
+                    <GroupedCard className="mt-2">
+                      {grouping.singleNotes.map((note, index) =>
+                        renderNoteItem(note, false, index > 0),
+                      )}
+                    </GroupedCard>
                   ) : (
                     <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
                       No single notes — tap a notebook above to open it.

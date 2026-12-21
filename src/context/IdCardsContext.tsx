@@ -20,6 +20,7 @@ import {
   type IdCardUpdateInput,
 } from "@/lib/idCards";
 import { removeVaultFile } from "@/lib/vaultStorage";
+import { invalidateSignedUrl } from "@/lib/signedUrlCache";
 import type { IdCardRow } from "@/types/contracts";
 
 export interface IdCardsContextValue {
@@ -140,6 +141,7 @@ export function IdCardsProvider({ children }: { children: ReactNode }) {
         for (const field of ["front_photo_path", "back_photo_path"] as const) {
           const oldPath = previous?.[field] ?? null;
           if (oldPath && patch[field] !== undefined && patch[field] !== oldPath) {
+            invalidateSignedUrl(oldPath);
             void removeVaultFile(oldPath).catch(() => undefined);
           }
         }
@@ -161,9 +163,11 @@ export function IdCardsProvider({ children }: { children: ReactNode }) {
         const deleted = await deleteIdCardRequest(user.id, cardId);
         setCards((current) => current.filter((card) => card.id !== cardId));
         if (deleted.front_photo_path) {
+          invalidateSignedUrl(deleted.front_photo_path);
           void removeVaultFile(deleted.front_photo_path).catch(() => undefined);
         }
         if (deleted.back_photo_path) {
+          invalidateSignedUrl(deleted.back_photo_path);
           void removeVaultFile(deleted.back_photo_path).catch(() => undefined);
         }
       } catch (mutationError) {

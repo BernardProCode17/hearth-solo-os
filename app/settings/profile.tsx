@@ -35,6 +35,7 @@ import {
   type AvatarFileInput,
   type ProfileUpdateInput,
 } from "@/lib/profile";
+import { invalidateSignedUrl } from "@/lib/signedUrlCache";
 import {
   AVATAR_MAX_BYTES,
   buildProfileDraft,
@@ -94,6 +95,7 @@ export default function ProfileScreen() {
   const [savingTransport, setSavingTransport] = useState(false);
   const [transportError, setTransportError] = useState<string | null>(null);
   const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
+  const [avatarLoadError, setAvatarLoadError] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const signedIn = user !== null;
@@ -254,6 +256,7 @@ export default function ProfileScreen() {
       let nextAvatarPath: string | null | undefined;
       if (avatarFile) {
         uploadedPath = await uploadAvatar(user.id, avatarFile);
+        invalidateSignedUrl(uploadedPath);
         nextAvatarPath = uploadedPath;
       } else if (avatarRemoved) {
         nextAvatarPath = null;
@@ -268,6 +271,7 @@ export default function ProfileScreen() {
         previousAvatar !== updated.avatar_url &&
         !isExternalAvatarUrl(previousAvatar)
       ) {
+        invalidateSignedUrl(previousAvatar);
         try {
           await removeAvatarFile(previousAvatar);
         } catch {
@@ -278,12 +282,14 @@ export default function ProfileScreen() {
       if (nextAvatarPath !== undefined) {
         setAvatarFile(null);
         setAvatarRemoved(false);
+        setAvatarLoadError(false);
         setAvatarRefreshKey((key) => key + 1);
       }
       setDraft(buildProfileDraft(updated, fallbackEmail));
       setSavedNotice(true);
     } catch (saveError) {
       if (uploadedPath) {
+        invalidateSignedUrl(uploadedPath);
         try {
           await removeAvatarFile(uploadedPath);
         } catch {
@@ -297,7 +303,7 @@ export default function ProfileScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader title="Profile" backLabel="Settings" onBack={() => goBackOr("/settings")} />
       <ScrollView
         className="flex-1"
@@ -353,7 +359,13 @@ export default function ProfileScreen() {
                   email={draft.email || fallbackEmail}
                   size={92}
                   refreshKey={avatarRefreshKey}
+                  onLoadError={() => setAvatarLoadError(true)}
                 />
+                {avatarLoadError && avatarPath && !avatarFile ? (
+                  <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+                    Couldn&apos;t load your photo — showing initials.
+                  </Text>
+                ) : null}
                 <View className="mt-3 flex-row gap-2">
                   <Pressable
                     onPress={() => void handlePickPhoto()}

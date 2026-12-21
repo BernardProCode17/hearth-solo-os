@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { getVaultSignedUrl } from "@/lib/vaultStorage";
+import { getCachedVaultSignedUrl } from "@/lib/signedUrlCache";
 import { hearthTokens } from "@/theme/tokens";
 
 export type IdPhotoThumbProps = {
@@ -35,7 +35,7 @@ export function IdPhotoThumb({ filePath, sideLabel, width, height }: IdPhotoThum
     let active = true;
     setUrl(null);
     setFailed(false);
-    getVaultSignedUrl(filePath, 300)
+    getCachedVaultSignedUrl(filePath, 300)
       .then((signed) => {
         if (active) setUrl(signed);
       })
@@ -72,6 +72,7 @@ export function IdPhotoThumb({ filePath, sideLabel, width, height }: IdPhotoThum
           style={sizeStyle}
           resizeMode="cover"
           accessibilityLabel={`ID ${sideLabel} scan`}
+          onError={() => setFailed(true)}
         />
       ) : failed ? (
         <Text className="px-2 text-center font-inter-regular text-[10px] text-text-secondary">

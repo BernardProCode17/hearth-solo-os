@@ -41,7 +41,7 @@ export default function SafetyScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader
         title="Safety & ICE Card"
         backLabel="More"

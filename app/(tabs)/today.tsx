@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 
 import { EnergyFilterBar } from "@/components/tasks/EnergyFilterBar";
 import { TaskRow } from "@/components/tasks/TaskRow";
@@ -89,7 +89,15 @@ export default function TodayScreen() {
   const { profile: safetyProfile } = useSafety();
 
   const [energyFilter, setEnergyFilter] = useState<EnergyFilter>("all");
+  const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
   const todayIso = getLocalTodayIso();
+
+  // Refresh the 1-hour avatar signed URL when Today gains focus (e.g. back from Profile).
+  useFocusEffect(
+    useCallback(() => {
+      setAvatarRefreshKey((key) => key + 1);
+    }, []),
+  );
 
   const greeting = getGreetingWithName(
     getTimeOfDayGreeting(),
@@ -214,6 +222,7 @@ export default function TodayScreen() {
   const loadError = error ?? budgetError;
 
   const handleRefresh = () => {
+    setAvatarRefreshKey((key) => key + 1);
     void Promise.all([
       refresh(),
       refreshBudget(),
@@ -237,6 +246,10 @@ export default function TodayScreen() {
         dateMicroLabel={dateMicroLabel}
         greeting={greeting}
         initials={initials}
+        avatarPath={safetyProfile?.avatar_url ?? null}
+        name={safetyProfile?.full_name ?? null}
+        email={user?.email ?? null}
+        avatarRefreshKey={avatarRefreshKey}
         onPressAvatar={() => router.push("/settings/profile")}
       />
 

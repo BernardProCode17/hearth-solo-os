@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+  Image,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -9,11 +10,14 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { QuickSaveButton, QuickTextField } from "@/components/quick-create/FormControls";
+import { MaintenancePhotoThumb } from "@/components/renter/MaintenancePhotoThumb";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
 import {
   buildMaintenanceDraft,
@@ -24,6 +28,9 @@ import {
   type MaintenanceDraftInput,
   type MaintenancePayload,
 } from "@/lib/renterCareRules";
+import { invalidateSignedUrl } from "@/lib/signedUrlCache";
+import { MAX_MAINTENANCE_PHOTOS, validateVaultFile } from "@/lib/vaultRules";
+import { removeVaultFile, removeVaultFiles, uploadVaultFile } from "@/lib/vaultStorage";
 import { hearthTokens } from "@/theme/tokens";
 import type { IsoDate, MaintenanceRequestRow } from "@/types/contracts";
 
@@ -31,6 +38,13 @@ const CATEGORY_OPTIONS: { value: MaintenanceDraftInput["category"]; label: strin
   { value: "", label: "None" },
   ...MAINTENANCE_CATEGORY_OPTIONS,
 ];
+
+type PickedPhoto = {
+  uri: string;
+  name: string;
+  mimeType: string | null;
+  size: number | null;
+};
 
 export type MaintenanceRequestFormModalProps = {
   visible: boolean;
@@ -42,7 +56,13 @@ export type MaintenanceRequestFormModalProps = {
   onDelete?: (request: MaintenanceRequestRow) => Promise<void>;
 };
 
-/** Add / Edit maintenance request bottom-sheet modal (More → Maintenance). */
+/**
+ * Add / Edit maintenance request bottom-sheet modal (More → Maintenance,
+ * v1.5 UI 3): existing fields plus up to 6 photos stored ONLY in the private
+ * `vault` bucket under `<uid>/maintenance/` (6-MIME / 20 MB allowlist, signed
+ * URLs only). New photos upload on save (compensated on failure); photos
+ * removed while editing are deleted best-effort after the row update succeeds.
+ */
 export function MaintenanceRequestFormModal({
   visible,
   request,
@@ -52,9 +72,12 @@ export function MaintenanceRequestFormModal({
   onDelete,
 }: MaintenanceRequestFormModalProps) {
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const [draft, setDraft] = useState<MaintenanceDraftInput>(() =>
     buildMaintenanceDraft(request, todayIso),
   );
+  const [pickedPhotos, setPickedPhotos] = useState<PickedPhoto[]>([]);
+  const [removedPaths, setRemovedPaths] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -63,6 +86,8 @@ export function MaintenanceRequestFormModal({
   useEffect(() => {
     if (!visible) return;
     setDraft(buildMaintenanceDraft(request, todayIso));
+    setPickedPhotos([]);
+    setRemovedPaths([]);
     setError(null);
     setSaving(false);
     setDeleting(false);
@@ -78,20 +103,112 @@ export function MaintenanceRequestFormModal({
   };
 
   const busy = saving || deleting;
+  const keptPaths = draft.photoPaths.filter((path) => !removedPaths.includes(path));
+  const totalPhotos = keptPaths.length + pickedPhotos.length;
+
+  const handlePickPhotos = async () => {
+    if (busy) return;
+    setError(null);
+    const remaining = MAX_MAINTENANCE_PHOTOS - totalPhotos;
+    if (remaining <= 0) {
+      setError(`Keep up to ${MAX_MAINTENANCE_PHOTOS} photos per request.`);
+      return;
+    }
+    try {
+      if (Platform.OS !== "web") {
+        const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        if (!permission.granted) {
+          setError("Allow photo access in your device settings to attach maintenance photos.");
+          return;
+        }
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.7,
+        allowsMultipleSelection: true,
+        selectionLimit: remaining,
+      });
+      if (result.canceled) return;
+      const next: PickedPhoto[] = [];
+      let rejected: string | null = null;
+      for (const asset of result.assets) {
+        const mimeType = asset.mimeType ?? "image/jpeg";
+        const check = validateVaultFile({ mimeType, size: asset.fileSize ?? null });
+        if (!check.ok) {
+          rejected = rejected ?? check.error;
+          continue;
+        }
+        const extension =
+          check.mimeType === "image/png"
+            ? "png"
+            : check.mimeType === "image/webp"
+              ? "webp"
+              : check.mimeType.includes("heic") || check.mimeType.includes("heif")
+                ? "heic"
+                : "jpg";
+        next.push({
+          uri: asset.uri,
+          name: asset.fileName ?? `maintenance-photo-${Date.now()}.${extension}`,
+          mimeType: check.mimeType,
+          size: asset.fileSize ?? null,
+        });
+      }
+      if (next.length > 0) {
+        setPickedPhotos((current) => [...current, ...next].slice(0, MAX_MAINTENANCE_PHOTOS));
+      }
+      if (rejected) setError(rejected);
+    } catch {
+      setError("Could not open your photo library. Please try again.");
+    }
+  };
+
+  const handleRemoveExisting = (path: string) => {
+    if (busy) return;
+    setRemovedPaths((current) => (current.includes(path) ? current : [...current, path]));
+    setError(null);
+  };
+
+  const handleRemovePicked = (index: number) => {
+    if (busy) return;
+    setPickedPhotos((current) => current.filter((_, currentIndex) => currentIndex !== index));
+    setError(null);
+  };
 
   const handleSubmit = async () => {
     if (busy) return;
-    const validated = validateMaintenanceDraft(draft, todayIso);
+    if (totalPhotos > MAX_MAINTENANCE_PHOTOS) {
+      setError(`Keep up to ${MAX_MAINTENANCE_PHOTOS} photos per request.`);
+      return;
+    }
+    const validated = validateMaintenanceDraft({ ...draft, photoPaths: keptPaths }, todayIso);
     if (!validated.ok) {
       setError(validated.error);
       return;
     }
     setSaving(true);
     setError(null);
+    const uploadedPaths: string[] = [];
     try {
-      await onSubmit(validated.payload, request?.id ?? null);
+      if (pickedPhotos.length > 0) {
+        if (!user) throw new Error("Sign in to upload maintenance photos.");
+        for (const photo of pickedPhotos) {
+          const uploaded = await uploadVaultFile(user.id, photo, { folder: "maintenance" });
+          uploadedPaths.push(uploaded.storage_path);
+        }
+      }
+      const payload: MaintenancePayload = {
+        ...validated.payload,
+        photo_paths: [...keptPaths, ...uploadedPaths],
+      };
+      await onSubmit(payload, request?.id ?? null);
+      // Photos removed while editing: delete best-effort after the row saved.
+      for (const path of removedPaths) {
+        invalidateSignedUrl(path);
+        void removeVaultFile(path).catch(() => undefined);
+      }
       onClose();
     } catch (submitError) {
+      if (uploadedPaths.length > 0) void removeVaultFiles(uploadedPaths).catch(() => undefined);
       setError(
         submitError instanceof Error ? submitError.message : "Could not save this request.",
       );
@@ -251,6 +368,61 @@ export function MaintenanceRequestFormModal({
               keyboardType="decimal-pad"
               editable={!busy}
             />
+
+            <Text className="mt-4 font-inter-medium text-sm text-text-secondary">
+              Photos (optional)
+            </Text>
+            <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+              Up to {MAX_MAINTENANCE_PHOTOS} photos ({totalPhotos}/{MAX_MAINTENANCE_PHOTOS}) — stored
+              privately in your Vault and shown through short-lived signed links.
+            </Text>
+            {totalPhotos > 0 ? (
+              <View className="mt-2 flex-row flex-wrap gap-3">
+                {keptPaths.map((path) => (
+                  <MaintenancePhotoThumb
+                    key={path}
+                    photoPath={path}
+                    size={72}
+                    onRemove={() => handleRemoveExisting(path)}
+                  />
+                ))}
+                {pickedPhotos.map((photo, index) => (
+                  <View key={`${photo.uri}-${index}`} style={{ width: 72, height: 72 }}>
+                    <Image
+                      source={{ uri: photo.uri }}
+                      style={{ width: 72, height: 72 }}
+                      resizeMode="cover"
+                      className="rounded-xl border border-border"
+                      accessibilityLabel="Selected maintenance photo"
+                    />
+                    <Pressable
+                      onPress={() => handleRemovePicked(index)}
+                      disabled={busy}
+                      accessibilityRole="button"
+                      accessibilityLabel="Remove selected photo"
+                      hitSlop={8}
+                      className="h-6 w-6 items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
+                      style={{ position: "absolute", right: -6, top: -6 }}
+                    >
+                      <Text className="font-inter-bold text-xs text-error">×</Text>
+                    </Pressable>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            <Pressable
+              onPress={() => void handlePickPhotos()}
+              disabled={busy || totalPhotos >= MAX_MAINTENANCE_PHOTOS}
+              accessibilityRole="button"
+              accessibilityLabel="Add maintenance photo"
+              className={cn(
+                "mt-3 flex-row items-center self-start rounded-full border border-primary bg-surface px-3.5 py-1.5 active:opacity-80",
+                (busy || totalPhotos >= MAX_MAINTENANCE_PHOTOS) && "opacity-50",
+              )}
+            >
+              <Ionicons name="image-outline" size={15} color={hearthTokens.colors.primary} />
+              <Text className="ml-1 font-inter-semibold text-sm text-primary">Add photo</Text>
+            </Pressable>
 
             <QuickSaveButton
               label={request ? "Save changes" : "Add request"}

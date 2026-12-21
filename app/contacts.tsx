@@ -12,7 +12,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { ContactCard } from "@/components/contacts/ContactCard";
 import { ContactFormModal } from "@/components/contacts/ContactFormModal";
-import { EmptyState, InlineError, ScreenHeader } from "@/components/ui";
+import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
 import { useContacts } from "@/context/ContactsContext";
 import { cn } from "@/lib/cn";
 import {
@@ -107,7 +107,7 @@ export default function ContactsScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader
         title="Contacts"
         backLabel="More"
@@ -225,17 +225,18 @@ export default function ContactsScreen() {
             <ActivityIndicator color={hearthTokens.colors.primary} />
           </View>
         ) : displayContacts.length > 0 ? (
-          <View className="mt-3 gap-3">
-            {displayContacts.map((contact) => (
+          <GroupedCard className="mt-3">
+            {displayContacts.map((contact, index) => (
               <ContactCard
                 key={contact.id}
                 contact={contact}
                 pending={favoritePendingIds.includes(contact.id)}
+                divider={index > 0}
                 onEdit={() => openEditModal(contact)}
                 onToggleFavorite={() => handleToggleFavorite(contact)}
               />
             ))}
-          </View>
+          </GroupedCard>
         ) : contacts.length === 0 ? (
           <EmptyState
             icon="people-outline"
