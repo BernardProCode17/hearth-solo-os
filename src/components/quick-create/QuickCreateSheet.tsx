@@ -67,11 +67,17 @@ function firstParam(value: string | string[] | undefined): string | undefined {
  */
 export function QuickCreateSheet() {
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ suggest?: string; mode?: string; action?: string }>();
+  const params = useLocalSearchParams<{
+    suggest?: string;
+    mode?: string;
+    action?: string;
+    notebook?: string;
+  }>();
 
   const suggestedAction = resolveQuickActionParam(firstParam(params.suggest));
   const supplyMode = resolveSupplyDocumentModeParam(firstParam(params.mode));
   const directAction = resolveOptionalQuickActionParam(firstParam(params.action));
+  const initialNotebookId = firstParam(params.notebook) ?? null;
   const orderedActions = getOrderedQuickActions(suggestedAction);
 
   const [activeAction, setActiveAction] = useState<QuickCreateActionKey | null>(directAction);
@@ -106,7 +112,7 @@ export function QuickCreateSheet() {
       case "expense_bill":
         return <MoneyQuickForm onSaved={closeSheet} />;
       case "note":
-        return <NoteQuickForm onSaved={closeSheet} />;
+        return <NoteQuickForm onSaved={closeSheet} initialNotebookId={initialNotebookId} />;
       case "supply_document":
         return <SupplyDocumentQuickForm initialMode={supplyMode} onSaved={closeSheet} />;
       case "purchase":

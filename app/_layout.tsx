@@ -25,6 +25,7 @@ import { PurchasesProvider } from "@/context/PurchasesContext";
 import { RenterCareProvider } from "@/context/RenterCareContext";
 import { SafetyProvider } from "@/context/SafetyContext";
 import { TasksProvider } from "@/context/TasksContext";
+import { VehiclesProvider } from "@/context/VehiclesContext";
 import { WorkProvider } from "@/context/WorkContext";
 import { hearthTokens } from "@/theme/tokens";
 
@@ -57,6 +58,7 @@ export default function RootLayout() {
                 <ConsumablesProvider>
                   <DocumentsProvider>
                     <SafetyProvider>
+                      <VehiclesProvider>
                       <RenterCareProvider>
                       <WorkProvider>
                         <PurchasesProvider>
@@ -85,6 +87,7 @@ export default function RootLayout() {
                         </PurchasesProvider>
                       </WorkProvider>
                       </RenterCareProvider>
+                      </VehiclesProvider>
                     </SafetyProvider>
                   </DocumentsProvider>
                 </ConsumablesProvider>

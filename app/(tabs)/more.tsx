@@ -9,6 +9,8 @@ import { useConsumables } from "@/context/ConsumablesContext";
 import { useDocuments } from "@/context/DocumentsContext";
 import { useNotes } from "@/context/NotesContext";
 import { useRenterCare } from "@/context/RenterCareContext";
+import { useSafety } from "@/context/SafetyContext";
+import { useVehicles } from "@/context/VehiclesContext";
 import { useWork } from "@/context/WorkContext";
 import { cn } from "@/lib/cn";
 import {
@@ -18,6 +20,7 @@ import {
 } from "@/lib/renterCareRules";
 import { countLowStock } from "@/lib/supplyRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
+import { countDueVehicleReminders, getVehicleReminders } from "@/lib/vehicleRules";
 import { hearthTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -32,8 +35,9 @@ type MoreLink = {
 };
 
 /**
- * More hub (#11): Supplies, Notes, Vault, Safety & ICE Card with live counts,
- * and the top-right Settings gear → Settings (#12).
+ * More hub (#11): Supplies, Notes, Vault, Safety & ICE card with live counts,
+ * Renter Care rows, and — only when the profile owns transport (v1.3.1) —
+ * a Vehicles row. Top-right Settings gear → Settings (#12).
  */
 export default function MoreScreen() {
   const { consumables } = useConsumables();
@@ -41,6 +45,8 @@ export default function MoreScreen() {
   const { documents } = useDocuments();
   const { jobs } = useWork();
   const { requests: maintenanceRequests, leases } = useRenterCare();
+  const { profile } = useSafety();
+  const { vehicles } = useVehicles();
 
   const lowSupplyCount = countLowStock(consumables);
   const activeJobCount = jobs.filter((job) => job.is_active).length;
@@ -50,6 +56,22 @@ export default function MoreScreen() {
   const activeLease = selectActiveLease(leases, todayIso);
   const leaseDaysLeft = activeLease
     ? buildLeaseCountdown(activeLease, todayIso).daysLeft
+    : null;
+  const hasTransport = profile?.has_transport ?? false;
+  const dueVehicleCount = countDueVehicleReminders(getVehicleReminders(vehicles, todayIso));
+
+  const vehiclesLink: MoreLink | null = hasTransport
+    ? {
+        key: "vehicles",
+        label: "Vehicles",
+        description: "Insurance, registration, and service dates",
+        href: "/vehicles",
+        icon: "car-outline",
+        badge:
+          dueVehicleCount > 0
+            ? { label: `${dueVehicleCount} due`, tone: "warning" }
+            : undefined,
+      }
     : null;
 
   const links: MoreLink[] = [
@@ -90,6 +112,7 @@ export default function MoreScreen() {
             }
           : undefined,
     },
+    ...(vehiclesLink ? [vehiclesLink] : []),
     {
       key: "supplies",
       label: "Supplies",

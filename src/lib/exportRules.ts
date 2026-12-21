@@ -15,6 +15,7 @@ export const EXPORT_TABLE_KEYS = [
   "budget_bills",
   "expenses",
   "notes",
+  "notebooks",
   "consumables",
   "documents",
   "emergency_card",
@@ -25,6 +26,7 @@ export const EXPORT_TABLE_KEYS = [
   "maintenance_requests",
   "lease_profiles",
   "condition_logs",
+  "vehicles",
 ] as const;
 
 export type ExportTableKey = (typeof EXPORT_TABLE_KEYS)[number];

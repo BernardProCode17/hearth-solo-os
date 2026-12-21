@@ -4,7 +4,10 @@ import {
   computeMissingStarterRows,
   type OnboardingSelection,
 } from "@/lib/onboardingSeedPlan";
-import type { OnboardingPreferencesPayload } from "@/lib/onboardingRules";
+import type {
+  OnboardingPreferencesPayload,
+  OnboardingTransportPayload,
+} from "@/lib/onboardingRules";
 import { buildHomeProfilePatch, type HomePreferencesPatch } from "@/lib/settingsRules";
 import type { HomeProfileRow } from "@/types/contracts";
 
@@ -111,6 +114,11 @@ async function seedStarterData(userId: string, selection: OnboardingSelection): 
 export interface CompleteOnboardingOptions {
   /** Set false to skip the starter seeder (replay/testing; existing rows stay untouched). */
   seed?: boolean;
+  /**
+   * Vehicles & transport answer (v1.3.1) written to `profiles.has_transport` /
+   * `profiles.transport_types` (migration 014). Omitted → profiles untouched.
+   */
+  transport?: OnboardingTransportPayload;
 }
 
 /**
@@ -118,7 +126,8 @@ export interface CompleteOnboardingOptions {
  * `onboarding_completed` is set last so a failed seed leaves onboarding
  * re-runnable; every step is safe to retry. Optional `preferences` (Routine +
  * Budget/Quiet Hours steps) are written in the same `home_profile` upsert;
- * values map to existing columns only. Replay mode passes `{ seed: false }`.
+ * values map to existing columns only. `options.transport` writes the
+ * Vehicles & transport answer to `profiles`. Replay mode passes `{ seed: false }`.
  */
 export async function completeOnboarding(
   userId: string,
@@ -147,6 +156,22 @@ export async function completeOnboarding(
   );
 
   if (profileError) throw profileError;
+
+  if (options.transport) {
+    const hasTransport = Boolean(options.transport.has_transport);
+    const transportTypes = hasTransport ? options.transport.transport_types : [];
+    const { data: profileUpdated, error: transportError } = await supabase
+      .from("profiles")
+      .update({ has_transport: hasTransport, transport_types: transportTypes })
+      .eq("user_id", userId)
+      .select("user_id, has_transport")
+      .maybeSingle();
+
+    if (transportError) throw transportError;
+    if (!profileUpdated) {
+      throw new Error("Your home setup was saved but your transport answer could not be saved.");
+    }
+  }
 
   if (options.seed !== false) {
     await seedStarterData(userId, selection);

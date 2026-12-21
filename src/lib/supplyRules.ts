@@ -165,6 +165,85 @@ export function getSupplyCategoryOptions(
     : [...SUPPLY_CATEGORY_OPTIONS, { value: normalized, label: normalized }];
 }
 
+// ------------------------------------------------------------------
+// Optional fill levels (liquids, v1.3.1) — consumables.track_fill_level / fill_level_pct
+// ------------------------------------------------------------------
+
+/** Quick fill-level presets for liquid supplies (e.g. dish soap, detergent, oil). */
+export const FILL_LEVEL_PRESETS: { value: number; label: string }[] = [
+  { value: 100, label: "Full" },
+  { value: 75, label: "75%" },
+  { value: 50, label: "Half" },
+  { value: 25, label: "25%" },
+  { value: 0, label: "Empty" },
+];
+
+/** At or below this percent counts as "low fill" — only when `track_fill_level` is true. */
+export const FILL_LEVEL_LOW_THRESHOLD = 25;
+
+export type FillLevelStatus = "disabled" | "empty" | "low" | "ok";
+
+export interface FillLevelInput {
+  track_fill_level?: boolean | null;
+  fill_level_pct?: number | null;
+}
+
+/**
+ * Fill status for an inventory item. Items without `track_fill_level` are
+ * "disabled" (never show fill bars or low-level cues, so non-liquid items
+ * never get confusing level warnings).
+ */
+export function getFillLevelStatus(item: FillLevelInput): FillLevelStatus {
+  if (!item.track_fill_level) return "disabled";
+  const pct = item.fill_level_pct;
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return "ok";
+  if (pct <= 0) return "empty";
+  if (pct <= FILL_LEVEL_LOW_THRESHOLD) return "low";
+  return "ok";
+}
+
+/** Low-level cue rule: true only when fill tracking is on and the level is <= 25%. */
+export function isFillLevelLow(item: FillLevelInput): boolean {
+  const status = getFillLevelStatus(item);
+  return status === "empty" || status === "low";
+}
+
+/** "Full (100%)" / "50% full" / "Empty (0%)" / "Fill level not set"; null when disabled. */
+export function getFillLevelLabel(item: FillLevelInput): string | null {
+  const status = getFillLevelStatus(item);
+  if (status === "disabled") return null;
+  const pct = item.fill_level_pct;
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return "Fill level not set";
+  const rounded = Math.min(100, Math.max(0, Math.round(pct)));
+  if (rounded >= 100) return "Full (100%)";
+  if (rounded <= 0) return "Empty (0%)";
+  return `${rounded}% full`;
+}
+
+/** Bar fill fraction 0–1 (0 when fill tracking is off or the level is unset). */
+export function getFillLevelFraction(item: FillLevelInput): number {
+  if (!item.track_fill_level) return 0;
+  const pct = item.fill_level_pct;
+  if (pct === null || pct === undefined || !Number.isFinite(pct)) return 0;
+  return Math.min(1, Math.max(0, pct / 100));
+}
+
+/** Validate a raw whole-percent fill input ("0"–"100"); blank → null (unset). */
+export function validateFillLevelPctInput(
+  input: string,
+): { ok: true; value: number | null } | { ok: false; error: string } {
+  const trimmed = input.trim();
+  if (trimmed.length === 0) return { ok: true, value: null };
+  if (!/^\d{1,3}$/.test(trimmed)) {
+    return { ok: false, error: "Fill level must be a whole number from 0 to 100." };
+  }
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0 || value > 100) {
+    return { ok: false, error: "Fill level must be a whole number from 0 to 100." };
+  }
+  return { ok: true, value };
+}
+
 export interface SupplyItemDraftInput {
   name: string;
   category: string;
@@ -176,6 +255,10 @@ export interface SupplyItemDraftInput {
   lastPrice: string;
   /** Optional last-bought date (ISO date, "" = none). */
   lastBoughtDate: string;
+  /** Optional fill-level tracking for liquids (v1.3.1, default off). */
+  trackFillLevel: boolean;
+  /** Raw whole-percent fill input ("0"–"100"); blank = not set. */
+  fillLevelPct: string;
 }
 
 export interface SupplyItemPayload {
@@ -186,6 +269,8 @@ export interface SupplyItemPayload {
   restock_threshold: number;
   last_price: number | null;
   last_restocked_at: IsoTimestamp | null;
+  track_fill_level: boolean;
+  fill_level_pct: number | null;
 }
 
 export type SupplyItemValidationResult =
@@ -202,6 +287,8 @@ export function buildNewSupplyItemDraft(): SupplyItemDraftInput {
     restockThreshold: "1",
     lastPrice: "",
     lastBoughtDate: "",
+    trackFillLevel: false,
+    fillLevelPct: "",
   };
 }
 
@@ -211,11 +298,14 @@ export function buildSupplyItemDraft(
     | (SupplyLike & {
         unit?: string | null;
         last_price?: number | null;
+        track_fill_level?: boolean | null;
+        fill_level_pct?: number | null;
       })
     | null,
 ): SupplyItemDraftInput {
   if (!item) return buildNewSupplyItemDraft();
   const lowStock = item.restock_threshold > 0;
+  const trackFillLevel = Boolean(item.track_fill_level);
   return {
     name: item.name,
     category: item.category ?? "",
@@ -225,6 +315,8 @@ export function buildSupplyItemDraft(
     restockThreshold: lowStock ? String(item.restock_threshold) : "1",
     lastPrice: item.last_price != null ? String(item.last_price) : "",
     lastBoughtDate: timestampToIsoDate(item.last_restocked_at),
+    trackFillLevel,
+    fillLevelPct: trackFillLevel && item.fill_level_pct != null ? String(item.fill_level_pct) : "",
   };
 }
 
@@ -269,6 +361,13 @@ export function validateSupplyItemDraft(
     lastRestockedAt = isoDateToNoonTimestamp(dateResult.value);
   }
 
+  let fillLevelPct: number | null = null;
+  if (draft.trackFillLevel) {
+    const fillResult = validateFillLevelPctInput(draft.fillLevelPct);
+    if (!fillResult.ok) return { ok: false, error: fillResult.error };
+    fillLevelPct = fillResult.value;
+  }
+
   return {
     ok: true,
     payload: {
@@ -279,6 +378,8 @@ export function validateSupplyItemDraft(
       restock_threshold: restockThreshold,
       last_price: lastPrice,
       last_restocked_at: lastRestockedAt,
+      track_fill_level: draft.trackFillLevel,
+      fill_level_pct: fillLevelPct,
     },
   };
 }

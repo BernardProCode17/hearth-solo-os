@@ -13,6 +13,7 @@ import { useOnboarding } from "@/context/OnboardingContext";
 import { useRenterCare } from "@/context/RenterCareContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useTasks } from "@/context/TasksContext";
+import { useVehicles } from "@/context/VehiclesContext";
 import { useWork } from "@/context/WorkContext";
 import { cn } from "@/lib/cn";
 import { hearthTokens } from "@/theme/tokens";
@@ -30,6 +31,7 @@ export function SettingsCloudSyncCard() {
   const { refresh: refreshSafety } = useSafety();
   const { refresh: refreshWork } = useWork();
   const { refresh: refreshRenterCare } = useRenterCare();
+  const { refresh: refreshVehicles } = useVehicles();
 
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -52,6 +54,7 @@ export function SettingsCloudSyncCard() {
         refreshSafety(),
         refreshWork(),
         refreshRenterCare(),
+        refreshVehicles(),
       ]);
       if (results.every((succeeded) => succeeded)) {
         setNotice("Synced just now.");

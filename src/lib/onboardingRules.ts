@@ -9,11 +9,101 @@ import {
 import type { EnergyLevel, IsoTime, WeekStart } from "@/types/contracts";
 
 /**
- * Pure Onboarding (#1) rules for the optional Routine + Budget/Quiet Hours
- * steps. Every value maps to an existing `home_profile` column — no migration.
+ * Pure Onboarding (#1) rules for the optional Vehicles/Transport, Routine +
+ * Budget/Quiet Hours steps. Transport maps to `profiles.has_transport` /
+ * `profiles.transport_types` (migration 014); every other value maps to an
+ * existing `home_profile` column.
  */
 
-export const ONBOARDING_TOTAL_STEPS = 5;
+export const ONBOARDING_TOTAL_STEPS = 6;
+
+// ------------------------------------------------------------------
+// Vehicles & transport question (v1.3.1) — profiles.has_transport / transport_types
+// ------------------------------------------------------------------
+
+export type TransportType = "car" | "bike" | "scooter" | "transit" | "other";
+
+export const TRANSPORT_TYPE_OPTIONS: { value: TransportType; label: string }[] = [
+  { value: "car", label: "Car" },
+  { value: "bike", label: "Bike" },
+  { value: "scooter", label: "Scooter" },
+  { value: "transit", label: "Transit pass" },
+  { value: "other", label: "Other" },
+];
+
+export function isTransportType(value: unknown): value is TransportType {
+  return (
+    typeof value === "string" && TRANSPORT_TYPE_OPTIONS.some((option) => option.value === value)
+  );
+}
+
+/** Keep only known transport types, de-duplicated in option order. */
+export function normalizeTransportTypes(values: string[] | null | undefined): TransportType[] {
+  const input = values ?? [];
+  return TRANSPORT_TYPE_OPTIONS.map((option) => option.value).filter((type) =>
+    input.includes(type),
+  );
+}
+
+export function getTransportTypeLabel(type: string | null | undefined): string {
+  const match = TRANSPORT_TYPE_OPTIONS.find((option) => option.value === type);
+  return match?.label ?? "Other";
+}
+
+export interface OnboardingTransportDraft {
+  hasTransport: boolean;
+  /** Selected transport types (multi-select chips); ignored while hasTransport is false. */
+  transportTypes: TransportType[];
+}
+
+export interface OnboardingTransportPayload {
+  has_transport: boolean;
+  transport_types: TransportType[];
+}
+
+export type OnboardingTransportResult =
+  | { ok: true; payload: OnboardingTransportPayload }
+  | { ok: false; error: string };
+
+export function getDefaultOnboardingTransportDraft(): OnboardingTransportDraft {
+  return { hasTransport: false, transportTypes: [] };
+}
+
+/** Prefill the transport question from an existing `profiles` row (replay). */
+export function buildOnboardingTransportDraft(
+  profile: { has_transport?: boolean | null; transport_types?: string[] | null } | null | undefined,
+): OnboardingTransportDraft {
+  if (!profile) return getDefaultOnboardingTransportDraft();
+  const transportTypes = normalizeTransportTypes(profile.transport_types);
+  return {
+    hasTransport: Boolean(profile.has_transport),
+    transportTypes,
+  };
+}
+
+/** Toggle a transport type on/off (multi-select chips). */
+export function toggleTransportType(selected: TransportType[], type: TransportType): TransportType[] {
+  const next = selected.includes(type)
+    ? selected.filter((value) => value !== type)
+    : [...selected, type];
+  return normalizeTransportTypes(next);
+}
+
+/**
+ * Normalize the transport answer. `has_transport` gates the Vehicles row in
+ * More; transport types are optional detail (emptied when transport is off).
+ */
+export function validateOnboardingTransportDraft(
+  draft: OnboardingTransportDraft,
+): OnboardingTransportResult {
+  if (!draft.hasTransport) {
+    return { ok: true, payload: { has_transport: false, transport_types: [] } };
+  }
+  return {
+    ok: true,
+    payload: { has_transport: true, transport_types: normalizeTransportTypes(draft.transportTypes) },
+  };
+}
 
 export interface OnboardingPreferencesDraft {
   defaultEnergy: EnergyLevel;

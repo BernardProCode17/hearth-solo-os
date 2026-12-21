@@ -1,20 +1,34 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { getNoteExcerpt, getNoteUpdatedLabel } from "@/lib/noteRules";
+import { getNoteExcerpt, getNoteUpdatedLabel, getNotebookColorHex } from "@/lib/noteRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { IsoDate, NoteRow } from "@/types/contracts";
+
+export type NoteCardNotebookBadge = {
+  title: string;
+  color: string | null;
+};
 
 export type NoteCardProps = {
   note: NoteRow;
   todayIso: IsoDate;
   pending: boolean;
+  /** Notebook badge shown when the note belongs to a notebook (v1.3.1). */
+  notebook?: NoteCardNotebookBadge | null;
   onEdit: () => void;
   onTogglePin: () => void;
 };
 
 /** Notes list card: tap the body to edit; trailing pin toggles pinned state. */
-export function NoteCard({ note, todayIso, pending, onEdit, onTogglePin }: NoteCardProps) {
+export function NoteCard({
+  note,
+  todayIso,
+  pending,
+  notebook,
+  onEdit,
+  onTogglePin,
+}: NoteCardProps) {
   const excerpt = getNoteExcerpt(note.body, 120);
   const updatedLabel = getNoteUpdatedLabel(note.updated_at, todayIso);
 
@@ -39,6 +53,20 @@ export function NoteCard({ note, todayIso, pending, onEdit, onTogglePin }: NoteC
             {note.title}
           </Text>
         </View>
+        {notebook ? (
+          <View className="mt-1.5 flex-row items-center self-start rounded-full border border-border bg-surface-secondary px-2 py-0.5">
+            <View
+              className="mr-1.5 h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: getNotebookColorHex(notebook.color) }}
+            />
+            <Text
+              className="font-inter-medium text-xs text-text-secondary"
+              numberOfLines={1}
+            >
+              {notebook.title}
+            </Text>
+          </View>
+        ) : null}
         {excerpt ? (
           <Text
             className="mt-1 font-inter-regular text-sm text-text-secondary"

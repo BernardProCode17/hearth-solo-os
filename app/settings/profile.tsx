@@ -23,6 +23,12 @@ import { useSafety } from "@/context/SafetyContext";
 import { cn } from "@/lib/cn";
 import { goBackOr } from "@/lib/navigation";
 import {
+  TRANSPORT_TYPE_OPTIONS,
+  normalizeTransportTypes,
+  toggleTransportType,
+  type TransportType,
+} from "@/lib/onboardingRules";
+import {
   getProfileErrorMessage,
   removeAvatarFile,
   uploadAvatar,
@@ -32,6 +38,7 @@ import {
 import {
   AVATAR_MAX_BYTES,
   buildProfileDraft,
+  buildTransportSettingsPayload,
   isExternalAvatarUrl,
   validateAvatarFile,
   validateProfileDraft,
@@ -84,11 +91,15 @@ export default function ProfileScreen() {
   const [savedNotice, setSavedNotice] = useState(false);
   const [savingPets, setSavingPets] = useState(false);
   const [petError, setPetError] = useState<string | null>(null);
+  const [savingTransport, setSavingTransport] = useState(false);
+  const [transportError, setTransportError] = useState<string | null>(null);
   const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const signedIn = user !== null;
   const hasPets = homeProfile?.has_pets ?? false;
+  const hasTransport = profile?.has_transport ?? false;
+  const transportTypes = normalizeTransportTypes(profile?.transport_types);
   const showSpinner = loading && profile === null && !error;
   const avatarPath = avatarRemoved ? null : (profile?.avatar_url ?? null);
   const hasAvatarToRemove = Boolean(avatarFile) || Boolean(profile?.avatar_url && !avatarRemoved);
@@ -147,6 +158,31 @@ export default function ProfileScreen() {
     } finally {
       setSavingPets(false);
     }
+  };
+
+  const persistTransport = async (nextHasTransport: boolean, nextTypes: TransportType[]) => {
+    if (savingTransport || !user) return;
+    setTransportError(null);
+    setSavingTransport(true);
+    try {
+      await saveProfile(buildTransportSettingsPayload(nextHasTransport, nextTypes));
+    } catch (toggleError) {
+      setTransportError(
+        toggleError instanceof Error
+          ? toggleError.message
+          : "Could not update your transport setting.",
+      );
+    } finally {
+      setSavingTransport(false);
+    }
+  };
+
+  const handleToggleTransport = (next: boolean) => {
+    void persistTransport(next, transportTypes);
+  };
+
+  const handleToggleTransportType = (type: TransportType) => {
+    void persistTransport(true, toggleTransportType(transportTypes, type));
   };
 
   const handlePickPhoto = async () => {
@@ -531,6 +567,79 @@ export default function ProfileScreen() {
               </Text>
               {petError ? (
                 <InlineError message={petError} className="mt-3" onDismiss={() => setPetError(null)} />
+              ) : null}
+            </Card>
+
+            <Card className="mt-4">
+              <View className="flex-row items-center justify-between">
+                <Text className="font-inter-semibold text-base text-text-primary">
+                  Vehicles &amp; transport
+                </Text>
+                {savingTransport ? (
+                  <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+                ) : null}
+              </View>
+              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                Show a Vehicles tracker in More for insurance renewals, registration, and service
+                dates.
+              </Text>
+              <QuickToggleRow
+                label="I own a vehicle or transport"
+                description="Unlocks the Vehicles row in More."
+                value={hasTransport}
+                onChange={handleToggleTransport}
+                disabled={savingTransport || !user}
+              />
+              {hasTransport ? (
+                <View className="mt-2">
+                  <Text className="font-inter-medium text-sm text-text-secondary">
+                    Transport types
+                  </Text>
+                  <View className="mt-2 flex-row flex-wrap gap-2">
+                    {TRANSPORT_TYPE_OPTIONS.map((option) => {
+                      const selected = transportTypes.includes(option.value);
+                      const disabled = savingTransport || !user;
+                      return (
+                        <Pressable
+                          key={option.value}
+                          onPress={() => handleToggleTransportType(option.value)}
+                          disabled={disabled}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected, disabled }}
+                          accessibilityLabel={`Transport type: ${option.label}`}
+                          className={cn(
+                            "rounded-full border px-3.5 py-1.5 active:opacity-80",
+                            selected
+                              ? "border-primary bg-primary-soft"
+                              : "border-border bg-surface",
+                            disabled && "opacity-60",
+                          )}
+                        >
+                          <Text
+                            className={cn(
+                              "font-inter-semibold text-sm",
+                              selected ? "text-primary" : "text-text-secondary",
+                            )}
+                          >
+                            {option.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : null}
+              <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+                {user
+                  ? "Turning this on adds Vehicles to More — saved vehicle details stay stored if you switch it off."
+                  : "Sign in to change your transport setting."}
+              </Text>
+              {transportError ? (
+                <InlineError
+                  message={transportError}
+                  className="mt-3"
+                  onDismiss={() => setTransportError(null)}
+                />
               ) : null}
             </Card>
 

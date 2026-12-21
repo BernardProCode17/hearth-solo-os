@@ -100,6 +100,10 @@ export interface ProfileFields {
   postal_code: string | null;
   /** User-editable money currently on hand (CAD, migration 009) — Fund section. */
   current_funds: number;
+  /** "Do you own a vehicle or transport?" onboarding answer (migration 014). */
+  has_transport: boolean;
+  /** Transport types on file, e.g. car / bike / scooter / transit / other (migration 014). */
+  transport_types: string[];
 }
 export interface ProfileRow extends BaseRow, ProfileFields {}
 export type ProfileInsert = BaseInsert & Partial<ProfileFields>;
@@ -227,6 +231,8 @@ export interface NoteFields {
   title: string;
   body: string;
   pinned: boolean;
+  /** Optional notebook (migration 014); null = standalone single note. */
+  notebook_id: string | null;
 }
 export interface NoteRow extends BaseRow, NoteFields {}
 export type NoteInsert = BaseInsert & Partial<Omit<NoteFields, "title">> & { title: string };
@@ -245,6 +251,10 @@ export interface ConsumableFields {
   last_restocked_at: IsoTimestamp | null;
   /** Last-bought unit price written by the Purchases → Supplies sync (migration 009). */
   last_price: number | null;
+  /** Optional fill-level tracking for liquids (default false, migration 014). */
+  track_fill_level: boolean;
+  /** Fill level percent 0-100 when `track_fill_level` is true; null otherwise (migration 014). */
+  fill_level_pct: number | null;
 }
 export interface ConsumableRow extends BaseRow, ConsumableFields {}
 export type ConsumableInsert = BaseInsert &
@@ -464,6 +474,38 @@ export type ConditionLogInsert = BaseInsert &
 export type ConditionLogUpdate = BaseUpdate & Partial<ConditionLogFields>;
 
 // ============================================================
+// notebooks + vehicles (migration 014_v131_polish.sql)
+// ============================================================
+
+export interface NotebookFields {
+  title: string;
+  /** Optional colour key (blue | green | amber | red | purple | slate). */
+  color: string | null;
+}
+export interface NotebookRow extends BaseRow, NotebookFields {}
+export type NotebookInsert = BaseInsert &
+  Partial<Omit<NotebookFields, "title">> & { title: string };
+export type NotebookUpdate = BaseUpdate & Partial<NotebookFields>;
+
+export type VehicleType = "car" | "bike" | "scooter" | "motorcycle" | "other";
+
+export interface VehicleFields {
+  name: string;
+  vehicle_type: VehicleType;
+  make_model: string | null;
+  plate_or_serial: string | null;
+  insurance_renewal_date: IsoDate | null;
+  registration_renewal_date: IsoDate | null;
+  last_service_date: IsoDate | null;
+  next_service_date: IsoDate | null;
+  notes: string | null;
+}
+export interface VehicleRow extends BaseRow, VehicleFields {}
+export type VehicleInsert = BaseInsert &
+  Partial<Omit<VehicleFields, "name">> & { name: string };
+export type VehicleUpdate = BaseUpdate & Partial<VehicleFields>;
+
+// ============================================================
 // feedback (migration 007_feedback.sql)
 // ============================================================
 
@@ -546,6 +588,8 @@ export interface TableContracts {
     Insert: ConditionLogInsert;
     Update: ConditionLogUpdate;
   };
+  notebooks: { Row: NotebookRow; Insert: NotebookInsert; Update: NotebookUpdate };
+  vehicles: { Row: VehicleRow; Insert: VehicleInsert; Update: VehicleUpdate };
 }
 
 export type TableName = keyof TableContracts;

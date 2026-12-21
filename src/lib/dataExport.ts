@@ -12,12 +12,12 @@ import {
 } from "@/lib/exportRules";
 
 /**
- * Full JSON data export across the 18 core user-scoped tables (11 original +
+ * Full JSON data export across the 20 core user-scoped tables (11 original +
  * purchase_items + purchase_lists + jobs + work_shifts + maintenance_requests
- * + lease_profiles + condition_logs; feedback excluded; metadata only for
- * Vault/avatar Storage objects). Web triggers a browser download; native
- * writes a JSON file with expo-file-system and opens the share sheet when
- * available.
+ * + lease_profiles + condition_logs + notebooks + vehicles; feedback excluded;
+ * metadata only for Vault/avatar Storage objects). Web triggers a browser
+ * download; native writes a JSON file with expo-file-system and opens the
+ * share sheet when available.
  */
 
 export interface DataExportResult {
@@ -49,7 +49,7 @@ async function selectSingleRow<T>(table: ExportTableKey, userId: string): Promis
 }
 
 export async function fetchAllUserData(userId: string): Promise<DataExportData> {
-  const [profiles, home_profile, tasks, task_logs, calendar_events, budget_bills, expenses, notes, consumables, documents, emergency_card, purchase_items, purchase_lists, jobs, work_shifts, maintenance_requests, lease_profiles, condition_logs] =
+  const [profiles, home_profile, tasks, task_logs, calendar_events, budget_bills, expenses, notes, notebooks, consumables, documents, emergency_card, purchase_items, purchase_lists, jobs, work_shifts, maintenance_requests, lease_profiles, condition_logs, vehicles] =
     await Promise.all([
       selectSingleRow("profiles", userId),
       selectSingleRow("home_profile", userId),
@@ -59,6 +59,7 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
       selectAll("budget_bills", userId),
       selectAll("expenses", userId),
       selectAll("notes", userId),
+      selectAll("notebooks", userId),
       selectAll("consumables", userId),
       selectAll("documents", userId),
       selectSingleRow("emergency_card", userId),
@@ -69,6 +70,7 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
       selectAll("maintenance_requests", userId),
       selectAll("lease_profiles", userId),
       selectAll("condition_logs", userId),
+      selectAll("vehicles", userId),
     ]);
 
   return {
@@ -80,6 +82,7 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
     budget_bills,
     expenses,
     notes,
+    notebooks,
     consumables,
     documents,
     emergency_card,
@@ -90,6 +93,7 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
     maintenance_requests,
     lease_profiles,
     condition_logs,
+    vehicles,
   };
 }
 

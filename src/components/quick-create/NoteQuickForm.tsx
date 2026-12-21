@@ -6,18 +6,28 @@ import {
   QuickToggleRow,
   type QuickFormProps,
 } from "@/components/quick-create/FormControls";
+import { NotebookPickerChips } from "@/components/notes/NotebookPickerChips";
 import { InlineError } from "@/components/ui";
 import { useNotes } from "@/context/NotesContext";
+import { sortNotebooks } from "@/lib/noteRules";
 import { validateNoteDraft } from "@/lib/quickCreateRules";
 
-export function NoteQuickForm({ onSaved }: QuickFormProps) {
-  const { createNote } = useNotes();
+export type NoteQuickFormProps = QuickFormProps & {
+  /** Preselected notebook (e.g. adding a note from inside a notebook view). */
+  initialNotebookId?: string | null;
+};
+
+export function NoteQuickForm({ onSaved, initialNotebookId = null }: NoteQuickFormProps) {
+  const { notebooks, createNote } = useNotes();
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [pinned, setPinned] = useState(false);
+  const [notebookId, setNotebookId] = useState<string | null>(initialNotebookId ?? null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const sortedNotebooks = sortNotebooks(notebooks);
 
   const handleSave = async () => {
     if (saving) return;
@@ -31,7 +41,7 @@ export function NoteQuickForm({ onSaved }: QuickFormProps) {
     setFormError(null);
     setSaving(true);
     try {
-      await createNote(result.payload);
+      await createNote({ ...result.payload, notebook_id: notebookId });
       onSaved();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Could not save the note.");
@@ -57,6 +67,13 @@ export function NoteQuickForm({ onSaved }: QuickFormProps) {
         onChangeText={setBody}
         placeholder="Write your note"
         multiline
+      />
+
+      <NotebookPickerChips
+        notebooks={sortedNotebooks}
+        selectedId={notebookId}
+        onSelect={setNotebookId}
+        disabled={saving}
       />
 
       <QuickToggleRow

@@ -4,6 +4,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { Badge } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatQuantity, getLastRestockedLabel, getSupplyStatus } from "@/lib/supplyRules";
+import {
+  getFillLevelFraction,
+  getFillLevelLabel,
+  getFillLevelStatus,
+} from "@/lib/supplyRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { ConsumableRow, IsoDate } from "@/types/contracts";
 
@@ -34,11 +39,22 @@ const QTY_TEXT_CLASS: Record<"out" | "low" | "ok", string> = {
 /**
  * Supplies row (#4): main area tap restocks +1; trailing minus consumes one.
  * Shows quantity/unit, low/out badge, restock threshold, and last restocked.
+ * Items with `track_fill_level` on also show a fill bar + percent and a
+ * low-level cue only when the fill is at 25% or less (v1.3.1).
  */
 export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdit }: SupplyRowProps) {
   const status = getSupplyStatus(item);
   const canConsume = item.quantity > 0;
   const lastRestockedLabel = getLastRestockedLabel(item.last_restocked_at, todayIso);
+  const fillStatus = getFillLevelStatus(item);
+  const fillLabel = getFillLevelLabel(item);
+  const fillFraction = getFillLevelFraction(item);
+  const fillBarColor =
+    fillStatus === "empty"
+      ? hearthTokens.colors.error
+      : fillStatus === "low"
+        ? hearthTokens.colors.warning
+        : hearthTokens.colors.primary;
 
   return (
     <View className="flex-row items-center rounded-2xl border border-border bg-surface p-3">
@@ -81,6 +97,8 @@ export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdi
           <View className="mt-1 flex-row flex-wrap items-center gap-x-2 gap-y-1">
             {status === "out" ? <Badge label="Out" tone="error" /> : null}
             {status === "low" ? <Badge label="Low" tone="warning" /> : null}
+            {fillStatus === "empty" ? <Badge label="Fill empty" tone="error" /> : null}
+            {fillStatus === "low" ? <Badge label="Low fill" tone="warning" /> : null}
             {item.category ? (
               <Text className="font-inter-regular text-xs text-text-secondary">
                 {item.category}
@@ -93,6 +111,22 @@ export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdi
               {lastRestockedLabel}
             </Text>
           </View>
+          {fillStatus !== "disabled" ? (
+            <View className="mt-2">
+              <View className="h-1.5 w-full overflow-hidden rounded-full bg-surface-secondary">
+                <View
+                  className="h-1.5 rounded-full"
+                  style={{
+                    width: `${Math.round(fillFraction * 100)}%`,
+                    backgroundColor: fillBarColor,
+                  }}
+                />
+              </View>
+              <Text className="mt-1 font-inter-regular text-[11px] text-text-secondary">
+                {fillLabel}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </Pressable>
 

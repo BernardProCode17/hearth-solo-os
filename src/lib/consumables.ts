@@ -16,6 +16,10 @@ export interface ConsumableCreateInput {
   last_restocked_at?: IsoTimestamp | null;
   /** Optional last-bought unit price (CAD). */
   last_price?: number | null;
+  /** Optional fill-level tracking for liquids (v1.3.1, default false). */
+  track_fill_level?: boolean;
+  /** Fill level percent 0-100 while `track_fill_level` is true; otherwise null. */
+  fill_level_pct?: number | null;
 }
 
 export interface ConsumableUpdateInput extends Partial<ConsumableCreateInput> {
@@ -30,6 +34,14 @@ function validateOptionalPrice(value: number | null | undefined): number | null 
     throw new Error("Price must be a number of 0 or more.");
   }
   return Math.round(value * 100) / 100;
+}
+
+function validateOptionalFillLevel(value: number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  if (!Number.isFinite(value) || !Number.isInteger(value) || value < 0 || value > 100) {
+    throw new Error("Fill level must be a whole number from 0 to 100.");
+  }
+  return value;
 }
 
 function normalizeName(name: string): string {
@@ -74,6 +86,10 @@ export async function createConsumable(
       restock_threshold: validateQuantity(input.restock_threshold ?? 1, "Restock threshold"),
       last_restocked_at: input.last_restocked_at ?? null,
       last_price: validateOptionalPrice(input.last_price),
+      track_fill_level: input.track_fill_level ?? false,
+      fill_level_pct: input.track_fill_level
+        ? validateOptionalFillLevel(input.fill_level_pct)
+        : null,
     })
     .select("*")
     .maybeSingle();
@@ -107,6 +123,14 @@ export async function updateConsumable(
   }
   if (patch.last_price !== undefined) {
     update.last_price = validateOptionalPrice(patch.last_price);
+  }
+  if (patch.track_fill_level !== undefined) {
+    update.track_fill_level = patch.track_fill_level;
+    // Turning fill tracking off clears any stored level so stale levels never linger.
+    if (!patch.track_fill_level) update.fill_level_pct = null;
+  }
+  if (patch.fill_level_pct !== undefined && patch.track_fill_level !== false) {
+    update.fill_level_pct = validateOptionalFillLevel(patch.fill_level_pct);
   }
 
   const { data, error } = await supabase

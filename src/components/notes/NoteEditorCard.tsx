@@ -6,9 +6,11 @@ import {
   QuickTextField,
   QuickToggleRow,
 } from "@/components/quick-create/FormControls";
+import { NotebookPickerChips } from "@/components/notes/NotebookPickerChips";
 import { InlineError } from "@/components/ui";
 import { useNotes } from "@/context/NotesContext";
 import { cn } from "@/lib/cn";
+import { sortNotebooks } from "@/lib/noteRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { NoteRow } from "@/types/contracts";
 
@@ -18,19 +20,24 @@ export type NoteEditorCardProps = {
   onCancel: () => void;
 };
 
-/** Inline note editor: update title/body/pinned or delete with a two-step confirm. */
+/**
+ * Inline note editor: update title/body/pinned/notebook or delete with a
+ * two-step confirm. Moving a note to "Single note" clears `notebook_id`.
+ */
 export function NoteEditorCard({ note, onDone, onCancel }: NoteEditorCardProps) {
-  const { updateNote, deleteNote } = useNotes();
+  const { notebooks, updateNote, deleteNote } = useNotes();
 
   const [title, setTitle] = useState(note.title);
   const [body, setBody] = useState(note.body);
   const [pinned, setPinned] = useState(note.pinned);
+  const [notebookId, setNotebookId] = useState<string | null>(note.notebook_id ?? null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const busy = saving || deleting;
+  const sortedNotebooks = sortNotebooks(notebooks);
 
   const handleSave = async () => {
     if (busy) return;
@@ -42,7 +49,12 @@ export function NoteEditorCard({ note, onDone, onCancel }: NoteEditorCardProps) 
     setFormError(null);
     setSaving(true);
     try {
-      await updateNote(note.id, { title: title.trim(), body, pinned });
+      await updateNote(note.id, {
+        title: title.trim(),
+        body,
+        pinned,
+        notebook_id: notebookId,
+      });
       onDone();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Could not save the note.");
@@ -82,6 +94,13 @@ export function NoteEditorCard({ note, onDone, onCancel }: NoteEditorCardProps) 
         onChangeText={setBody}
         placeholder="Write your note"
         multiline
+      />
+
+      <NotebookPickerChips
+        notebooks={sortedNotebooks}
+        selectedId={notebookId}
+        onSelect={setNotebookId}
+        disabled={busy}
       />
 
       <QuickToggleRow

@@ -22,15 +22,21 @@ import {
 import { EmptyState, ScreenHeader, SelectableCard } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
+import { useSafety } from "@/context/SafetyContext";
 import { goBackOr } from "@/lib/navigation";
 import { completeOnboarding, getOnboardingErrorMessage } from "@/lib/onboarding";
 import {
   ONBOARDING_TOTAL_STEPS,
+  TRANSPORT_TYPE_OPTIONS,
   buildOnboardingPreferencesDraft,
+  buildOnboardingTransportDraft,
   buildSkippedOnboardingPreferences,
   isOnboardingReplayParam,
+  toggleTransportType,
   validateOnboardingPreferences,
+  validateOnboardingTransportDraft,
   type OnboardingPreferencesDraft,
+  type OnboardingTransportDraft,
 } from "@/lib/onboardingRules";
 import { cn } from "@/lib/cn";
 import { hearthTokens } from "@/theme/tokens";
@@ -124,15 +130,18 @@ const PET_SPECIES: PetSpecies[] = ["Cat", "Dog", "Other"];
 
 /**
  * Onboarding (#1) — Home Setup.
- * 5-step wizard: home type → laundry → pets → routine (default energy + week
- * start) → optional budget & quiet hours (skippable). Finishing persists
- * `home_profile`, runs the idempotent starter seeder, and lands on Today.
- * Settings can replay the wizard at `/onboarding?replay=1`: existing answers
- * are prefilled, Cancel returns to Settings, and finishing skips re-seeding.
+ * 6-step wizard: home type → laundry → pets → vehicles & transport → routine
+ * (default energy + week start) → optional budget & quiet hours (skippable).
+ * Finishing persists `home_profile`, the transport answer on `profiles`
+ * (`has_transport` / `transport_types`, v1.3.1), runs the idempotent starter
+ * seeder, and lands on Today. Settings can replay the wizard at
+ * `/onboarding?replay=1`: existing answers are prefilled, Cancel returns to
+ * Settings, and finishing skips re-seeding.
  */
 export default function OnboardingScreen() {
   const { user, initializing } = useAuth();
   const { markCompleted, profile: homeProfile } = useOnboarding();
+  const { profile: accountProfile } = useSafety();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ replay?: string }>();
   const replayParam = Array.isArray(params.replay) ? params.replay[0] : params.replay;
@@ -153,6 +162,9 @@ export default function OnboardingScreen() {
   );
   const [petName, setPetName] = useState("");
   const [petSpecies, setPetSpecies] = useState<PetSpecies>("Cat");
+  const [transport, setTransport] = useState<OnboardingTransportDraft>(() =>
+    buildOnboardingTransportDraft(isReplay ? accountProfile : null),
+  );
   const [prefs, setPrefs] = useState<OnboardingPreferencesDraft>(() =>
     buildOnboardingPreferencesDraft(isReplay ? homeProfile : null),
   );
@@ -230,6 +242,12 @@ export default function OnboardingScreen() {
       return;
     }
 
+    const transportResult = validateOnboardingTransportDraft(transport);
+    if (!transportResult.ok) {
+      setErrorMessage(transportResult.error);
+      return;
+    }
+
     const preferencesResult = skipOptional
       ? {
           ok: true as const,
@@ -252,7 +270,7 @@ export default function OnboardingScreen() {
           pets: hasPets ? pets : [],
         },
         preferencesResult.payload,
-        { seed: !isReplay },
+        { seed: !isReplay, transport: transportResult.payload },
       );
       markCompleted();
       router.replace("/today");
@@ -436,6 +454,77 @@ export default function OnboardingScreen() {
     </View>
   );
 
+  const renderTransportStep = () => (
+    <View>
+      <Text className="font-inter-semibold text-xl text-text-primary">
+        Do you own a vehicle or transport?
+      </Text>
+      <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
+        Car, bike, scooter, motorcycle — we&apos;ll unlock Vehicles in More to track insurance,
+        registration, and service dates.
+      </Text>
+      <View className="mt-5 gap-3">
+        <SelectableCard
+          label="No transport"
+          description="Nothing to track right now"
+          icon="walk-outline"
+          selected={!transport.hasTransport}
+          onPress={() => setTransport({ hasTransport: false, transportTypes: [] })}
+        />
+        <SelectableCard
+          label="I own a vehicle or transport"
+          description="Unlocks the Vehicles tracker in More"
+          icon="car-outline"
+          selected={transport.hasTransport}
+          onPress={() => setTransport((current) => ({ ...current, hasTransport: true }))}
+        />
+      </View>
+
+      {transport.hasTransport ? (
+        <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
+          <Text className="font-inter-medium text-sm text-text-secondary">
+            What do you use? (choose all that apply)
+          </Text>
+          <View className="mt-2 flex-row flex-wrap gap-2">
+            {TRANSPORT_TYPE_OPTIONS.map((option) => {
+              const selected = transport.transportTypes.includes(option.value);
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() =>
+                    setTransport((current) => ({
+                      ...current,
+                      transportTypes: toggleTransportType(current.transportTypes, option.value),
+                    }))
+                  }
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`Transport: ${option.label}`}
+                  className={cn(
+                    "rounded-full border px-4 py-1.5 active:opacity-80",
+                    selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                  )}
+                >
+                  <Text
+                    className={cn(
+                      "font-inter-semibold text-sm",
+                      selected ? "text-primary" : "text-text-secondary",
+                    )}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
+            You can change this anytime in Settings → Profile.
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
   const renderRoutineStep = () => (
     <View>
       <Text className="font-inter-semibold text-xl text-text-primary">
@@ -573,8 +662,9 @@ export default function OnboardingScreen() {
           {step === 1 ? renderHomeTypeStep() : null}
           {step === 2 ? renderLaundryStep() : null}
           {step === 3 ? renderPetsStep() : null}
-          {step === 4 ? renderRoutineStep() : null}
-          {step === 5 ? renderBudgetStep() : null}
+          {step === 4 ? renderTransportStep() : null}
+          {step === 5 ? renderRoutineStep() : null}
+          {step === 6 ? renderBudgetStep() : null}
         </ScrollView>
 
         <View

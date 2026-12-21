@@ -10,6 +10,8 @@ export interface NoteCreateInput {
   title: string;
   body?: string;
   pinned?: boolean;
+  /** Optional notebook (v1.3.1); null/undefined = standalone single note. */
+  notebook_id?: string | null;
 }
 
 export type NoteUpdateInput = Partial<NoteCreateInput>;
@@ -43,6 +45,7 @@ export async function createNote(userId: string, input: NoteCreateInput): Promis
       title: normalizeTitle(input.title),
       body: input.body ?? "",
       pinned: input.pinned ?? false,
+      notebook_id: input.notebook_id ?? null,
     })
     .select("*")
     .maybeSingle();
@@ -62,6 +65,7 @@ export async function updateNote(
   if (patch.title !== undefined) update.title = normalizeTitle(patch.title);
   if (patch.body !== undefined) update.body = patch.body;
   if (patch.pinned !== undefined) update.pinned = patch.pinned;
+  if (patch.notebook_id !== undefined) update.notebook_id = patch.notebook_id;
 
   const { data, error } = await supabase
     .from("notes")

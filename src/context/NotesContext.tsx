@@ -11,6 +11,14 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import {
+  createNotebook as createNotebookRequest,
+  deleteNotebook as deleteNotebookRequest,
+  fetchNotebooks,
+  updateNotebook as updateNotebookRequest,
+  type NotebookCreateInput,
+  type NotebookUpdateInput,
+} from "@/lib/notebooks";
+import {
   createNote as createNoteRequest,
   deleteNote as deleteNoteRequest,
   fetchNotes,
@@ -19,10 +27,12 @@ import {
   type NoteCreateInput,
   type NoteUpdateInput,
 } from "@/lib/notes";
-import type { NoteRow } from "@/types/contracts";
+import type { NoteRow, NotebookRow } from "@/types/contracts";
 
 export interface NotesContextValue {
   notes: NoteRow[];
+  /** User-created notebooks (v1.3.1); notes with no notebook are Single Notes. */
+  notebooks: NotebookRow[];
   loading: boolean;
   refreshing: boolean;
   error: string | null;
@@ -32,6 +42,9 @@ export interface NotesContextValue {
   createNote: (input: NoteCreateInput) => Promise<NoteRow>;
   updateNote: (noteId: string, patch: NoteUpdateInput) => Promise<NoteRow>;
   deleteNote: (noteId: string) => Promise<void>;
+  createNotebook: (input: NotebookCreateInput) => Promise<NotebookRow>;
+  updateNotebook: (notebookId: string, patch: NotebookUpdateInput) => Promise<NotebookRow>;
+  deleteNotebook: (notebookId: string) => Promise<void>;
 }
 
 const NotesContext = createContext<NotesContextValue | undefined>(undefined);
@@ -42,6 +55,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
   const { status: onboardingStatus } = useOnboarding();
 
   const [notes, setNotes] = useState<NoteRow[]>([]);
+  const [notebooks, setNotebooks] = useState<NotebookRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,6 +68,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
 
     if (!ready || !user) {
       setNotes([]);
+      setNotebooks([]);
       setLoading(false);
       setRefreshing(false);
       setError(null);
@@ -65,10 +80,11 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
 
-    fetchNotes(user.id)
-      .then((rows) => {
+    Promise.all([fetchNotes(user.id), fetchNotebooks(user.id)])
+      .then(([rows, notebookRows]) => {
         if (!active) return;
         setNotes(rows);
+        setNotebooks(notebookRows);
       })
       .catch((loadError: unknown) => {
         if (!active) return;
@@ -89,7 +105,12 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     setRefreshing(true);
     setError(null);
     try {
-      setNotes(await fetchNotes(user.id));
+      const [rows, notebookRows] = await Promise.all([
+        fetchNotes(user.id),
+        fetchNotebooks(user.id),
+      ]);
+      setNotes(rows);
+      setNotebooks(notebookRows);
       return true;
     } catch (loadError) {
       setError(getNoteErrorMessage(loadError));
@@ -153,9 +174,68 @@ export function NotesProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const createNotebook = useCallback(
+    async (input: NotebookCreateInput): Promise<NotebookRow> => {
+      if (!user) throw new Error("Sign in to manage notebooks.");
+      setActionError(null);
+      try {
+        const created = await createNotebookRequest(user.id, input);
+        setNotebooks((current) => [...current, created]);
+        return created;
+      } catch (mutationError) {
+        const message = getNoteErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
+
+  const updateNotebook = useCallback(
+    async (notebookId: string, patch: NotebookUpdateInput): Promise<NotebookRow> => {
+      if (!user) throw new Error("Sign in to manage notebooks.");
+      setActionError(null);
+      try {
+        const updated = await updateNotebookRequest(user.id, notebookId, patch);
+        setNotebooks((current) =>
+          current.map((notebook) => (notebook.id === updated.id ? updated : notebook)),
+        );
+        return updated;
+      } catch (mutationError) {
+        const message = getNoteErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
+
+  /** Deleting a notebook keeps its notes: mirrors `on delete set null` locally. */
+  const deleteNotebook = useCallback(
+    async (notebookId: string): Promise<void> => {
+      if (!user) throw new Error("Sign in to manage notebooks.");
+      setActionError(null);
+      try {
+        await deleteNotebookRequest(user.id, notebookId);
+        setNotebooks((current) => current.filter((notebook) => notebook.id !== notebookId));
+        setNotes((current) =>
+          current.map((note) =>
+            note.notebook_id === notebookId ? { ...note, notebook_id: null } : note,
+          ),
+        );
+      } catch (mutationError) {
+        const message = getNoteErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
+
   const value = useMemo<NotesContextValue>(
     () => ({
       notes,
+      notebooks,
       loading,
       refreshing,
       error,
@@ -165,9 +245,13 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       createNote,
       updateNote,
       deleteNote,
+      createNotebook,
+      updateNotebook,
+      deleteNotebook,
     }),
     [
       notes,
+      notebooks,
       loading,
       refreshing,
       error,
@@ -177,6 +261,9 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       createNote,
       updateNote,
       deleteNote,
+      createNotebook,
+      updateNotebook,
+      deleteNotebook,
     ],
   );
 

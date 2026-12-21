@@ -1,4 +1,8 @@
 import {
+  normalizeTransportTypes,
+  type TransportType,
+} from "@/lib/onboardingRules";
+import {
   DEFAULT_COUNTRY_CODE,
   DEFAULT_CURRENCY_CODE,
   DEFAULT_REGION_CODE,
@@ -153,6 +157,30 @@ export function buildProfileDraft(
     taxInclusive: row?.tax_inclusive ?? false,
     cityLabel: row?.city_label ?? "",
     postalCode: row?.postal_code ?? "",
+  };
+}
+
+// ------------------------------------------------------------------
+// Vehicles & transport setting (v1.3.1) — profiles.has_transport / transport_types
+// ------------------------------------------------------------------
+
+export interface TransportSettingsPayload {
+  has_transport: boolean;
+  transport_types: TransportType[];
+}
+
+/**
+ * Build the `profiles` transport patch: turning transport off clears the
+ * stored types; turning it on keeps only known types (order-normalized).
+ */
+export function buildTransportSettingsPayload(
+  hasTransport: boolean,
+  transportTypes: string[] | null | undefined,
+): TransportSettingsPayload {
+  const enabled = Boolean(hasTransport);
+  return {
+    has_transport: enabled,
+    transport_types: enabled ? normalizeTransportTypes(transportTypes) : [],
   };
 }
 

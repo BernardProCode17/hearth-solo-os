@@ -20,7 +20,11 @@ import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
+  FILL_LEVEL_PRESETS,
   buildSupplyItemDraft,
+  getFillLevelFraction,
+  getFillLevelLabel,
+  getFillLevelStatus,
   getSupplyCategoryOptions,
   validateSupplyItemDraft,
   type SupplyItemDraftInput,
@@ -68,6 +72,24 @@ export function SupplyItemFormModal({
   };
 
   const busy = saving || deleting;
+
+  // Live fill-level preview (only meaningful while trackFillLevel is on).
+  const fillPctDraft = /^\d{1,3}$/.test(draft.fillLevelPct.trim())
+    ? Number(draft.fillLevelPct.trim())
+    : null;
+  const fillPreviewInput = {
+    track_fill_level: draft.trackFillLevel,
+    fill_level_pct: fillPctDraft !== null && fillPctDraft <= 100 ? fillPctDraft : null,
+  };
+  const fillPreviewStatus = getFillLevelStatus(fillPreviewInput);
+  const fillPreviewLabel = getFillLevelLabel(fillPreviewInput);
+  const fillPreviewFraction = getFillLevelFraction(fillPreviewInput);
+  const fillPreviewColor =
+    fillPreviewStatus === "empty"
+      ? hearthTokens.colors.error
+      : fillPreviewStatus === "low"
+        ? hearthTokens.colors.warning
+        : hearthTokens.colors.primary;
 
   const handleSubmit = async () => {
     if (busy) return;
@@ -226,6 +248,76 @@ export function SupplyItemFormModal({
               disabled={busy}
               helperText="Shown as the last restocked date on the inventory row."
             />
+
+            <QuickToggleRow
+              label="Track fill level"
+              description="Only for liquids like dish soap, detergent, or cooking oil — shows a fill bar and a low-level cue at 25% or less."
+              value={draft.trackFillLevel}
+              onChange={(value) => update("trackFillLevel", value)}
+              disabled={busy}
+            />
+
+            {draft.trackFillLevel ? (
+              <View className="mb-2">
+                <View className="flex-row flex-wrap gap-2">
+                  {FILL_LEVEL_PRESETS.map((preset) => {
+                    const selected = draft.fillLevelPct.trim() === String(preset.value);
+                    return (
+                      <Pressable
+                        key={preset.value}
+                        onPress={() => update("fillLevelPct", String(preset.value))}
+                        disabled={busy}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected, disabled: busy }}
+                        accessibilityLabel={`Fill level ${preset.label}`}
+                        className={cn(
+                          "rounded-full border px-3 py-1.5 active:opacity-80",
+                          selected
+                            ? "border-primary bg-primary-soft"
+                            : "border-border bg-surface",
+                          busy && "opacity-60",
+                        )}
+                      >
+                        <Text
+                          className={cn(
+                            "font-inter-semibold text-sm",
+                            selected ? "text-primary" : "text-text-secondary",
+                          )}
+                        >
+                          {preset.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <QuickTextField
+                  label="Fill level (%)"
+                  value={draft.fillLevelPct}
+                  onChangeText={(value) => update("fillLevelPct", value)}
+                  placeholder="e.g. 50 (leave blank if unsure)"
+                  keyboardType="number-pad"
+                  editable={!busy}
+                />
+
+                {fillPreviewStatus !== "disabled" ? (
+                  <View className="mb-2">
+                    <View className="h-1.5 w-full overflow-hidden rounded-full bg-surface-secondary">
+                      <View
+                        className="h-1.5 rounded-full"
+                        style={{
+                          width: `${Math.round(fillPreviewFraction * 100)}%`,
+                          backgroundColor: fillPreviewColor,
+                        }}
+                      />
+                    </View>
+                    <Text className="mt-1 font-inter-regular text-[11px] text-text-secondary">
+                      {fillPreviewLabel} — low-fill cue at 25% or less.
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
 
             <QuickSaveButton
               label={item ? "Save changes" : "Add item"}
