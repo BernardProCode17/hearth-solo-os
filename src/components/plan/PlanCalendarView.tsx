@@ -130,7 +130,7 @@ export function PlanCalendarView() {
           accessibilityRole="button"
           accessibilityLabel="Previous month"
           hitSlop={8}
-          className="h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface active:opacity-80"
+          className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
         >
           <Ionicons name="chevron-back" size={18} color={hearthTokens.colors.textPrimary} />
         </Pressable>
@@ -158,7 +158,7 @@ export function PlanCalendarView() {
           accessibilityRole="button"
           accessibilityLabel="Next month"
           hitSlop={8}
-          className="h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface active:opacity-80"
+          className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
         >
           <Ionicons name="chevron-forward" size={18} color={hearthTokens.colors.textPrimary} />
         </Pressable>

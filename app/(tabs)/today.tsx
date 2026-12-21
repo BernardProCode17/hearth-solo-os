@@ -3,10 +3,10 @@ import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react
 import { router } from "expo-router";
 
 import { EnergyFilterBar } from "@/components/tasks/EnergyFilterBar";
+import { TaskRow } from "@/components/tasks/TaskRow";
 import { MoneySnapshotCard } from "@/components/today/MoneySnapshotCard";
 import { SuppliesPulseCard } from "@/components/today/SuppliesPulseCard";
 import { TodayHeader } from "@/components/today/TodayHeader";
-import { TodayTaskRow } from "@/components/today/TodayTaskRow";
 import { UpNextCard, type UpNextItem } from "@/components/today/UpNextCard";
 import { EmptyState, GroupedCard, InlineError, StatusDot } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
@@ -51,7 +51,7 @@ import { getGreetingWithName, getTimeOfDayGreeting } from "@/lib/todayRules";
 import { formatVehicleDaysLabel, getVehicleReminders } from "@/lib/vehicleRules";
 import { getNextPayday, getPaydayCountdownLabel } from "@/lib/workRules";
 import { hearthTokens } from "@/theme/tokens";
-import type { IsoDate, TaskRow } from "@/types/contracts";
+import type { IsoDate, TaskRow as TaskRowData } from "@/types/contracts";
 
 /**
  * Today (#2, v1.5 UI "Linen + Sage" dashboard): date micro-label + named
@@ -226,7 +226,7 @@ export default function TodayScreen() {
     ]);
   };
 
-  const handleToggle = (task: TaskRow) => {
+  const handleToggle = (task: TaskRowData) => {
     void toggleTask(task).catch(() => undefined);
   };
 
@@ -289,7 +289,7 @@ export default function TodayScreen() {
         ) : active.length > 0 ? (
           <GroupedCard className="mt-3">
             {active.map((task, index) => (
-              <TodayTaskRow
+              <TaskRow
                 key={task.id}
                 task={task}
                 todayIso={todayIso}
@@ -331,7 +331,7 @@ export default function TodayScreen() {
             </Text>
             <GroupedCard>
               {completedToday.map((task, index) => (
-                <TodayTaskRow
+                <TaskRow
                   key={task.id}
                   task={task}
                   todayIso={todayIso}

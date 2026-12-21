@@ -109,6 +109,127 @@ export function getPickerMonthLabel(monthKey: string): string {
   return `${MONTHS_LONG[month - 1] ?? ""} ${yearPart}`;
 }
 
+// ------------------------------------------------------------------
+// Month / Year jump selectors (v1.5 UI 2)
+// ------------------------------------------------------------------
+
+/** Short month labels for the Month selector (value 1 = January). */
+export const PICKER_MONTH_OPTIONS: { value: number; label: string }[] = MONTHS_SHORT.map(
+  (label, index) => ({ value: index + 1, label }),
+);
+
+export interface PickerMonthParts {
+  year: number;
+  month: number;
+}
+
+/** Numeric year/month of a `YYYY-MM` month key (null when malformed). */
+export function parsePickerMonthKey(monthKey: string): PickerMonthParts | null {
+  const match = /^(\d{4})-(\d{2})$/.exec(monthKey.trim());
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) return null;
+  return { year, month };
+}
+
+/** Numeric year of a month key (falls back when the key is malformed). */
+export function getPickerYear(
+  monthKey: string,
+  fallbackYear: number = new Date().getFullYear(),
+): number {
+  return parsePickerMonthKey(monthKey)?.year ?? fallbackYear;
+}
+
+/** Numeric month (1–12) of a month key (falls back to January). */
+export function getPickerMonth(monthKey: string): number {
+  return parsePickerMonthKey(monthKey)?.month ?? 1;
+}
+
+export interface PickerYearRange {
+  min: number;
+  max: number;
+}
+
+/**
+ * Selectable year bounds for the Year selector: 100 years back and 30 years
+ * ahead of the wider of today / the currently browsed year (covers past
+ * shifts and far-future ID expiries).
+ */
+export function getPickerYearRange(todayYear: number, pickerYear: number): PickerYearRange {
+  const base = Number.isFinite(pickerYear) ? Math.max(todayYear, pickerYear) : todayYear;
+  const low = Number.isFinite(pickerYear) ? Math.min(todayYear, pickerYear) : todayYear;
+  return { min: low - 100, max: base + 30 };
+}
+
+/** Clamp a year into the selectable range. */
+export function clampPickerYear(year: number, range: PickerYearRange): number {
+  if (!Number.isFinite(year)) return range.min;
+  return Math.min(range.max, Math.max(range.min, Math.round(year)));
+}
+
+/** Build a `YYYY-MM` month key from a year + month (month clamped 1–12). */
+export function buildPickerMonthKey(year: number, month: number): string {
+  const safeYear = Number.isFinite(year) ? Math.round(year) : new Date().getFullYear();
+  const safeMonth = Math.min(12, Math.max(1, Number.isFinite(month) ? Math.round(month) : 1));
+  return `${String(safeYear).padStart(4, "0")}-${pad2(safeMonth)}`;
+}
+
+/** Jump a month key to another month and/or year, keeping the other part. */
+export function setPickerMonth(monthKey: string, next: Partial<PickerMonthParts>): string {
+  const current = parsePickerMonthKey(monthKey) ?? {
+    year: new Date().getFullYear(),
+    month: 1,
+  };
+  return buildPickerMonthKey(next.year ?? current.year, next.month ?? current.month);
+}
+
+/** Years shown per page in the Year selector grid. */
+export const PICKER_YEAR_PAGE_SIZE = 12;
+
+/** Latest valid page start for a range + page size. */
+function maxPickerYearPageStart(range: PickerYearRange, pageSize: number): number {
+  return Math.max(range.min, range.max - pageSize + 1);
+}
+
+/** Align a page start to the year grid of the range so the anchor year is visible. */
+export function getPickerYearPageStart(
+  anchorYear: number,
+  range: PickerYearRange,
+  pageSize: number = PICKER_YEAR_PAGE_SIZE,
+): number {
+  const clamped = clampPickerYear(anchorYear, range);
+  const start = range.min + Math.floor((clamped - range.min) / pageSize) * pageSize;
+  return Math.min(start, maxPickerYearPageStart(range, pageSize));
+}
+
+/** Shift a year page start by `deltaPages` pages (clamped to the range). */
+export function shiftPickerYearPage(
+  start: number,
+  deltaPages: number,
+  range: PickerYearRange,
+  pageSize: number = PICKER_YEAR_PAGE_SIZE,
+): number {
+  const next = start + deltaPages * pageSize;
+  return Math.min(maxPickerYearPageStart(range, pageSize), Math.max(range.min, next));
+}
+
+/** Ascending list of the years in a page window (clamped to the range). */
+export function buildPickerYearPage(
+  start: number,
+  range: PickerYearRange,
+  pageSize: number = PICKER_YEAR_PAGE_SIZE,
+): number[] {
+  const safeStart = Math.min(
+    Math.max(range.min, start),
+    maxPickerYearPageStart(range, pageSize),
+  );
+  const end = Math.min(range.max, safeStart + pageSize - 1);
+  const years: number[] = [];
+  for (let year = safeStart; year <= end; year++) years.push(year);
+  return years;
+}
+
 export interface CalendarDayCell {
   iso: IsoDate;
   day: number;

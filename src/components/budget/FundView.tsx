@@ -14,9 +14,10 @@ import { calculatePurchaseSummary, filterPurchaseItems } from "@/lib/purchaseRul
 import { hearthTokens, tabularNums } from "@/theme/tokens";
 
 /**
- * Fund section (v1.1.1, Budget tab): Current Funds model — the money the user
- * actually has on hand now (editable) minus Planned Spend (planned Purchases
- * estimated total incl. tax + unpaid bills) = Projected Leftover.
+ * Fund section (v1.5 UI 2, Budget tab): clean hero Current Funds figure with a
+ * 3-line ledger (Current Funds − Planned Spend = Projected Leftover). The edit
+ * row puts the input on its own full row and Save/Cancel below it so the
+ * buttons never clip on 360–390 px screens.
  */
 export function FundView() {
   const { user } = useAuth();
@@ -71,7 +72,7 @@ export function FundView() {
   return (
     <Card>
       <View className="flex-row items-center justify-between">
-        <Text className="font-inter-semibold text-base text-text-primary">Current Funds</Text>
+        <Text className="font-inter-medium text-xs text-text-secondary">Current Funds</Text>
         {user !== null && !editing ? (
           <Pressable
             onPress={startEditing}
@@ -85,32 +86,29 @@ export function FundView() {
           </Pressable>
         ) : null}
       </View>
-      <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-        The money you actually have on hand right now. Expenses, paid bills, and bought purchases
-        subtract automatically.
-      </Text>
 
-      <Text
-        style={tabularNums}
-        className="mt-3 font-inter-bold text-2xl text-text-primary"
-      >
+      <Text style={tabularNums} className="mt-1 font-inter-bold text-3xl text-text-primary">
         {formatCAD(overview.currentFunds)}
       </Text>
+      <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+        The money you have on hand right now — expenses, paid bills, and bought purchases subtract
+        automatically.
+      </Text>
 
-      <View className="mt-3 border-t border-border pt-3">
-        <View className="flex-row items-center justify-between py-1">
+      <View className="mt-4 border-t border-border">
+        <View className="flex-row items-center justify-between py-2">
           <Text className="font-inter-medium text-sm text-text-secondary">Current Funds</Text>
           <Text style={tabularNums} className="font-inter-semibold text-sm text-text-primary">
             {formatCAD(overview.currentFunds)}
           </Text>
         </View>
-        <View className="flex-row items-center justify-between py-1">
+        <View className="flex-row items-center justify-between border-t border-border py-2">
           <Text className="font-inter-medium text-sm text-text-secondary">− Planned Spend</Text>
           <Text style={tabularNums} className="font-inter-semibold text-sm text-warning">
             −{formatCAD(overview.plannedSpend)}
           </Text>
         </View>
-        <View className="mt-1 flex-row items-center justify-between border-t border-border pt-2">
+        <View className="flex-row items-center justify-between border-t border-border py-2">
           <Text className="font-inter-semibold text-sm text-text-primary">
             = Projected Leftover
           </Text>
@@ -136,23 +134,23 @@ export function FundView() {
           <Text className="font-inter-medium text-sm text-text-secondary">
             Current Funds (CAD)
           </Text>
-          <View className="mt-2 flex-row items-center gap-2">
-            <TextInput
-              value={draft}
-              onChangeText={setDraft}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-              placeholderTextColor={hearthTokens.colors.textSecondary}
-              accessibilityLabel="Current Funds"
-              className="flex-1 rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary"
-            />
+          <TextInput
+            value={draft}
+            onChangeText={setDraft}
+            keyboardType="decimal-pad"
+            placeholder="0.00"
+            placeholderTextColor={hearthTokens.colors.textSecondary}
+            accessibilityLabel="Current Funds"
+            className="mt-2 w-full rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary"
+          />
+          <View className="mt-2 flex-row gap-2">
             <Pressable
               onPress={handleSave}
               disabled={saving}
               accessibilityRole="button"
               accessibilityLabel="Save Current Funds"
               className={cn(
-                "items-center justify-center rounded-xl bg-primary px-4 py-2.5 active:opacity-80",
+                "flex-1 items-center justify-center rounded-xl bg-primary px-4 py-3 active:opacity-80",
                 saving && "opacity-70",
               )}
             >
@@ -167,7 +165,7 @@ export function FundView() {
               disabled={saving}
               accessibilityRole="button"
               accessibilityLabel="Cancel Current Funds edit"
-              className="items-center justify-center rounded-xl border border-border-strong bg-surface px-3 py-2.5 active:opacity-80"
+              className="flex-1 items-center justify-center rounded-xl border border-border-strong bg-surface px-4 py-3 active:opacity-80"
             >
               <Text className="font-inter-semibold text-sm text-text-primary">Cancel</Text>
             </Pressable>

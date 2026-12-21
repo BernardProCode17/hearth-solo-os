@@ -13,7 +13,13 @@ import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHead
 import { PurchaseListSection } from "@/components/supplies/PurchaseListSection";
 import { SupplyItemFormModal } from "@/components/supplies/SupplyItemFormModal";
 import { SupplyRow } from "@/components/supplies/SupplyRow";
-import { EmptyState, InlineError, ScreenHeader, SegmentedControl } from "@/components/ui";
+import {
+  EmptyState,
+  GroupedCard,
+  InlineError,
+  ScreenHeader,
+  SegmentedControl,
+} from "@/components/ui";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { usePurchases } from "@/context/PurchasesContext";
 import { goBackOr } from "@/lib/navigation";
@@ -63,6 +69,8 @@ export default function SuppliesScreen() {
   const [section, setSection] = useState<SuppliesSection>("inventory");
   const [itemFormVisible, setItemFormVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<ConsumableRow | null>(null);
+  /** Bumped by the + Add button on the Purchase List tab (opens New list / Add item). */
+  const [addSignal, setAddSignal] = useState(0);
 
   const todayIso = getLocalTodayIso();
   const sortedConsumables = sortConsumablesForSupplies(consumables);
@@ -86,6 +94,14 @@ export default function SuppliesScreen() {
     setItemFormVisible(true);
   };
 
+  const handleAddPress = () => {
+    if (section === "inventory") {
+      openAddItem();
+      return;
+    }
+    setAddSignal((current) => current + 1);
+  };
+
   const handleItemSubmit = async (payload: SupplyItemPayload, itemId: string | null) => {
     if (itemId) {
       await updateConsumable(itemId, payload);
@@ -103,7 +119,7 @@ export default function SuppliesScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader
         title="Supplies"
         backLabel="More"
@@ -124,30 +140,34 @@ export default function SuppliesScreen() {
           />
         }
       >
-        <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
+        <View className="flex-row items-center gap-2">
+          <SegmentedControl
+            className="flex-1"
+            options={SECTION_OPTIONS}
+            value={section}
+            onChange={setSection}
+          />
+          <Pressable
+            onPress={handleAddPress}
+            accessibilityRole="button"
+            accessibilityLabel={
+              section === "inventory" ? "Add inventory item" : "Add purchase list or item"
+            }
+            hitSlop={6}
+            className="h-10 flex-row items-center rounded-xl bg-primary px-3 active:opacity-80"
+          >
+            <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
+            <Text className="ml-0.5 font-inter-semibold text-sm text-white">Add</Text>
+          </Pressable>
+        </View>
 
         {section === "inventory" ? (
           <>
-            <View className="mt-4 flex-row items-center justify-between">
-              <View className="flex-1 pr-2">
-                <Text className="font-inter-medium text-sm text-text-secondary">
-                  {consumables.length} {consumables.length === 1 ? "item" : "items"}
-                  {lowCount > 0 ? ` · ${lowCount} need restock` : ""}
-                </Text>
-                <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                  Everything you own at home — tap an item to restock +1.
-                </Text>
-              </View>
-              <Pressable
-                onPress={openAddItem}
-                accessibilityRole="button"
-                accessibilityLabel="Add inventory item"
-                className="flex-row items-center rounded-full bg-primary px-3.5 py-1.5 active:opacity-80"
-              >
-                <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
-                <Text className="ml-0.5 font-inter-semibold text-sm text-white">Add item</Text>
-              </Pressable>
-            </View>
+            <Text className="mt-4 font-inter-regular text-xs text-text-secondary">
+              {consumables.length} {consumables.length === 1 ? "item" : "items"}
+              {lowCount > 0 ? ` · ${lowCount} need${lowCount === 1 ? "s" : ""} restock` : ""} — tap
+              an item to restock +1.
+            </Text>
 
             {error ? (
               <InlineError
@@ -167,19 +187,20 @@ export default function SuppliesScreen() {
                 <ActivityIndicator color={hearthTokens.colors.primary} />
               </View>
             ) : sortedConsumables.length > 0 ? (
-              <View className="mt-4 gap-3">
-                {sortedConsumables.map((item) => (
+              <GroupedCard className="mt-3">
+                {sortedConsumables.map((item, index) => (
                   <SupplyRow
                     key={item.id}
                     item={item}
                     todayIso={todayIso}
                     pending={pendingIds.includes(item.id)}
+                    divider={index > 0}
                     onRestock={() => handleRestock(item)}
                     onConsume={() => handleConsume(item)}
                     onEdit={() => openEditItem(item)}
                   />
                 ))}
-              </View>
+              </GroupedCard>
             ) : (
               <EmptyState
                 icon="cube-outline"
@@ -193,7 +214,7 @@ export default function SuppliesScreen() {
           </>
         ) : (
           <View className="mt-4">
-            <PurchaseListSection />
+            <PurchaseListSection addSignal={addSignal} />
           </View>
         )}
       </ScrollView>

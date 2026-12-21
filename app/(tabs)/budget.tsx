@@ -7,7 +7,7 @@ import { ExInView } from "@/components/budget/ExInView";
 import { ExpenseItem } from "@/components/budget/ExpenseItem";
 import { FundView } from "@/components/budget/FundView";
 import { BuyingView } from "@/components/buying/BuyingView";
-import { EmptyState, InlineError, ScreenHeader, SegmentedControl } from "@/components/ui";
+import { EmptyState, GroupedCard, InlineError, ScreenHeader, SegmentedControl } from "@/components/ui";
 import { useBudget } from "@/context/BudgetContext";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { usePurchases } from "@/context/PurchasesContext";
@@ -89,7 +89,7 @@ export default function BudgetScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader title="Budget" />
 
       <View className="px-4 pt-4">
@@ -139,18 +139,19 @@ export default function BudgetScreen() {
                 Upcoming bills
               </Text>
               {billOccurrences.length > 0 ? (
-                <View className="gap-3">
-                  {billOccurrences.map(({ bill, dueDate }) => (
+                <GroupedCard>
+                  {billOccurrences.map(({ bill, dueDate }, index) => (
                     <BillRow
                       key={bill.id}
                       bill={bill}
                       todayIso={todayIso}
                       dueDate={dueDate}
                       pending={pendingBillIds.includes(bill.id)}
+                      divider={index > 0}
                       onMarkPaid={() => handleMarkPaid(bill)}
                     />
                   ))}
-                </View>
+                </GroupedCard>
               ) : (
                 <EmptyState
                   icon="receipt-outline"
@@ -170,11 +171,16 @@ export default function BudgetScreen() {
                 Recent expenses
               </Text>
               {recentExpenses.length > 0 ? (
-                <View className="gap-3">
-                  {recentExpenses.map((expense) => (
-                    <ExpenseItem key={expense.id} expense={expense} todayIso={todayIso} />
+                <GroupedCard>
+                  {recentExpenses.map((expense, index) => (
+                    <ExpenseItem
+                      key={expense.id}
+                      expense={expense}
+                      todayIso={todayIso}
+                      divider={index > 0}
+                    />
                   ))}
-                </View>
+                </GroupedCard>
               ) : (
                 <EmptyState
                   icon="card-outline"

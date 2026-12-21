@@ -3,10 +3,10 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { MarkBoughtSheet } from "@/components/buying/MarkBoughtSheet";
+import { PurchaseFilterSheet } from "@/components/buying/PurchaseFilterSheet";
 import { PurchaseItemFormModal } from "@/components/buying/PurchaseItemFormModal";
 import { PurchaseItemRow } from "@/components/buying/PurchaseItemRow";
-import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
-import { Card, EmptyState, InlineError, SegmentedControl } from "@/components/ui";
+import { EmptyState, GroupedCard, InlineError, SegmentedControl, StatusDot } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { getTaxSettingsFromProfile, usePurchases } from "@/context/PurchasesContext";
@@ -14,7 +14,6 @@ import { useSafety } from "@/context/SafetyContext";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import {
-  PURCHASE_CATEGORY_FILTER_OPTIONS,
   calculatePurchaseLineTotals,
   calculatePurchaseSummary,
   filterPurchaseItems,
@@ -25,7 +24,7 @@ import {
   type PurchaseSummary,
 } from "@/lib/purchaseRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type {
   PurchaseItemRow as PurchaseItemRowData,
   PurchaseItemStatus,
@@ -37,21 +36,43 @@ export type BuyingViewProps = {
   onAutoAddHandled?: () => void;
 };
 
-function SummaryStat({ label, value }: { label: string; value: string }) {
+/** Compact inline summary strip: `4 items · $1,352.81 + $161.95 tax = $1,514.76`. */
+function SummaryStrip({ summary, totalLabel }: { summary: PurchaseSummary; totalLabel: string }) {
   return (
-    <View className="flex-1">
-      <Text className="font-inter-medium text-xs text-text-secondary">{label}</Text>
-      <Text numberOfLines={1} className="mt-1 font-inter-bold text-base text-text-primary">
-        {value}
+    <View className="mt-3 rounded-xl border border-border bg-surface px-3 py-2">
+      <View className="flex-row flex-wrap items-center">
+        <Text className="font-inter-medium text-xs text-text-secondary">
+          {summary.itemCount} {summary.itemCount === 1 ? "item" : "items"} ·{" "}
+        </Text>
+        <Text style={tabularNums} className="font-inter-medium text-xs text-text-primary">
+          {formatCAD(summary.subtotal)}
+        </Text>
+        <Text className="font-inter-regular text-xs text-text-secondary"> + </Text>
+        <Text style={tabularNums} className="font-inter-medium text-xs text-text-primary">
+          {formatCAD(summary.tax)}
+        </Text>
+        <Text className="font-inter-regular text-xs text-text-secondary">
+          {summary.taxInclusive ? " incl. tax = " : " tax = "}
+        </Text>
+        <Text style={tabularNums} className="font-inter-semibold text-xs text-text-primary">
+          {formatCAD(summary.total)}
+        </Text>
+      </View>
+      <Text className="mt-0.5 font-inter-regular text-[11px] text-text-secondary">
+        {totalLabel} · Tax: {summary.taxRateLabel}
+        {summary.taxInclusive ? " · prices include tax" : ""}
+        {summary.taxExemptCount > 0 ? ` · ${summary.taxExemptCount} tax-exempt` : ""}
       </Text>
     </View>
   );
 }
 
 /**
- * Buying / Purchase List (v1.1) inside the Budget tab: Planned vs History
- * tabs, category pills, tax-aware summary, Add/Edit modal and Mark bought
- * confirm sheet. Clearly separate from Supplies (what the user already owns).
+ * Buying / Purchase List (v1.5 UI 2 declutter) inside the Budget tab: one
+ * Planned | History toggle + one compact Filter button (Category & List chips
+ * live in a bottom sheet), a compact inline summary strip, and sleek flat rows
+ * (circular check button → Mark Bought sheet; tap the row to edit/delete).
+ * Clearly separate from Supplies (what the user already owns).
  */
 export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingViewProps) {
   const { user } = useAuth();
@@ -77,14 +98,15 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
   const [statusTab, setStatusTab] = useState<PurchaseItemStatus>("planned");
   const [categoryFilter, setCategoryFilter] = useState<PurchaseCategoryFilter>("all");
   const [listFilter, setListFilter] = useState<string>("all");
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
   const [formVisible, setFormVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<PurchaseItemRowData | null>(null);
   const [formSaving, setFormSaving] = useState(false);
+  const [formDeleting, setFormDeleting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [boughtTarget, setBoughtTarget] = useState<PurchaseItemRowData | null>(null);
   const [boughtSaving, setBoughtSaving] = useState(false);
   const [boughtError, setBoughtError] = useState<string | null>(null);
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const effectiveListFilter =
     listFilter === "all" || listFilter === "none" || lists.some((list) => list.id === listFilter)
@@ -154,6 +176,23 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
     }
   };
 
+  const handleDeleteEditing = async () => {
+    if (!editingItem || formDeleting) return;
+    setFormDeleting(true);
+    setFormError(null);
+    try {
+      await deleteItem(editingItem.id);
+      setFormVisible(false);
+      setEditingItem(null);
+    } catch (deleteError) {
+      setFormError(
+        deleteError instanceof Error ? deleteError.message : "Could not delete the purchase item.",
+      );
+    } finally {
+      setFormDeleting(false);
+    }
+  };
+
   const handleConfirmBought = async (draft: BoughtDraftInput) => {
     if (!boughtTarget) return;
     setBoughtError(null);
@@ -169,35 +208,6 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
       setBoughtSaving(false);
     }
   };
-
-  const handleConfirmDelete = (itemId: string) => {
-    setConfirmDeleteId(null);
-    void deleteItem(itemId).catch(() => undefined);
-  };
-
-  const renderSummaryCard = (title: string, summary: PurchaseSummary, totalLabel: string) => (
-    <Card className="mt-3">
-      <View className="flex-row items-center justify-between">
-        <Text className="font-inter-semibold text-sm text-text-primary">{title}</Text>
-        <Text className="font-inter-medium text-xs text-text-secondary">
-          {summary.itemCount} {summary.itemCount === 1 ? "item" : "items"}
-        </Text>
-      </View>
-      <View className="mt-3 flex-row">
-        <SummaryStat label="Subtotal" value={formatCAD(summary.subtotal)} />
-        <SummaryStat
-          label={summary.taxInclusive ? "Incl. tax" : "Est. tax"}
-          value={formatCAD(summary.tax)}
-        />
-        <SummaryStat label={totalLabel} value={formatCAD(summary.total)} />
-      </View>
-      <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-        Tax: {summary.taxRateLabel}
-        {summary.taxInclusive ? " · prices include tax" : ""}
-        {summary.taxExemptCount > 0 ? ` · ${summary.taxExemptCount} tax-exempt` : ""}
-      </Text>
-    </Card>
-  );
 
   return (
     <View>
@@ -241,46 +251,64 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
         </Text>
       ) : null}
 
-      <SegmentedControl
-        className="mt-3"
-        options={[
-          { value: "planned", label: "Planned" },
-          { value: "bought", label: "History" },
-        ]}
-        value={statusTab}
-        onChange={setStatusTab}
-      />
-      <OptionChipGroup
-        label="Category"
-        options={PURCHASE_CATEGORY_FILTER_OPTIONS}
-        value={categoryFilter}
-        onChange={setCategoryFilter}
-      />
-      {lists.length > 0 ? (
-        <OptionChipGroup
-          label="List"
-          options={listFilterOptions}
-          value={effectiveListFilter}
-          onChange={setListFilter}
+      <View className="mt-3 flex-row items-center gap-2">
+        <SegmentedControl
+          className="flex-1"
+          options={[
+            { value: "planned", label: "Planned" },
+            { value: "bought", label: "History" },
+          ]}
+          value={statusTab}
+          onChange={setStatusTab}
         />
-      ) : null}
+        <Pressable
+          onPress={() => setFilterSheetOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            hasActiveFilters ? "Filter purchases (filters active)" : "Filter purchases"
+          }
+          hitSlop={6}
+          className={cn(
+            "h-10 w-10 items-center justify-center rounded-xl border bg-surface active:bg-surface-secondary",
+            hasActiveFilters ? "border-primary" : "border-border",
+          )}
+        >
+          <Ionicons
+            name="funnel-outline"
+            size={16}
+            color={
+              hasActiveFilters
+                ? hearthTokens.colors.primary
+                : hearthTokens.colors.textSecondary
+            }
+          />
+          {hasActiveFilters ? (
+            <View className="absolute right-1 top-1">
+              <StatusDot tone="sage" size={7} />
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
 
-      {statusTab === "planned"
-        ? renderSummaryCard("Planned summary", plannedSummary, "Est. total")
-        : renderSummaryCard("History totals", historySummary, "Paid total")}
+      {statusTab === "planned" ? (
+        <SummaryStrip summary={plannedSummary} totalLabel="Est. total" />
+      ) : (
+        <SummaryStrip summary={historySummary} totalLabel="Paid total" />
+      )}
 
       {loading && items.length === 0 ? (
         <View className="items-center py-8">
           <ActivityIndicator color={hearthTokens.colors.primary} />
         </View>
       ) : visibleItems.length > 0 ? (
-        <View className="mt-3 gap-3">
-          {visibleItems.map((item) => (
+        <GroupedCard className="mt-3">
+          {visibleItems.map((item, index) => (
             <PurchaseItemRow
               key={item.id}
               item={item}
               isHistory={statusTab === "bought"}
               todayIso={todayIso}
+              divider={index > 0}
               lineTotals={calculatePurchaseLineTotals(
                 statusTab === "bought"
                   ? (item.actual_price ?? item.estimated_price ?? 0)
@@ -290,18 +318,14 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
                 taxSettings,
               )}
               pending={pendingIds.includes(item.id)}
-              confirmDelete={confirmDeleteId === item.id}
               onEdit={() => openEditForm(item)}
               onMarkBought={() => {
                 setBoughtError(null);
                 setBoughtTarget(item);
               }}
-              onRequestDelete={() => setConfirmDeleteId(item.id)}
-              onCancelDelete={() => setConfirmDeleteId(null)}
-              onConfirmDelete={() => handleConfirmDelete(item.id)}
             />
           ))}
-        </View>
+        </GroupedCard>
       ) : unfilteredCount > 0 && hasActiveFilters ? (
         <EmptyState
           icon="funnel-outline"
@@ -332,6 +356,21 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
         />
       )}
 
+      <PurchaseFilterSheet
+        visible={filterSheetOpen}
+        categoryFilter={categoryFilter}
+        onCategoryChange={setCategoryFilter}
+        listFilter={effectiveListFilter}
+        listFilterOptions={listFilterOptions}
+        onListChange={setListFilter}
+        hasActiveFilters={hasActiveFilters}
+        onReset={() => {
+          setCategoryFilter("all");
+          setListFilter("all");
+        }}
+        onClose={() => setFilterSheetOpen(false)}
+      />
+
       <PurchaseItemFormModal
         visible={formVisible}
         item={editingItem}
@@ -339,13 +378,15 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
         lists={lists}
         historyItems={allHistoryItems}
         saving={formSaving}
+        deleting={formDeleting}
         error={formError}
         onClose={() => {
-          if (formSaving) return;
+          if (formSaving || formDeleting) return;
           setFormVisible(false);
           setEditingItem(null);
         }}
         onSubmit={(draft) => void handleSubmitDraft(draft)}
+        onDelete={editingItem ? () => void handleDeleteEditing() : undefined}
       />
 
       <MarkBoughtSheet
@@ -364,3 +405,4 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
     </View>
   );
 }
+

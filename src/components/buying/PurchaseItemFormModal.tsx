@@ -52,6 +52,10 @@ export type PurchaseItemFormModalProps = {
   error: string | null;
   onClose: () => void;
   onSubmit: (draft: PurchaseDraftInput) => void;
+  /** Optional delete action shown while editing (two-step confirm). */
+  onDelete?: () => void;
+  /** True while the delete request is in flight. */
+  deleting?: boolean;
 };
 
 /** Add / Edit purchase bottom-sheet modal (Budget → Purchases and Supplies → Purchase List). */
@@ -67,6 +71,8 @@ export function PurchaseItemFormModal({
   error,
   onClose,
   onSubmit,
+  onDelete,
+  deleting = false,
 }: PurchaseItemFormModalProps) {
   const insets = useSafeAreaInsets();
 
@@ -83,6 +89,7 @@ export function PurchaseItemFormModal({
   const [listId, setListId] = useState<string | null>(null);
   const [newListName, setNewListName] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const suggestions = showSuggestions
     ? getPurchaseHistorySuggestions(historyItems, name, 5)
@@ -102,6 +109,7 @@ export function PurchaseItemFormModal({
   useEffect(() => {
     if (!visible) return;
     setShowSuggestions(false);
+    setConfirmDelete(false);
     if (item) {
       setName(item.name);
       setCategory(item.category);
@@ -455,6 +463,47 @@ export function PurchaseItemFormModal({
               saving={saving}
               onPress={handleSubmit}
             />
+
+            {item && onDelete ? (
+              confirmDelete ? (
+                <View className="mt-3 flex-row items-center gap-2 rounded-xl border border-error bg-error-soft px-3 py-2">
+                  <Text className="flex-1 font-inter-medium text-xs text-error">
+                    Delete this item?
+                  </Text>
+                  <Pressable
+                    onPress={() => setConfirmDelete(false)}
+                    disabled={deleting}
+                    accessibilityRole="button"
+                    accessibilityLabel="Keep item"
+                    className="rounded-lg border border-border bg-surface px-3 py-1.5 active:opacity-80"
+                  >
+                    <Text className="font-inter-semibold text-xs text-text-primary">Keep</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={onDelete}
+                    disabled={deleting || saving}
+                    accessibilityRole="button"
+                    accessibilityLabel="Confirm delete item"
+                    className="rounded-lg bg-error px-3 py-1.5 active:opacity-80"
+                  >
+                    <Text className="font-inter-semibold text-xs text-white">
+                      {deleting ? "Deleting…" : "Delete"}
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Pressable
+                  onPress={() => setConfirmDelete(true)}
+                  disabled={saving || deleting}
+                  accessibilityRole="button"
+                  accessibilityLabel="Delete item"
+                  hitSlop={6}
+                  className="mt-2 self-center py-2 active:opacity-70"
+                >
+                  <Text className="font-inter-semibold text-sm text-error">Delete item</Text>
+                </Pressable>
+              )
+            ) : null}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

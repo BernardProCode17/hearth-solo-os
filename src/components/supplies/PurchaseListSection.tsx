@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
@@ -6,7 +6,7 @@ import { MarkBoughtSheet } from "@/components/buying/MarkBoughtSheet";
 import { PurchaseItemFormModal } from "@/components/buying/PurchaseItemFormModal";
 import { PurchaseItemRow } from "@/components/buying/PurchaseItemRow";
 import { PurchaseListFormModal } from "@/components/supplies/PurchaseListFormModal";
-import { Badge, Card, EmptyState, InlineError } from "@/components/ui";
+import { EmptyState, GroupedCard, InlineError, ListRow } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { getTaxSettingsFromProfile, usePurchases } from "@/context/PurchasesContext";
@@ -26,20 +26,25 @@ import {
   type PurchaseListPayload,
 } from "@/lib/purchaseRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type {
   PurchaseItemRow as PurchaseItemRowData,
   PurchaseListRow,
 } from "@/types/contracts";
 
+export type PurchaseListSectionProps = {
+  /** Incremented by the Supplies screen's + Add button to open New list / Add item. */
+  addSignal?: number;
+};
+
 /**
- * Supplies → Purchase List (v1.2.1): user-created Purchase Lists (name + type)
- * backed by the same `purchase_lists` / `purchase_items` data as Budget →
- * Purchases. Opening a list shows its items + total and lets the user add
- * items right inside it (category DEFAULTS from the list type but stays fully
- * editable). Standalone single-item purchases live in Budget → Purchases.
+ * Supplies → Purchase List (v1.5 UI 2): user-created Purchase Lists (name +
+ * type) backed by the same `purchase_lists` / `purchase_items` data as Budget
+ * → Purchases. The list index is a flat grouped list (`Week 2 Grocery · 1
+ * item · $3.25`); opening a list shows a compact summary strip and sleek flat
+ * item rows (circular check → Mark Bought sheet; tap the row to edit/delete).
  */
-export function PurchaseListSection() {
+export function PurchaseListSection({ addSignal = 0 }: PurchaseListSectionProps) {
   const { user } = useAuth();
   const {
     items,
@@ -69,11 +74,11 @@ export function PurchaseListSection() {
   const [itemFormVisible, setItemFormVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<PurchaseItemRowData | null>(null);
   const [itemSaving, setItemSaving] = useState(false);
+  const [itemDeleting, setItemDeleting] = useState(false);
   const [itemError, setItemError] = useState<string | null>(null);
   const [boughtTarget, setBoughtTarget] = useState<PurchaseItemRowData | null>(null);
   const [boughtSaving, setBoughtSaving] = useState(false);
   const [boughtError, setBoughtError] = useState<string | null>(null);
-  const [confirmDeleteItemId, setConfirmDeleteItemId] = useState<string | null>(null);
   const [confirmDeleteList, setConfirmDeleteList] = useState(false);
   const [deletingList, setDeletingList] = useState(false);
 
@@ -121,6 +126,28 @@ export function PurchaseListSection() {
     setListFormVisible(true);
   };
 
+  const openAddItem = () => {
+    if (!user) return;
+    setEditingItem(null);
+    setItemError(null);
+    setItemFormVisible(true);
+  };
+
+  const openEditItem = (item: PurchaseItemRowData) => {
+    setEditingItem(item);
+    setItemError(null);
+    setItemFormVisible(true);
+  };
+
+  const lastAddSignal = useRef(addSignal);
+  useEffect(() => {
+    if (addSignal === lastAddSignal.current) return;
+    lastAddSignal.current = addSignal;
+    if (addSignal <= 0) return;
+    if (selectedList) openAddItem();
+    else openNewList();
+  }, [addSignal, selectedList]);
+
   const handleListSubmit = async (payload: PurchaseListPayload, listId: string | null) => {
     if (listId) {
       await updateList(listId, payload);
@@ -140,19 +167,6 @@ export function PurchaseListSection() {
     } finally {
       setDeletingList(false);
     }
-  };
-
-  const openAddItem = () => {
-    if (!user) return;
-    setEditingItem(null);
-    setItemError(null);
-    setItemFormVisible(true);
-  };
-
-  const openEditItem = (item: PurchaseItemRowData) => {
-    setEditingItem(item);
-    setItemError(null);
-    setItemFormVisible(true);
   };
 
   const handleItemSubmit = async (draft: PurchaseDraftInput) => {
@@ -180,6 +194,23 @@ export function PurchaseListSection() {
     }
   };
 
+  const handleDeleteEditingItem = async () => {
+    if (!editingItem || itemDeleting) return;
+    setItemDeleting(true);
+    setItemError(null);
+    try {
+      await deleteItem(editingItem.id);
+      setItemFormVisible(false);
+      setEditingItem(null);
+    } catch (deleteError) {
+      setItemError(
+        deleteError instanceof Error ? deleteError.message : "Could not delete the item.",
+      );
+    } finally {
+      setItemDeleting(false);
+    }
+  };
+
   const handleConfirmBought = async (draft: BoughtDraftInput) => {
     if (!boughtTarget) return;
     setBoughtError(null);
@@ -196,10 +227,27 @@ export function PurchaseListSection() {
     }
   };
 
-  const handleConfirmDeleteItem = (itemId: string) => {
-    setConfirmDeleteItemId(null);
-    void deleteItem(itemId).catch(() => undefined);
-  };
+  const renderItemRow = (item: PurchaseItemRowData, index: number, isHistory: boolean) => (
+    <PurchaseItemRow
+      key={item.id}
+      item={item}
+      isHistory={isHistory}
+      todayIso={todayIso}
+      divider={index > 0}
+      lineTotals={calculatePurchaseLineTotals(
+        isHistory ? (item.actual_price ?? item.estimated_price ?? 0) : (item.estimated_price ?? 0),
+        item.quantity,
+        item.tax_exempt,
+        taxSettings,
+      )}
+      pending={pendingIds.includes(item.id)}
+      onEdit={() => openEditItem(item)}
+      onMarkBought={() => {
+        setBoughtError(null);
+        setBoughtTarget(item);
+      }}
+    />
+  );
 
   return (
     <View>
@@ -217,30 +265,10 @@ export function PurchaseListSection() {
 
       {selectedList ? null : (
         <>
-          <View className="flex-row items-center justify-between">
-            <View className="flex-1">
-              <Text className="font-inter-semibold text-base text-text-primary">
-                Purchase Lists
-              </Text>
-              <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                Create lists like Weekly Groceries or Apartment Setup — items stay in sync with
-                Budget → Purchases.
-              </Text>
-            </View>
-            <Pressable
-              onPress={openNewList}
-              disabled={!user}
-              accessibilityRole="button"
-              accessibilityLabel="New purchase list"
-              className={cn(
-                "ml-3 flex-row items-center rounded-full bg-primary-soft px-3 py-1.5 active:opacity-80",
-                !user && "opacity-60",
-              )}
-            >
-              <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
-              <Text className="ml-0.5 font-inter-semibold text-sm text-primary">New list</Text>
-            </Pressable>
-          </View>
+          <Text className="font-inter-regular text-xs text-text-secondary">
+            Create lists like Weekly Groceries or Apartment Setup — items stay in sync with Budget
+            → Purchases.
+          </Text>
 
           {loading && lists.length === 0 ? (
             <View className="items-center py-8">
@@ -250,62 +278,42 @@ export function PurchaseListSection() {
             <EmptyState
               icon="list-outline"
               title="No purchase lists yet"
-              description="Create a list, pick its type, then add items right inside it. Single items can still be added without a list in Budget → Purchases."
+              description="Tap + Add to create a list, pick its type, then add items right inside it. Single items can still be added without a list in Budget → Purchases."
               actionLabel={user ? "New list" : undefined}
               onAction={user ? openNewList : undefined}
               className="py-8"
             />
           ) : (
-            <View className="mt-3 gap-3">
-              {lists.map((list) => {
+            <GroupedCard className="mt-3">
+              {lists.map((list, index) => {
                 const info = listSummaries.get(list.id);
+                const plannedCount = info?.plannedCount ?? 0;
+                const boughtCount = info?.boughtCount ?? 0;
+                const subtitle = [
+                  `${plannedCount} ${plannedCount === 1 ? "item" : "items"}`,
+                  formatCAD(info?.total ?? 0),
+                  boughtCount > 0 ? `${boughtCount} bought` : null,
+                ]
+                  .filter((part): part is string => Boolean(part))
+                  .join(" · ");
                 return (
-                  <Card
+                  <ListRow
                     key={list.id}
+                    title={list.name}
+                    subtitle={subtitle}
+                    divider={index > 0}
+                    showChevron
                     onPress={() => setSelectedListId(list.id)}
                     accessibilityLabel={`Open purchase list ${list.name}`}
-                  >
-                    <View className="flex-row items-center">
-                      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
-                        <Ionicons
-                          name="list-outline"
-                          size={20}
-                          color={hearthTokens.colors.primary}
-                        />
-                      </View>
-                      <View className="flex-1 pr-2">
-                        <Text
-                          className="font-inter-semibold text-base text-text-primary"
-                          numberOfLines={1}
-                        >
-                          {list.name}
-                        </Text>
-                        <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                          {info?.plannedCount ?? 0} planned · {info?.boughtCount ?? 0} bought ·
-                          Est. {formatCAD(info?.total ?? 0)}
-                        </Text>
-                      </View>
-                      <Badge label={getPurchaseListTypeLabel(list.list_type)} tone="neutral" />
-                      <View className="ml-2">
-                        <Ionicons
-                          name="chevron-forward"
-                          size={18}
-                          color={hearthTokens.colors.textSecondary}
-                        />
-                      </View>
-                    </View>
-                    {list.notes ? (
-                      <Text
-                        className="mt-2 font-inter-regular text-xs text-text-secondary"
-                        numberOfLines={2}
-                      >
-                        {list.notes}
+                    right={
+                      <Text className="font-inter-regular text-[11px] text-text-secondary">
+                        {getPurchaseListTypeLabel(list.list_type)}
                       </Text>
-                    ) : null}
-                  </Card>
+                    }
+                  />
                 );
               })}
-            </View>
+            </GroupedCard>
           )}
         </>
       )}
@@ -319,202 +327,145 @@ export function PurchaseListSection() {
             }}
             accessibilityRole="button"
             accessibilityLabel="Back to all purchase lists"
+            hitSlop={6}
             className="flex-row items-center self-start py-1 active:opacity-70"
           >
             <Ionicons name="chevron-back" size={16} color={hearthTokens.colors.primary} />
             <Text className="ml-0.5 font-inter-semibold text-sm text-primary">All lists</Text>
           </Pressable>
 
-          <Card className="mt-2">
-            <View className="flex-row items-start justify-between">
-              <View className="flex-1 pr-2">
-                <Text className="font-inter-semibold text-base text-text-primary">
-                  {selectedList.name}
-                </Text>
-                <View className="mt-1 flex-row flex-wrap items-center gap-1.5">
-                  <Badge
-                    label={getPurchaseListTypeLabel(selectedList.list_type)}
-                    tone="primary"
-                  />
-                  <Badge label={`${detailPlanned.length} planned`} tone="neutral" />
-                  {detailHistory.length > 0 ? (
-                    <Badge label={`${detailHistory.length} bought`} tone="neutral" />
-                  ) : null}
-                </View>
-              </View>
-              <Pressable
-                onPress={() => openEditList(selectedList)}
-                accessibilityRole="button"
-                accessibilityLabel={`Edit list ${selectedList.name}`}
-                hitSlop={6}
-                className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
-              >
-                <Ionicons
-                  name="pencil-outline"
-                  size={16}
-                  color={hearthTokens.colors.textSecondary}
-                />
-              </Pressable>
-            </View>
-
-            {selectedList.notes ? (
-              <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-                {selectedList.notes}
+          <View className="mt-3 flex-row items-start justify-between">
+            <View className="flex-1 pr-2">
+              <Text className="font-inter-semibold text-base text-text-primary">
+                {selectedList.name}
               </Text>
-            ) : null}
-
-            <View className="mt-3 flex-row border-t border-border pt-3">
-              <View className="flex-1 pr-2">
-                <Text className="font-inter-medium text-xs text-text-secondary">Subtotal</Text>
-                <Text className="mt-1 font-inter-semibold text-sm text-text-primary">
-                  {formatCAD(detailSummary.subtotal)}
+              <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+                {getPurchaseListTypeLabel(selectedList.list_type)} list · {detailPlanned.length}{" "}
+                planned
+                {detailHistory.length > 0 ? ` · ${detailHistory.length} bought` : ""}
+              </Text>
+              {selectedList.notes ? (
+                <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                  {selectedList.notes}
                 </Text>
-              </View>
-              <View className="flex-1 pr-2">
-                <Text className="font-inter-medium text-xs text-text-secondary">
-                  {detailSummary.taxInclusive ? "Incl. tax" : "Est. tax"}
-                </Text>
-                <Text className="mt-1 font-inter-semibold text-sm text-text-primary">
-                  {formatCAD(detailSummary.tax)}
-                </Text>
-              </View>
-              <View className="flex-1">
-                <Text className="font-inter-medium text-xs text-text-secondary">List total</Text>
-                <Text className="mt-1 font-inter-bold text-sm text-text-primary">
-                  {formatCAD(detailSummary.total)}
-                </Text>
-              </View>
+              ) : null}
             </View>
-            <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-              Tax: {detailSummary.taxRateLabel} · items added here default to{" "}
+            <Pressable
+              onPress={() => openEditList(selectedList)}
+              accessibilityRole="button"
+              accessibilityLabel={`Edit list ${selectedList.name}`}
+              hitSlop={6}
+              className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:bg-surface-secondary"
+            >
+              <Ionicons
+                name="pencil-outline"
+                size={15}
+                color={hearthTokens.colors.textSecondary}
+              />
+            </Pressable>
+          </View>
+
+          <View className="mt-3 rounded-xl border border-border bg-surface px-3 py-2">
+            <View className="flex-row flex-wrap items-center">
+              <Text className="font-inter-medium text-xs text-text-secondary">
+                {detailSummary.itemCount} {detailSummary.itemCount === 1 ? "item" : "items"} ·{" "}
+              </Text>
+              <Text style={tabularNums} className="font-inter-medium text-xs text-text-primary">
+                {formatCAD(detailSummary.subtotal)}
+              </Text>
+              <Text className="font-inter-regular text-xs text-text-secondary"> + </Text>
+              <Text style={tabularNums} className="font-inter-medium text-xs text-text-primary">
+                {formatCAD(detailSummary.tax)}
+              </Text>
+              <Text className="font-inter-regular text-xs text-text-secondary">
+                {detailSummary.taxInclusive ? " incl. tax = " : " tax = "}
+              </Text>
+              <Text style={tabularNums} className="font-inter-semibold text-xs text-text-primary">
+                {formatCAD(detailSummary.total)}
+              </Text>
+            </View>
+            <Text className="mt-0.5 font-inter-regular text-[11px] text-text-secondary">
+              List total · Tax: {detailSummary.taxRateLabel} · items default to{" "}
               {getPurchaseCategoryLabel(getDefaultCategoryForListType(selectedList.list_type))}
             </Text>
+          </View>
 
+          <View className="mt-3 flex-row items-center">
             <Pressable
               onPress={openAddItem}
               disabled={!user}
               accessibilityRole="button"
               accessibilityLabel="Add item to this list"
               className={cn(
-                "mt-3 flex-row items-center justify-center rounded-xl bg-primary px-4 py-2.5 active:opacity-80",
+                "flex-row items-center rounded-full bg-primary px-3.5 py-1.5 active:opacity-80",
                 !user && "opacity-60",
               )}
             >
               <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
-              <Text className="ml-1.5 font-inter-semibold text-sm text-white">
-                Add item to list
-              </Text>
+              <Text className="ml-0.5 font-inter-semibold text-sm text-white">Add item</Text>
             </Pressable>
+          </View>
 
-            {confirmDeleteList ? (
-              <View className="mt-3 flex-row items-center gap-2 rounded-xl border border-error bg-error-soft px-3 py-2">
-                <Text className="flex-1 font-inter-medium text-xs text-error">
-                  Delete this list? Items stay in Budget → Purchases without a list.
-                </Text>
-                <Pressable
-                  onPress={() => setConfirmDeleteList(false)}
-                  disabled={deletingList}
-                  accessibilityRole="button"
-                  accessibilityLabel="Keep list"
-                  className="rounded-lg border border-border bg-surface px-3 py-1.5 active:opacity-80"
-                >
-                  <Text className="font-inter-semibold text-xs text-text-primary">Keep</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => void handleDeleteList()}
-                  disabled={deletingList}
-                  accessibilityRole="button"
-                  accessibilityLabel="Confirm delete list"
-                  className="rounded-lg bg-error px-3 py-1.5 active:opacity-80"
-                >
-                  <Text className="font-inter-semibold text-xs text-white">
-                    {deletingList ? "Deleting…" : "Delete"}
-                  </Text>
-                </Pressable>
-              </View>
-            ) : (
+          {confirmDeleteList ? (
+            <View className="mt-3 flex-row items-center gap-2 rounded-xl border border-error bg-error-soft px-3 py-2">
+              <Text className="flex-1 font-inter-medium text-xs text-error">
+                Delete this list? Items stay in Budget → Purchases without a list.
+              </Text>
               <Pressable
-                onPress={() => setConfirmDeleteList(true)}
+                onPress={() => setConfirmDeleteList(false)}
+                disabled={deletingList}
                 accessibilityRole="button"
-                accessibilityLabel="Delete list"
-                className="mt-2 self-start py-1 active:opacity-70"
+                accessibilityLabel="Keep list"
+                className="rounded-lg border border-border bg-surface px-3 py-1.5 active:opacity-80"
               >
-                <Text className="font-inter-semibold text-xs text-error">Delete list</Text>
+                <Text className="font-inter-semibold text-xs text-text-primary">Keep</Text>
               </Pressable>
-            )}
-          </Card>
+              <Pressable
+                onPress={() => void handleDeleteList()}
+                disabled={deletingList}
+                accessibilityRole="button"
+                accessibilityLabel="Confirm delete list"
+                className="rounded-lg bg-error px-3 py-1.5 active:opacity-80"
+              >
+                <Text className="font-inter-semibold text-xs text-white">
+                  {deletingList ? "Deleting…" : "Delete"}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => setConfirmDeleteList(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Delete list"
+              hitSlop={6}
+              className="mt-2 self-start py-1 active:opacity-70"
+            >
+              <Text className="font-inter-semibold text-xs text-error">Delete list</Text>
+            </Pressable>
+          )}
 
-          <Text className="mt-4 font-inter-semibold text-sm text-text-secondary">
+          <Text className="mb-2 mt-5 font-inter-semibold text-sm text-text-secondary">
             Planned items
           </Text>
           {detailPlanned.length > 0 ? (
-            <View className="mt-2 gap-3">
-              {detailPlanned.map((item) => (
-                <PurchaseItemRow
-                  key={item.id}
-                  item={item}
-                  isHistory={false}
-                  todayIso={todayIso}
-                  lineTotals={calculatePurchaseLineTotals(
-                    item.estimated_price ?? 0,
-                    item.quantity,
-                    item.tax_exempt,
-                    taxSettings,
-                  )}
-                  pending={pendingIds.includes(item.id)}
-                  confirmDelete={confirmDeleteItemId === item.id}
-                  onEdit={() => openEditItem(item)}
-                  onMarkBought={() => {
-                    setBoughtError(null);
-                    setBoughtTarget(item);
-                  }}
-                  onRequestDelete={() => setConfirmDeleteItemId(item.id)}
-                  onCancelDelete={() => setConfirmDeleteItemId(null)}
-                  onConfirmDelete={() => handleConfirmDeleteItem(item.id)}
-                />
-              ))}
-            </View>
+            <GroupedCard>
+              {detailPlanned.map((item, index) => renderItemRow(item, index, false))}
+            </GroupedCard>
           ) : (
-            <Card className="mt-2">
-              <Text className="font-inter-medium text-sm text-text-primary">
-                No planned items yet
-              </Text>
-              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                Tap Add item to list — the category defaults from the list type, and you can pick
-                any other category.
-              </Text>
-            </Card>
+            <Text className="font-inter-regular text-xs text-text-secondary">
+              No planned items yet — tap Add item; the category defaults from the list type and
+              stays editable.
+            </Text>
           )}
 
           {detailHistory.length > 0 ? (
             <>
-              <Text className="mt-4 font-inter-semibold text-sm text-text-secondary">Bought</Text>
-              <View className="mt-2 gap-3">
-                {detailHistory.map((item) => (
-                  <PurchaseItemRow
-                    key={item.id}
-                    item={item}
-                    isHistory
-                    todayIso={todayIso}
-                    lineTotals={calculatePurchaseLineTotals(
-                      item.actual_price ?? item.estimated_price ?? 0,
-                      item.quantity,
-                      item.tax_exempt,
-                      taxSettings,
-                    )}
-                    pending={pendingIds.includes(item.id)}
-                    confirmDelete={confirmDeleteItemId === item.id}
-                    onEdit={() => openEditItem(item)}
-                    onMarkBought={() => {
-                      setBoughtError(null);
-                      setBoughtTarget(item);
-                    }}
-                    onRequestDelete={() => setConfirmDeleteItemId(item.id)}
-                    onCancelDelete={() => setConfirmDeleteItemId(null)}
-                    onConfirmDelete={() => handleConfirmDeleteItem(item.id)}
-                  />
-                ))}
-              </View>
+              <Text className="mb-2 mt-5 font-inter-semibold text-sm text-text-secondary">
+                Bought
+              </Text>
+              <GroupedCard>
+                {detailHistory.map((item, index) => renderItemRow(item, index, true))}
+              </GroupedCard>
             </>
           ) : null}
         </>
@@ -541,13 +492,15 @@ export function PurchaseListSection() {
           selectedList ? getDefaultCategoryForListType(selectedList.list_type) : undefined
         }
         saving={itemSaving}
+        deleting={itemDeleting}
         error={itemError}
         onClose={() => {
-          if (itemSaving) return;
+          if (itemSaving || itemDeleting) return;
           setItemFormVisible(false);
           setEditingItem(null);
         }}
         onSubmit={(draft) => void handleItemSubmit(draft)}
+        onDelete={editingItem ? () => void handleDeleteEditingItem() : undefined}
       />
 
       <MarkBoughtSheet
@@ -566,6 +519,4 @@ export function PurchaseListSection() {
     </View>
   );
 }
-
-
 

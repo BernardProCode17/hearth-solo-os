@@ -27,7 +27,7 @@ export default function PlanScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader title="Plan" />
       <View className="px-4 pt-4">
         <SegmentedControl options={VIEW_OPTIONS} value={view} onChange={handleChangeView} />

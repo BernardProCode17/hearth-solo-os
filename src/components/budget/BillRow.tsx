@@ -1,11 +1,11 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { Badge } from "@/components/ui";
+import { StatusDot } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { getDueDateLabel } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type { BillRecurrence, BudgetBillRow, IsoDate } from "@/types/contracts";
 
 export type BillRowProps = {
@@ -14,6 +14,8 @@ export type BillRowProps = {
   dueDate: IsoDate | null;
   pending: boolean;
   onMarkPaid: () => void;
+  /** Draw the hairline top divider (false for the first row in a GroupedCard). */
+  divider?: boolean;
 };
 
 const RECURRENCE_LABELS: Record<BillRecurrence, string> = {
@@ -24,67 +26,84 @@ const RECURRENCE_LABELS: Record<BillRecurrence, string> = {
 };
 
 /**
- * Upcoming bill row: Mark Paid button while unpaid, green `✓ Paid` badge once
- * paid (state shared with Today's next-bill slot and Calendar bill dots).
+ * Upcoming bill flat row (v1.5 UI 2): hairline-divided row inside a
+ * GroupedCard — soft icon circle, title, one middot meta line
+ * (`$amount · Category · Monthly · Due…`), and a sage circular check button
+ * to mark paid (or a sage dot + "Paid" once paid). State stays shared with the
+ * Calendar bill dots.
  */
-export function BillRow({ bill, todayIso, dueDate, pending, onMarkPaid }: BillRowProps) {
+export function BillRow({
+  bill,
+  todayIso,
+  dueDate,
+  pending,
+  onMarkPaid,
+  divider = false,
+}: BillRowProps) {
+  const overdue = dueDate !== null && dueDate < todayIso && !bill.is_paid;
+  const metaParts = [
+    bill.category,
+    RECURRENCE_LABELS[bill.recurrence],
+    dueDate ? getDueDateLabel(dueDate, todayIso) : "No due day",
+  ].filter((part): part is string => Boolean(part));
+
   return (
-    <View className="flex-row items-start rounded-2xl border border-border bg-surface p-4">
+    <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
       <View
         className={cn(
-          "mr-3 h-10 w-10 items-center justify-center rounded-xl",
+          "mr-3 h-8 w-8 items-center justify-center rounded-full",
           bill.is_paid ? "bg-success-soft" : "bg-warning-soft",
         )}
       >
         <Ionicons
           name="receipt-outline"
-          size={18}
+          size={15}
           color={bill.is_paid ? hearthTokens.colors.success : hearthTokens.colors.warning}
         />
       </View>
 
       <View className="flex-1">
-        <Text className="font-inter-semibold text-base text-text-primary">{bill.name}</Text>
-        <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
-          <Text className="font-inter-semibold text-sm text-text-primary">
+        <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
+          {bill.name}
+        </Text>
+        <View className="mt-0.5 flex-row items-center">
+          <Text style={tabularNums} className="font-inter-semibold text-xs text-text-primary">
             {formatCAD(bill.amount)}
-          </Text>
-          {bill.category ? (
-            <Text className="font-inter-regular text-xs text-text-secondary">· {bill.category}</Text>
-          ) : null}
-          <Text className="font-inter-regular text-xs text-text-secondary">
-            · {RECURRENCE_LABELS[bill.recurrence]}
           </Text>
           <Text
             className={cn(
-              "font-inter-regular text-xs",
-              dueDate && dueDate < todayIso && !bill.is_paid
-                ? "text-error"
-                : "text-text-secondary",
+              "ml-1 font-inter-regular text-[11px]",
+              overdue ? "text-error" : "text-text-secondary",
             )}
+            numberOfLines={1}
+            style={{ flexShrink: 1 }}
           >
-            · {dueDate ? getDueDateLabel(dueDate, todayIso) : "No due day"}
+            · {metaParts.join(" · ")}
           </Text>
         </View>
       </View>
 
       {bill.is_paid ? (
-        <Badge label="✓ Paid" tone="success" className="ml-2" />
+        <View className="ml-2 flex-row items-center">
+          <StatusDot tone="sage" size={7} />
+          <Text className="ml-1.5 font-inter-medium text-xs text-primary">Paid</Text>
+        </View>
       ) : (
         <Pressable
           onPress={onMarkPaid}
           disabled={pending}
           accessibilityRole="button"
           accessibilityLabel={`Mark ${bill.name} paid`}
+          hitSlop={8}
           className={cn(
-            "ml-2 flex-row items-center rounded-xl border border-primary bg-primary-soft px-3 py-2 active:opacity-80",
+            "ml-2 h-8 w-8 items-center justify-center rounded-full border border-border-strong bg-surface active:bg-surface-secondary",
             pending && "opacity-60",
           )}
         >
           {pending ? (
             <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
           ) : (
-            <Text className="font-inter-semibold text-xs text-primary">Mark Paid</Text>
+            <Ionicons name="checkmark" size={16} color={hearthTokens.colors.primary} />
           )}
         </Pressable>
       )}

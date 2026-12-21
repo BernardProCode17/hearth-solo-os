@@ -1,10 +1,19 @@
 import { useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
-import { EnergyFilterBar } from "@/components/tasks/EnergyFilterBar";
-import { TaskItem } from "@/components/tasks/TaskItem";
-import { EmptyState, InlineError, SegmentedControl } from "@/components/ui";
+import { EnergyFilterSheet } from "@/components/plan/EnergyFilterSheet";
+import { TaskRow } from "@/components/tasks/TaskRow";
+import { EmptyState, GroupedCard, InlineError, StatusDot } from "@/components/ui";
 import { useTasks } from "@/context/TasksContext";
+import { cn } from "@/lib/cn";
 import {
   countPlanSegments,
   getLocalTodayIso,
@@ -15,7 +24,7 @@ import {
   type PlanSegment,
 } from "@/lib/taskRules";
 import { hearthTokens } from "@/theme/tokens";
-import type { TaskRow } from "@/types/contracts";
+import type { TaskRow as TaskRowData } from "@/types/contracts";
 
 const SEGMENT_OPTIONS: { value: PlanSegment; label: string }[] = [
   { value: "today", label: "Today" },
@@ -23,7 +32,11 @@ const SEGMENT_OPTIONS: { value: PlanSegment; label: string }[] = [
   { value: "recurring", label: "Recurring" },
 ];
 
-/** Plan — Tasks View (#7): Today / Upcoming / Recurring segments + energy filter. */
+/**
+ * Plan — Tasks View (#7, v1.5 UI 2 declutter): Today / Upcoming / Recurring text
+ * tabs + one compact Filter button (energy pills live in a bottom sheet) and
+ * grouped hairline task rows with subtle energy priority dots.
+ */
 export function PlanTasksView() {
   const {
     tasks,
@@ -39,6 +52,7 @@ export function PlanTasksView() {
 
   const [segment, setSegment] = useState<PlanSegment>("today");
   const [energyFilter, setEnergyFilter] = useState<EnergyFilter>("all");
+  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
 
   const todayIso = getLocalTodayIso();
   const todayGroups = selectTodayTasks(tasks, todayIso, energyFilter);
@@ -55,22 +69,23 @@ export function PlanTasksView() {
   const filteredOut =
     energyFilter !== "all" && counts[segment] === 0 && unfilteredCounts[segment] > 0;
 
-  const handleToggle = (task: TaskRow) => {
+  const handleToggle = (task: TaskRowData) => {
     void toggleTask(task).catch(() => undefined);
   };
 
-  const renderTaskList = (list: TaskRow[]) => (
-    <View className="gap-3">
-      {list.map((task) => (
-        <TaskItem
+  const renderTaskList = (list: TaskRowData[]) => (
+    <GroupedCard>
+      {list.map((task, index) => (
+        <TaskRow
           key={task.id}
           task={task}
           todayIso={todayIso}
           pending={pendingIds.includes(task.id)}
+          divider={index > 0}
           onToggle={() => handleToggle(task)}
         />
       ))}
-    </View>
+    </GroupedCard>
   );
 
   const renderEmpty = () => {
@@ -138,14 +153,65 @@ export function PlanTasksView() {
         />
       }
     >
-      <EnergyFilterBar value={energyFilter} onChange={setEnergyFilter} />
+      <View className="flex-row items-center justify-between">
+        <View className="flex-1 flex-row items-center gap-5">
+          {segmentOptions.map((option) => {
+            const selected = option.value === segment;
+            return (
+              <Pressable
+                key={option.value}
+                onPress={() => setSegment(option.value)}
+                accessibilityRole="tab"
+                accessibilityLabel={`${option.label}, ${option.count} ${option.count === 1 ? "task" : "tasks"}`}
+                accessibilityState={{ selected }}
+                hitSlop={6}
+                className={cn(
+                  "border-b-2 pb-1.5 active:opacity-70",
+                  selected ? "border-primary" : "border-transparent",
+                )}
+              >
+                <Text
+                  className={cn(
+                    "font-inter-semibold text-sm",
+                    selected ? "text-primary" : "text-text-secondary",
+                  )}
+                >
+                  {option.label}
+                  <Text className="font-inter-regular text-xs"> {option.count}</Text>
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
 
-      <SegmentedControl
-        options={segmentOptions}
-        value={segment}
-        onChange={setSegment}
-        className="mt-3"
-      />
+        <Pressable
+          onPress={() => setFilterSheetOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={
+            energyFilter === "all" ? "Filter by energy" : `Filter by energy: ${energyFilter}`
+          }
+          hitSlop={6}
+          className={cn(
+            "h-9 w-9 items-center justify-center rounded-full border bg-surface active:opacity-80",
+            energyFilter === "all" ? "border-border" : "border-primary",
+          )}
+        >
+          <Ionicons
+            name="options-outline"
+            size={17}
+            color={
+              energyFilter === "all"
+                ? hearthTokens.colors.textSecondary
+                : hearthTokens.colors.primary
+            }
+          />
+          {energyFilter !== "all" ? (
+            <View className="absolute right-0.5 top-0.5">
+              <StatusDot tone="sage" size={7} />
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
 
       {error ? (
         <InlineError
@@ -191,6 +257,13 @@ export function PlanTasksView() {
           )}
         </View>
       )}
+
+      <EnergyFilterSheet
+        visible={filterSheetOpen}
+        value={energyFilter}
+        onChange={setEnergyFilter}
+        onClose={() => setFilterSheetOpen(false)}
+      />
     </ScrollView>
   );
 }

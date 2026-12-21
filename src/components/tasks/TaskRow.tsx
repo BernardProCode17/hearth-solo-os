@@ -5,10 +5,10 @@ import { StatusDot, type StatusDotTone } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { getDueDateLabel, getRecurrenceLabel, isTaskOverdue } from "@/lib/taskRules";
 import { hearthTokens } from "@/theme/tokens";
-import type { EnergyLevel, IsoDate, TaskRow } from "@/types/contracts";
+import type { EnergyLevel, IsoDate, TaskRow as TaskRowData } from "@/types/contracts";
 
-export type TodayTaskRowProps = {
-  task: TaskRow;
+export type TaskRowProps = {
+  task: TaskRowData;
   todayIso: IsoDate;
   pending: boolean;
   /** Draw the hairline top divider (false for the first row in a GroupedCard). */
@@ -29,15 +29,18 @@ const ENERGY_LABEL: Record<EnergyLevel, string> = {
 };
 
 /**
- * Today "Focus" flat task row (v1.5 UI): checkbox toggle, title, and a subtle
- * energy priority dot + middot metadata (due label · recurrence) instead of
- * pill badges. Lives inside a `GroupedCard` with hairline dividers.
+ * Shared flat task row (v1.5 UI): checkbox toggle, title, and a subtle energy
+ * priority dot + middot metadata (due label · recurrence) instead of pill
+ * badges. Lives inside a `GroupedCard` with hairline dividers. Used by Today
+ * (Focus today), Plan (Tasks) and the Plan calendar agenda.
  */
-export function TodayTaskRow({ task, todayIso, pending, divider, onToggle }: TodayTaskRowProps) {
+export function TaskRow({ task, todayIso, pending, divider, onToggle }: TaskRowProps) {
   const overdue = isTaskOverdue(task, todayIso);
   const dueLabel = getDueDateLabel(task.due_date, todayIso);
   const recurrenceLabel = getRecurrenceLabel(task.recurrence);
-  const metaParts = [dueLabel, recurrenceLabel].filter((part): part is string => Boolean(part));
+  const metaParts = [dueLabel, recurrenceLabel, task.category].filter((part): part is string =>
+    Boolean(part),
+  );
 
   return (
     <View
@@ -104,6 +107,11 @@ export function TodayTaskRow({ task, todayIso, pending, divider, onToggle }: Tod
             </Text>
           ) : null}
         </View>
+        {task.notes ? (
+          <Text className="mt-1 font-inter-regular text-xs text-text-secondary" numberOfLines={1}>
+            {task.notes}
+          </Text>
+        ) : null}
       </View>
     </View>
   );

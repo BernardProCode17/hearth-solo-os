@@ -1,24 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 
-import { Badge, Card, EmptyState, InlineError, ScreenHeader } from "@/components/ui";
+import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
 import { JobFormModal } from "@/components/work/JobFormModal";
+import { JobRow } from "@/components/work/JobRow";
 import { LogShiftModal } from "@/components/work/LogShiftModal";
 import { WorkSummaryCards } from "@/components/work/WorkSummaryCards";
 import { useSafety } from "@/context/SafetyContext";
 import { useWork } from "@/context/WorkContext";
-import { formatCAD } from "@/lib/formatCAD";
 import { goBackOr } from "@/lib/navigation";
 import { formatShortDate, getLocalTodayIso } from "@/lib/taskRules";
 import {
   buildWorkSummary,
   formatHours,
-  formatPaySummary,
-  formatPercentValue,
-  getJobTypeLabel,
-  getNextPayday,
   getShiftPaidHours,
   selectRecentShifts,
   sortJobsForWork,
@@ -26,7 +22,7 @@ import {
   type ShiftPayload,
 } from "@/lib/workRules";
 import { hearthTokens } from "@/theme/tokens";
-import type { JobRow, WorkShiftRow } from "@/types/contracts";
+import type { JobRow as JobRowData, WorkShiftRow } from "@/types/contracts";
 import { cn } from "@/lib/cn";
 
 /**
@@ -59,7 +55,7 @@ export default function WorkScreen() {
   } = useWork();
 
   const [jobModalVisible, setJobModalVisible] = useState(false);
-  const [editingJob, setEditingJob] = useState<JobRow | null>(null);
+  const [editingJob, setEditingJob] = useState<JobRowData | null>(null);
   const [shiftModalVisible, setShiftModalVisible] = useState(false);
   const [editingShift, setEditingShift] = useState<WorkShiftRow | null>(null);
   const autoLogHandled = useRef(false);
@@ -94,7 +90,7 @@ export default function WorkScreen() {
     setJobModalVisible(true);
   }, []);
 
-  const openEditJob = useCallback((job: JobRow) => {
+  const openEditJob = useCallback((job: JobRowData) => {
     setEditingJob(job);
     setJobModalVisible(true);
   }, []);
@@ -148,12 +144,12 @@ export default function WorkScreen() {
     await deleteShift(shift.id);
   };
 
-  const handleToggleActive = (job: JobRow) => {
+  const handleToggleActive = (job: JobRowData) => {
     void setJobActive(job.id, !job.is_active).catch(() => undefined);
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
+    <View className="flex-1 bg-canvas">
       <ScreenHeader title="Work" backLabel="More" onBack={() => goBackOr("/more")} />
 
       <ScrollView
@@ -210,53 +206,56 @@ export default function WorkScreen() {
             ) : null}
 
             <View className="mt-6 flex-row items-center justify-between">
-              <Text className="font-inter-bold text-lg text-text-primary">Jobs</Text>
+              <Text className="font-inter-semibold text-sm text-text-secondary">Jobs</Text>
               <Pressable
                 onPress={openAddJob}
                 accessibilityRole="button"
                 accessibilityLabel="Add job"
-                className="flex-row items-center rounded-full border border-primary bg-surface px-3 py-1.5 active:opacity-80"
+                hitSlop={6}
+                className="flex-row items-center py-1 active:opacity-70"
               >
-                <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
+                <Ionicons name="add" size={15} color={hearthTokens.colors.primary} />
                 <Text className="ml-1 font-inter-semibold text-sm text-primary">Add job</Text>
               </Pressable>
             </View>
 
-            <View className="mt-2 gap-3">
-              {activeJobs.map((job) => (
-                <JobCard
+            <GroupedCard className="mt-2">
+              {activeJobs.map((job, index) => (
+                <JobRow
                   key={job.id}
                   job={job}
                   todayIso={todayIso}
                   monthNet={breakdownByJob.get(job.id)?.net}
+                  divider={index > 0}
                   onEdit={() => openEditJob(job)}
                   onToggleActive={() => handleToggleActive(job)}
                 />
               ))}
-            </View>
+            </GroupedCard>
 
             {archivedJobs.length > 0 ? (
               <>
-                <Text className="mt-6 font-inter-semibold text-sm text-text-secondary">
+                <Text className="mb-2 mt-6 font-inter-semibold text-sm text-text-secondary">
                   Archived jobs
                 </Text>
-                <View className="mt-2 gap-3">
-                  {archivedJobs.map((job) => (
-                    <JobCard
+                <GroupedCard>
+                  {archivedJobs.map((job, index) => (
+                    <JobRow
                       key={job.id}
                       job={job}
                       todayIso={todayIso}
                       monthNet={undefined}
+                      divider={index > 0}
                       onEdit={() => openEditJob(job)}
                       onToggleActive={() => handleToggleActive(job)}
                     />
                   ))}
-                </View>
+                </GroupedCard>
               </>
             ) : null}
 
             <View className="mt-6 flex-row items-center justify-between">
-              <Text className="font-inter-bold text-lg text-text-primary">Shifts</Text>
+              <Text className="font-inter-semibold text-sm text-text-secondary">Shifts</Text>
               <Pressable
                 onPress={openLogShift}
                 accessibilityRole="button"
@@ -269,7 +268,7 @@ export default function WorkScreen() {
             </View>
 
             {recentShifts.length > 0 ? (
-              <Card className="mt-3 p-0">
+              <GroupedCard className="mt-3">
                 {recentShifts.map((entry, index) => {
                   const shiftExtras: string[] = [];
                   if ((entry.shift.break_minutes ?? 0) > 0) {
@@ -313,17 +312,19 @@ export default function WorkScreen() {
                     </Pressable>
                   );
                 })}
-              </Card>
+              </GroupedCard>
             ) : (
-              <Card className="mt-3">
-                <Text className="font-inter-medium text-sm text-text-primary">
-                  No shifts logged yet
-                </Text>
-                <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                  Tap Log shift to record days or hours worked — they power your this-month
-                  income estimate in Budget → ExIn.
-                </Text>
-              </Card>
+              <GroupedCard className="mt-3">
+                <View className="px-4 py-3.5">
+                  <Text className="font-inter-medium text-sm text-text-primary">
+                    No shifts logged yet
+                  </Text>
+                  <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+                    Tap Log shift to record days or hours worked — they power your this-month
+                    income estimate in Budget → ExIn.
+                  </Text>
+                </View>
+              </GroupedCard>
             )}
           </>
         )}
@@ -349,91 +350,3 @@ export default function WorkScreen() {
     </View>
   );
 }
-
-type JobCardProps = {
-  job: JobRow;
-  todayIso: string;
-  monthNet: number | undefined;
-  onEdit: () => void;
-  onToggleActive: () => void;
-};
-
-function JobCard({ job, todayIso, monthNet, onEdit, onToggleActive }: JobCardProps) {
-  const payday = job.is_active ? getNextPayday(job, todayIso) : null;
-
-  return (
-    <Card>
-      <View className="flex-row items-start justify-between">
-        <View className="flex-1 pr-2">
-          <Text className="font-inter-semibold text-base text-text-primary">{job.name}</Text>
-          <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-            {getJobTypeLabel(job.job_type)} · {formatPaySummary(job)}
-          </Text>
-        </View>
-        {job.is_active ? (
-          <Badge label="Active" tone="primary" />
-        ) : (
-          <Badge label="Archived" tone="neutral" />
-        )}
-      </View>
-
-      {job.location || job.schedule_notes || job.schedule_date ? (
-        <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-          {[
-            job.location,
-            job.schedule_notes,
-            job.schedule_date
-              ? `Next scheduled ${formatShortDate(job.schedule_date, todayIso)}`
-              : null,
-          ]
-            .filter((part) => Boolean(part))
-            .join(" · ")}
-        </Text>
-      ) : null}
-
-      <View className="mt-3 flex-row border-t border-border pt-3">
-        <View className="flex-1 pr-2">
-          <Text className="font-inter-medium text-xs text-text-secondary">Next payday</Text>
-          <Text className="mt-0.5 font-inter-semibold text-sm text-text-primary">
-            {payday ? formatShortDate(payday, todayIso) : "Not set"}
-          </Text>
-        </View>
-        <View className="flex-1">
-          <Text className="font-inter-medium text-xs text-text-secondary">This month net</Text>
-          <Text className="mt-0.5 font-inter-semibold text-sm text-text-primary">
-            {job.is_active && monthNet !== undefined ? formatCAD(monthNet) : "—"}
-          </Text>
-        </View>
-      </View>
-
-      <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-        {formatPercentValue(job.income_tax_pct)}% income tax ·{" "}
-        {formatPercentValue(job.deductions_pct)}% deductions · {formatCAD(job.deductions_fixed)}{" "}
-        fixed/mo
-      </Text>
-
-      <View className="mt-3 flex-row gap-2">
-        <Pressable
-          onPress={onEdit}
-          accessibilityRole="button"
-          accessibilityLabel={`Edit ${job.name}`}
-          className="flex-1 items-center justify-center rounded-xl border border-border-strong bg-surface px-3 py-2 active:opacity-80"
-        >
-          <Text className="font-inter-semibold text-sm text-text-primary">Edit</Text>
-        </Pressable>
-        <Pressable
-          onPress={onToggleActive}
-          accessibilityRole="button"
-          accessibilityLabel={job.is_active ? `Archive ${job.name}` : `Restore ${job.name}`}
-          className="flex-1 items-center justify-center rounded-xl border border-border bg-surface-secondary px-3 py-2 active:opacity-80"
-        >
-          <Text className="font-inter-semibold text-sm text-text-secondary">
-            {job.is_active ? "Archive" : "Restore"}
-          </Text>
-        </Pressable>
-      </View>
-    </Card>
-  );
-}
-
-

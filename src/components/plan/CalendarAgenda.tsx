@@ -1,25 +1,26 @@
 import { Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { TaskItem } from "@/components/tasks/TaskItem";
-import { Badge, EmptyState } from "@/components/ui";
+import { TaskRow } from "@/components/tasks/TaskRow";
+import { EmptyState, GroupedCard, StatusDot } from "@/components/ui";
 import type {
   CalendarBillItem,
   CalendarEventItem,
   CalendarItem,
 } from "@/lib/calendarRules";
+import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { formatLongDate } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
-import type { BillRecurrence, IsoDate, TaskRow } from "@/types/contracts";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
+import type { BillRecurrence, IsoDate, TaskRow as TaskRowData } from "@/types/contracts";
 
 export type CalendarAgendaProps = {
   selectedDate: IsoDate;
   todayIso: IsoDate;
   items: CalendarItem[];
-  tasksById: Map<string, TaskRow>;
+  tasksById: Map<string, TaskRowData>;
   pendingIds: string[];
-  onToggleTask: (task: TaskRow) => void;
+  onToggleTask: (task: TaskRowData) => void;
 };
 
 const BILL_RECURRENCE_LABELS: Record<BillRecurrence, string> = {
@@ -29,7 +30,11 @@ const BILL_RECURRENCE_LABELS: Record<BillRecurrence, string> = {
   yearly: "Yearly",
 };
 
-/** Selected-day agenda: tasks (with toggles), events, and bills. */
+/**
+ * Selected-day agenda (v1.5 UI 2): one grouped hairline card with flat rows —
+ * tasks (shared TaskRow with checkbox + energy dot), events, and bills (subtle
+ * status dot + middot meta, right-aligned tabular amount).
+ */
 export function CalendarAgenda({
   selectedDate,
   todayIso,
@@ -42,11 +47,16 @@ export function CalendarAgenda({
 
   return (
     <View>
-      <View className="mb-3 flex-row items-center">
+      <View className="mb-2.5 flex-row items-center">
         <Text className="flex-1 font-inter-semibold text-base text-text-primary">
           {formatLongDate(selectedDate)}
         </Text>
-        {isToday ? <Badge label="Today" tone="primary" /> : null}
+        {isToday ? (
+          <View className="flex-row items-center">
+            <StatusDot tone="sage" size={7} />
+            <Text className="ml-1.5 font-inter-medium text-xs text-primary">Today</Text>
+          </View>
+        ) : null}
       </View>
 
       {items.length === 0 ? (
@@ -57,75 +67,79 @@ export function CalendarAgenda({
           className="py-8"
         />
       ) : (
-        <View className="gap-3">
-          {items.map((item) => {
+        <GroupedCard>
+          {items.map((item, index) => {
+            const divider = index > 0;
             if (item.type === "task") {
               const task = tasksById.get(item.sourceId);
               if (!task) return null;
               return (
-                <TaskItem
+                <TaskRow
                   key={item.id}
                   task={task}
                   todayIso={todayIso}
                   pending={pendingIds.includes(task.id)}
+                  divider={divider}
                   onToggle={() => onToggleTask(task)}
                 />
               );
             }
             if (item.type === "event") {
-              return <CalendarEventRow key={item.id} item={item} />;
+              return <CalendarEventRow key={item.id} item={item} divider={divider} />;
             }
-            return <CalendarBillRow key={item.id} item={item} />;
+            return <CalendarBillRow key={item.id} item={item} divider={divider} />;
           })}
-        </View>
+        </GroupedCard>
       )}
     </View>
   );
 }
 
-function CalendarEventRow({ item }: { item: CalendarEventItem }) {
+function CalendarEventRow({ item, divider }: { item: CalendarEventItem; divider: boolean }) {
   const timeLabel = item.all_day ? "All day" : (item.timeLabel ?? "Scheduled");
+  const meta = ["Event", timeLabel, item.location].filter((part) => Boolean(part)).join(" · ");
 
   return (
-    <View className="flex-row items-start rounded-2xl border border-border bg-surface p-4">
-      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-success-soft">
-        <Ionicons name="calendar-outline" size={18} color={hearthTokens.colors.success} />
+    <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
+      <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-success-soft">
+        <Ionicons name="calendar-outline" size={15} color={hearthTokens.colors.success} />
       </View>
       <View className="flex-1">
-        <Text className="font-inter-semibold text-base text-text-primary">{item.title}</Text>
-        <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
-          <Badge label="Event" tone="success" />
-          <Text className="font-inter-regular text-xs text-text-secondary">{timeLabel}</Text>
-          {item.location ? (
-            <Text className="font-inter-regular text-xs text-text-secondary">
-              · {item.location}
-            </Text>
-          ) : null}
-        </View>
+        <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
+          {item.title}
+        </Text>
+        <Text className="mt-0.5 font-inter-regular text-[11px] text-text-secondary" numberOfLines={1}>
+          {meta}
+        </Text>
       </View>
     </View>
   );
 }
 
-function CalendarBillRow({ item }: { item: CalendarBillItem }) {
+function CalendarBillRow({ item, divider }: { item: CalendarBillItem; divider: boolean }) {
+  const meta = [BILL_RECURRENCE_LABELS[item.recurrence], item.is_paid ? "Paid" : "Due"].join(
+    " · ",
+  );
+
   return (
-    <View className="flex-row items-start rounded-2xl border border-border bg-surface p-4">
-      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-warning-soft">
-        <Ionicons name="receipt-outline" size={18} color={hearthTokens.colors.warning} />
+    <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
+      <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-warning-soft">
+        <Ionicons name="receipt-outline" size={15} color={hearthTokens.colors.warning} />
       </View>
       <View className="flex-1">
-        <Text className="font-inter-semibold text-base text-text-primary">{item.title}</Text>
-        <View className="mt-1.5 flex-row flex-wrap items-center gap-2">
-          <Badge label="Bill" tone="warning" />
-          <Text className="font-inter-medium text-xs text-text-primary">
-            {formatCAD(item.amount)}
+        <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
+          {item.title}
+        </Text>
+        <View className="mt-0.5 flex-row items-center">
+          <StatusDot tone={item.is_paid ? "sage" : "amber"} size={6} />
+          <Text className="ml-1.5 font-inter-regular text-[11px] text-text-secondary">
+            Bill · {meta}
           </Text>
-          <Text className="font-inter-regular text-xs text-text-secondary">
-            {BILL_RECURRENCE_LABELS[item.recurrence]}
-          </Text>
-          <Badge label={item.is_paid ? "Paid" : "Due"} tone={item.is_paid ? "success" : "error"} />
         </View>
       </View>
+      <Text style={tabularNums} className="ml-2 font-inter-semibold text-sm text-text-primary">
+        {formatCAD(item.amount)}
+      </Text>
     </View>
   );
 }

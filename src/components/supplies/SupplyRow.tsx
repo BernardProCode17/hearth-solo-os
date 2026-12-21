@@ -1,21 +1,25 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
-import { Badge } from "@/components/ui";
+import { StatusDot } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { formatQuantity, getLastRestockedLabel, getSupplyStatus } from "@/lib/supplyRules";
 import {
+  formatQuantity,
   getFillLevelFraction,
   getFillLevelLabel,
   getFillLevelStatus,
+  getLastRestockedLabel,
+  getSupplyStatus,
 } from "@/lib/supplyRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type { ConsumableRow, IsoDate } from "@/types/contracts";
 
 export type SupplyRowProps = {
   item: ConsumableRow;
   todayIso: IsoDate;
   pending: boolean;
+  /** Draw the hairline top divider (false for the first row in a GroupedCard). */
+  divider?: boolean;
   /** Tap-to-restock (+1, stamp last_restocked_at). */
   onRestock: () => void;
   /** Consume one unit (clamped at 0). */
@@ -24,25 +28,21 @@ export type SupplyRowProps = {
   onEdit?: () => void;
 };
 
-const QTY_BOX_CLASS: Record<"out" | "low" | "ok", string> = {
-  out: "bg-error-soft",
-  low: "bg-warning-soft",
-  ok: "bg-primary-soft",
-};
-
-const QTY_TEXT_CLASS: Record<"out" | "low" | "ok", string> = {
-  out: "text-error",
-  low: "text-warning",
-  ok: "text-primary",
-};
-
 /**
- * Supplies row (#4): main area tap restocks +1; trailing minus consumes one.
- * Shows quantity/unit, low/out badge, restock threshold, and last restocked.
- * Items with `track_fill_level` on also show a fill bar + percent and a
- * low-level cue only when the fill is at 25% or less (v1.3.1).
+ * Supplies flat row (v1.5 UI 2): hairline-divided row inside a GroupedCard —
+ * main area tap restocks +1; subtle amber/danger dot when low/out; slim
+ * fill-level bar only while `track_fill_level` is on; qty + unit on the right;
+ * trailing − consume and ✎ edit icon buttons.
  */
-export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdit }: SupplyRowProps) {
+export function SupplyRow({
+  item,
+  todayIso,
+  pending,
+  divider = false,
+  onRestock,
+  onConsume,
+  onEdit,
+}: SupplyRowProps) {
   const status = getSupplyStatus(item);
   const canConsume = item.quantity > 0;
   const lastRestockedLabel = getLastRestockedLabel(item.last_restocked_at, todayIso);
@@ -55,9 +55,19 @@ export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdi
       : fillStatus === "low"
         ? hearthTokens.colors.warning
         : hearthTokens.colors.primary;
+  const statusWord = status === "out" ? "Out" : status === "low" ? "Low" : null;
+  const metaParts = [
+    statusWord,
+    item.category,
+    `Restock at ${formatQuantity(item.restock_threshold)}`,
+    lastRestockedLabel,
+    fillLabel,
+  ].filter((part): part is string => Boolean(part));
+  const qtyTextClass =
+    status === "out" ? "text-error" : status === "low" ? "text-warning" : "text-text-primary";
 
   return (
-    <View className="flex-row items-center rounded-2xl border border-border bg-surface p-3">
+    <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
       <Pressable
         onPress={onRestock}
         disabled={pending}
@@ -65,17 +75,48 @@ export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdi
         accessibilityLabel={`Restock ${item.name}, add one`}
         className="flex-1 flex-row items-center active:opacity-70"
       >
-        <View
-          className={cn(
-            "mr-3 h-12 w-14 items-center justify-center rounded-xl",
-            QTY_BOX_CLASS[status],
-          )}
-        >
+        <View className="flex-1 pr-2">
+          <View className="flex-row items-center">
+            {status !== "ok" ? (
+              <View className="mr-2">
+                <StatusDot tone={status === "out" ? "danger" : "amber"} size={7} />
+              </View>
+            ) : null}
+            <Text
+              className="flex-1 font-inter-medium text-sm text-text-primary"
+              numberOfLines={1}
+            >
+              {item.name}
+            </Text>
+          </View>
+          <Text
+            className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+            numberOfLines={1}
+          >
+            {metaParts.join(" · ")}
+          </Text>
+          {fillStatus !== "disabled" ? (
+            <View className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-surface-secondary">
+              <View
+                className="h-1 rounded-full"
+                style={{
+                  width: `${Math.round(fillFraction * 100)}%`,
+                  backgroundColor: fillBarColor,
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+
+        <View className="items-end">
           {pending ? (
             <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
           ) : (
             <>
-              <Text className={cn("font-inter-bold text-base", QTY_TEXT_CLASS[status])}>
+              <Text
+                style={tabularNums}
+                className={cn("font-inter-semibold text-base", qtyTextClass)}
+              >
                 {formatQuantity(item.quantity)}
               </Text>
               {item.unit ? (
@@ -89,45 +130,6 @@ export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdi
             </>
           )}
         </View>
-
-        <View className="flex-1">
-          <Text className="font-inter-semibold text-base text-text-primary" numberOfLines={1}>
-            {item.name}
-          </Text>
-          <View className="mt-1 flex-row flex-wrap items-center gap-x-2 gap-y-1">
-            {status === "out" ? <Badge label="Out" tone="error" /> : null}
-            {status === "low" ? <Badge label="Low" tone="warning" /> : null}
-            {fillStatus === "empty" ? <Badge label="Fill empty" tone="error" /> : null}
-            {fillStatus === "low" ? <Badge label="Low fill" tone="warning" /> : null}
-            {item.category ? (
-              <Text className="font-inter-regular text-xs text-text-secondary">
-                {item.category}
-              </Text>
-            ) : null}
-            <Text className="font-inter-regular text-xs text-text-secondary">
-              Restock at {formatQuantity(item.restock_threshold)}
-            </Text>
-            <Text className="font-inter-regular text-xs text-text-secondary">
-              {lastRestockedLabel}
-            </Text>
-          </View>
-          {fillStatus !== "disabled" ? (
-            <View className="mt-2">
-              <View className="h-1.5 w-full overflow-hidden rounded-full bg-surface-secondary">
-                <View
-                  className="h-1.5 rounded-full"
-                  style={{
-                    width: `${Math.round(fillFraction * 100)}%`,
-                    backgroundColor: fillBarColor,
-                  }}
-                />
-              </View>
-              <Text className="mt-1 font-inter-regular text-[11px] text-text-secondary">
-                {fillLabel}
-              </Text>
-            </View>
-          ) : null}
-        </View>
       </Pressable>
 
       {onEdit ? (
@@ -137,9 +139,9 @@ export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdi
           accessibilityRole="button"
           accessibilityLabel={`Edit ${item.name}`}
           hitSlop={6}
-          className="ml-2 h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
+          className="ml-1 h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary"
         >
-          <Ionicons name="pencil-outline" size={16} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="pencil-outline" size={15} color={hearthTokens.colors.textSecondary} />
         </Pressable>
       ) : null}
 
@@ -150,7 +152,7 @@ export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdi
         accessibilityLabel={`Use one ${item.name}`}
         hitSlop={6}
         className={cn(
-          "ml-2 h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:opacity-80",
+          "ml-0.5 h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary",
           (pending || !canConsume) && "opacity-40",
         )}
       >

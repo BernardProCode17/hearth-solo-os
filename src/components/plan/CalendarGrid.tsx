@@ -8,6 +8,7 @@ import {
   type CalendarMonthModel,
 } from "@/lib/calendarRules";
 import { formatLongDate } from "@/lib/taskRules";
+import { tabularNums } from "@/theme/tokens";
 import type { IsoDate } from "@/types/contracts";
 
 export type CalendarGridProps = {
@@ -102,7 +103,9 @@ function DayCell({ cell, selected, onPress }: DayCellProps) {
           !cell.isCurrentMonth && !selected && "opacity-90",
         )}
       >
-        <Text className={dayTextClassName}>{cell.dayNumber}</Text>
+        <Text style={tabularNums} className={dayTextClassName}>
+          {cell.dayNumber}
+        </Text>
         <View className="mt-0.5 h-1.5 flex-row items-center gap-0.5">
           {cell.dots.map((type) => (
             <View
