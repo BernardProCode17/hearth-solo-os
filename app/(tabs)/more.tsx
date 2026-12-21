@@ -8,9 +8,16 @@ import { Badge, Card, ScreenHeader, type BadgeTone } from "@/components/ui";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { useDocuments } from "@/context/DocumentsContext";
 import { useNotes } from "@/context/NotesContext";
+import { useRenterCare } from "@/context/RenterCareContext";
 import { useWork } from "@/context/WorkContext";
 import { cn } from "@/lib/cn";
+import {
+  buildLeaseCountdown,
+  countMaintenanceByStatus,
+  selectActiveLease,
+} from "@/lib/renterCareRules";
 import { countLowStock } from "@/lib/supplyRules";
+import { getLocalTodayIso } from "@/lib/taskRules";
 import { hearthTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -33,9 +40,17 @@ export default function MoreScreen() {
   const { notes } = useNotes();
   const { documents } = useDocuments();
   const { jobs } = useWork();
+  const { requests: maintenanceRequests, leases } = useRenterCare();
 
   const lowSupplyCount = countLowStock(consumables);
   const activeJobCount = jobs.filter((job) => job.is_active).length;
+  const maintenanceCounts = countMaintenanceByStatus(maintenanceRequests);
+  const openMaintenanceCount = maintenanceCounts.open + maintenanceCounts.in_progress;
+  const todayIso = getLocalTodayIso();
+  const activeLease = selectActiveLease(leases, todayIso);
+  const leaseDaysLeft = activeLease
+    ? buildLeaseCountdown(activeLease, todayIso).daysLeft
+    : null;
 
   const links: MoreLink[] = [
     {
@@ -47,6 +62,32 @@ export default function MoreScreen() {
       badge:
         activeJobCount > 0
           ? { label: `${activeJobCount} active`, tone: "primary" }
+          : undefined,
+    },
+    {
+      key: "maintenance",
+      label: "Maintenance",
+      description: "Repair requests, priority, and key dates",
+      href: "/maintenance",
+      icon: "construct-outline",
+      badge:
+        openMaintenanceCount > 0
+          ? { label: `${openMaintenanceCount} open`, tone: "warning" }
+          : undefined,
+    },
+    {
+      key: "lease",
+      label: "Lease & Condition Log",
+      description: "Countdowns, notice deadline, and move-in/out log",
+      href: "/lease",
+      icon: "home-outline",
+      badge:
+        leaseDaysLeft !== null
+          ? {
+              label: leaseDaysLeft < 0 ? "Ended" : `${leaseDaysLeft}d left`,
+              tone:
+                leaseDaysLeft < 0 ? "neutral" : leaseDaysLeft <= 30 ? "warning" : "primary",
+            }
           : undefined,
     },
     {

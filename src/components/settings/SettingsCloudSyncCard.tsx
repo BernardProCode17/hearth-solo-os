@@ -10,6 +10,7 @@ import { useConsumables } from "@/context/ConsumablesContext";
 import { useDocuments } from "@/context/DocumentsContext";
 import { useNotes } from "@/context/NotesContext";
 import { useOnboarding } from "@/context/OnboardingContext";
+import { useRenterCare } from "@/context/RenterCareContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useTasks } from "@/context/TasksContext";
 import { useWork } from "@/context/WorkContext";
@@ -28,6 +29,7 @@ export function SettingsCloudSyncCard() {
   const { refresh: refreshDocuments } = useDocuments();
   const { refresh: refreshSafety } = useSafety();
   const { refresh: refreshWork } = useWork();
+  const { refresh: refreshRenterCare } = useRenterCare();
 
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -49,6 +51,7 @@ export function SettingsCloudSyncCard() {
         refreshDocuments(),
         refreshSafety(),
         refreshWork(),
+        refreshRenterCare(),
       ]);
       if (results.every((succeeded) => succeeded)) {
         setNotice("Synced just now.");

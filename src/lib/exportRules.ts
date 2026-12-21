@@ -22,6 +22,9 @@ export const EXPORT_TABLE_KEYS = [
   "purchase_lists",
   "jobs",
   "work_shifts",
+  "maintenance_requests",
+  "lease_profiles",
+  "condition_logs",
 ] as const;
 
 export type ExportTableKey = (typeof EXPORT_TABLE_KEYS)[number];

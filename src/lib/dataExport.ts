@@ -12,11 +12,12 @@ import {
 } from "@/lib/exportRules";
 
 /**
- * Full JSON data export across the 15 core user-scoped tables (11 original +
- * purchase_items + purchase_lists + jobs + work_shifts; feedback excluded;
- * metadata only for Vault/avatar Storage objects). Web triggers a browser
- * download; native writes a JSON file with expo-file-system and opens the
- * share sheet when available.
+ * Full JSON data export across the 18 core user-scoped tables (11 original +
+ * purchase_items + purchase_lists + jobs + work_shifts + maintenance_requests
+ * + lease_profiles + condition_logs; feedback excluded; metadata only for
+ * Vault/avatar Storage objects). Web triggers a browser download; native
+ * writes a JSON file with expo-file-system and opens the share sheet when
+ * available.
  */
 
 export interface DataExportResult {
@@ -48,7 +49,7 @@ async function selectSingleRow<T>(table: ExportTableKey, userId: string): Promis
 }
 
 export async function fetchAllUserData(userId: string): Promise<DataExportData> {
-  const [profiles, home_profile, tasks, task_logs, calendar_events, budget_bills, expenses, notes, consumables, documents, emergency_card, purchase_items, purchase_lists, jobs, work_shifts] =
+  const [profiles, home_profile, tasks, task_logs, calendar_events, budget_bills, expenses, notes, consumables, documents, emergency_card, purchase_items, purchase_lists, jobs, work_shifts, maintenance_requests, lease_profiles, condition_logs] =
     await Promise.all([
       selectSingleRow("profiles", userId),
       selectSingleRow("home_profile", userId),
@@ -65,6 +66,9 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
       selectAll("purchase_lists", userId),
       selectAll("jobs", userId),
       selectAll("work_shifts", userId),
+      selectAll("maintenance_requests", userId),
+      selectAll("lease_profiles", userId),
+      selectAll("condition_logs", userId),
     ]);
 
   return {
@@ -83,6 +87,9 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
     purchase_lists,
     jobs,
     work_shifts,
+    maintenance_requests,
+    lease_profiles,
+    condition_logs,
   };
 }
 

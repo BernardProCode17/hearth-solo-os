@@ -396,6 +396,74 @@ export type WorkShiftInsert = BaseInsert &
 export type WorkShiftUpdate = BaseUpdate & Partial<WorkShiftFields>;
 
 // ============================================================
+// maintenance_requests + lease_profiles + condition_logs (migration 013_renter_care.sql)
+// ============================================================
+
+export type MaintenanceCategory =
+  | "plumbing"
+  | "electrical"
+  | "hvac"
+  | "appliance"
+  | "pest"
+  | "general"
+  | "other";
+export type MaintenancePriority = "low" | "normal" | "urgent";
+export type MaintenanceStatus = "open" | "in_progress" | "resolved";
+
+export interface MaintenanceRequestFields {
+  title: string;
+  category: MaintenanceCategory | null;
+  priority: MaintenancePriority;
+  status: MaintenanceStatus;
+  location_room: string | null;
+  description: string | null;
+  landlord_contact: string | null;
+  submitted_date: IsoDate | null;
+  scheduled_date: IsoDate | null;
+  resolved_date: IsoDate | null;
+  cost_estimate: number | null;
+}
+export interface MaintenanceRequestRow extends BaseRow, MaintenanceRequestFields {}
+export type MaintenanceRequestInsert = BaseInsert &
+  Partial<Omit<MaintenanceRequestFields, "title">> & { title: string };
+export type MaintenanceRequestUpdate = BaseUpdate & Partial<MaintenanceRequestFields>;
+
+export interface LeaseProfileFields {
+  property_label: string | null;
+  landlord_name: string | null;
+  landlord_phone: string | null;
+  landlord_email: string | null;
+  lease_start: IsoDate | null;
+  lease_end: IsoDate | null;
+  /** Days of notice required before `lease_end` (0-365, default 60). */
+  notice_days_before: number;
+  deposit_amount: number | null;
+  insurance_renewal_date: IsoDate | null;
+  notes: string | null;
+}
+export interface LeaseProfileRow extends BaseRow, LeaseProfileFields {}
+export type LeaseProfileInsert = BaseInsert & Partial<LeaseProfileFields>;
+export type LeaseProfileUpdate = BaseUpdate & Partial<LeaseProfileFields>;
+
+export type ConditionLogType = "move_in" | "move_out";
+export type ConditionRating = "excellent" | "good" | "fair" | "damaged";
+
+export interface ConditionLogFields {
+  lease_id: string | null;
+  log_type: ConditionLogType;
+  room_name: string;
+  condition_rating: ConditionRating;
+  notes: string | null;
+  /** Private `vault` Storage object path for the dated room photo. */
+  photo_path: string | null;
+  logged_date: IsoDate;
+}
+export interface ConditionLogRow extends BaseRow, ConditionLogFields {}
+export type ConditionLogInsert = BaseInsert &
+  Partial<Omit<ConditionLogFields, "room_name">> & { room_name: string };
+export type ConditionLogUpdate = BaseUpdate & Partial<ConditionLogFields>;
+
+// ============================================================
 // feedback (migration 007_feedback.sql)
 // ============================================================
 
@@ -462,6 +530,21 @@ export interface TableContracts {
     Row: WorkShiftRow;
     Insert: WorkShiftInsert;
     Update: WorkShiftUpdate;
+  };
+  maintenance_requests: {
+    Row: MaintenanceRequestRow;
+    Insert: MaintenanceRequestInsert;
+    Update: MaintenanceRequestUpdate;
+  };
+  lease_profiles: {
+    Row: LeaseProfileRow;
+    Insert: LeaseProfileInsert;
+    Update: LeaseProfileUpdate;
+  };
+  condition_logs: {
+    Row: ConditionLogRow;
+    Insert: ConditionLogInsert;
+    Update: ConditionLogUpdate;
   };
 }
 

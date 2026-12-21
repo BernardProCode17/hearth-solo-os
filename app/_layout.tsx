@@ -22,6 +22,7 @@ import { DocumentsProvider } from "@/context/DocumentsContext";
 import { NotesProvider } from "@/context/NotesContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
 import { PurchasesProvider } from "@/context/PurchasesContext";
+import { RenterCareProvider } from "@/context/RenterCareContext";
 import { SafetyProvider } from "@/context/SafetyContext";
 import { TasksProvider } from "@/context/TasksContext";
 import { WorkProvider } from "@/context/WorkContext";
@@ -56,6 +57,7 @@ export default function RootLayout() {
                 <ConsumablesProvider>
                   <DocumentsProvider>
                     <SafetyProvider>
+                      <RenterCareProvider>
                       <WorkProvider>
                         <PurchasesProvider>
                         <DigestProvider>
@@ -82,6 +84,7 @@ export default function RootLayout() {
                         </DigestProvider>
                         </PurchasesProvider>
                       </WorkProvider>
+                      </RenterCareProvider>
                     </SafetyProvider>
                   </DocumentsProvider>
                 </ConsumablesProvider>
