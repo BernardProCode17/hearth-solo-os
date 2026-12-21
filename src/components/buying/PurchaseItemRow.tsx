@@ -5,12 +5,13 @@ import { Badge, Card } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import {
+  getPlannedDateLabel,
   getPurchaseCategoryLabel,
   getPurchaseDateLabel,
   type PurchaseLineTotals,
 } from "@/lib/purchaseRules";
 import { hearthTokens } from "@/theme/tokens";
-import type { PurchaseItemRow as PurchaseItemRowData } from "@/types/contracts";
+import type { IsoDate, PurchaseItemRow as PurchaseItemRowData } from "@/types/contracts";
 
 export type PurchaseItemRowProps = {
   item: PurchaseItemRowData;
@@ -18,6 +19,8 @@ export type PurchaseItemRowProps = {
   lineTotals: PurchaseLineTotals;
   pending: boolean;
   confirmDelete: boolean;
+  /** Today's ISO date for the planned-date badge ("Target today/tomorrow"). */
+  todayIso?: IsoDate;
   onEdit: () => void;
   onMarkBought: () => void;
   onRequestDelete: () => void;
@@ -32,6 +35,7 @@ export function PurchaseItemRow({
   lineTotals,
   pending,
   confirmDelete,
+  todayIso,
   onEdit,
   onMarkBought,
   onRequestDelete,
@@ -43,6 +47,7 @@ export function PurchaseItemRow({
     : (item.estimated_price ?? 0);
   const quantityLabel = `${item.quantity}${item.unit ? ` ${item.unit}` : ""}`;
   const dateLabel = isHistory ? getPurchaseDateLabel(item.purchased_at) : null;
+  const plannedDateLabel = isHistory ? null : getPlannedDateLabel(item.planned_date, todayIso);
 
   return (
     <Card>
@@ -51,6 +56,8 @@ export function PurchaseItemRow({
           <Text className="font-inter-semibold text-base text-text-primary">{item.name}</Text>
           <View className="mt-1 flex-row flex-wrap items-center gap-1.5">
             <Badge label={getPurchaseCategoryLabel(item.category)} tone="neutral" />
+            {plannedDateLabel ? <Badge label={plannedDateLabel} tone="warning" /> : null}
+            {item.list_name ? <Badge label={item.list_name} tone="primary" /> : null}
             {item.tax_exempt ? <Badge label="Tax-exempt" tone="success" /> : null}
             {item.linked_supply_id ? <Badge label="Supply linked" tone="primary" /> : null}
             {item.linked_expense_id ? <Badge label="Expense logged" tone="primary" /> : null}

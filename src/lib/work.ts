@@ -56,6 +56,7 @@ export async function createJob(userId: string, input: JobCreateInput): Promise<
     pay_rate: input.pay_rate,
     pay_frequency: input.pay_frequency,
     next_payday: input.next_payday,
+    schedule_date: input.schedule_date,
     deductions_pct: input.deductions_pct,
     deductions_fixed: input.deductions_fixed,
     income_tax_pct: input.income_tax_pct,
@@ -88,6 +89,7 @@ export async function updateJob(
   if (patch.pay_rate !== undefined) update.pay_rate = patch.pay_rate;
   if (patch.pay_frequency !== undefined) update.pay_frequency = patch.pay_frequency;
   if (patch.next_payday !== undefined) update.next_payday = patch.next_payday;
+  if (patch.schedule_date !== undefined) update.schedule_date = patch.schedule_date;
   if (patch.deductions_pct !== undefined) update.deductions_pct = patch.deductions_pct;
   if (patch.deductions_fixed !== undefined) update.deductions_fixed = patch.deductions_fixed;
   if (patch.income_tax_pct !== undefined) update.income_tax_pct = patch.income_tax_pct;
@@ -128,6 +130,9 @@ export async function createWorkShift(
     job_id: input.job_id,
     work_date: input.work_date,
     hours_worked: input.hours_worked,
+    break_minutes: input.break_minutes,
+    left_early: input.left_early,
+    left_early_minutes: input.left_early_minutes,
     notes: input.notes,
   };
 
@@ -152,6 +157,11 @@ export async function updateWorkShift(
   if (patch.job_id !== undefined) update.job_id = patch.job_id;
   if (patch.work_date !== undefined) update.work_date = patch.work_date;
   if (patch.hours_worked !== undefined) update.hours_worked = patch.hours_worked;
+  if (patch.break_minutes !== undefined) update.break_minutes = patch.break_minutes;
+  if (patch.left_early !== undefined) update.left_early = patch.left_early;
+  if (patch.left_early_minutes !== undefined) {
+    update.left_early_minutes = patch.left_early_minutes;
+  }
   if (patch.notes !== undefined) update.notes = patch.notes;
 
   if (Object.keys(update).length === 0) {

@@ -15,6 +15,8 @@ export type SupplyRowProps = {
   onRestock: () => void;
   /** Consume one unit (clamped at 0). */
   onConsume: () => void;
+  /** Optional edit action (opens the inventory item modal). */
+  onEdit?: () => void;
 };
 
 const QTY_BOX_CLASS: Record<"out" | "low" | "ok", string> = {
@@ -33,7 +35,7 @@ const QTY_TEXT_CLASS: Record<"out" | "low" | "ok", string> = {
  * Supplies row (#4): main area tap restocks +1; trailing minus consumes one.
  * Shows quantity/unit, low/out badge, restock threshold, and last restocked.
  */
-export function SupplyRow({ item, todayIso, pending, onRestock, onConsume }: SupplyRowProps) {
+export function SupplyRow({ item, todayIso, pending, onRestock, onConsume, onEdit }: SupplyRowProps) {
   const status = getSupplyStatus(item);
   const canConsume = item.quantity > 0;
   const lastRestockedLabel = getLastRestockedLabel(item.last_restocked_at, todayIso);
@@ -93,6 +95,19 @@ export function SupplyRow({ item, todayIso, pending, onRestock, onConsume }: Sup
           </View>
         </View>
       </Pressable>
+
+      {onEdit ? (
+        <Pressable
+          onPress={onEdit}
+          disabled={pending}
+          accessibilityRole="button"
+          accessibilityLabel={`Edit ${item.name}`}
+          hitSlop={6}
+          className="ml-2 h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
+        >
+          <Ionicons name="pencil-outline" size={16} color={hearthTokens.colors.textSecondary} />
+        </Pressable>
+      ) : null}
 
       <Pressable
         onPress={onConsume}

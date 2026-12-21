@@ -24,19 +24,36 @@ import {
   type PurchaseItemUpdateInput,
 } from "@/lib/purchaseItems";
 import {
+  createPurchaseList as createPurchaseListRequest,
+  deletePurchaseList as deletePurchaseListRequest,
+  fetchPurchaseLists,
+  updatePurchaseList as updatePurchaseListRequest,
+  type PurchaseListUpdateInput,
+} from "@/lib/purchaseLists";
+import {
   buildPurchaseExpenseInput,
+  getDefaultListTypeForCategory,
   getPurchaseCategoryLabel,
   getPurchaseErrorMessage,
   planSupplySync,
   validateBoughtDraft,
   type BoughtDraftInput,
+  type PurchaseListPayload,
 } from "@/lib/purchaseRules";
 import { DEFAULT_COUNTRY_CODE, DEFAULT_REGION_CODE, type TaxSettings } from "@/lib/taxPresets";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import type { ConsumableRow, ProfileRow, PurchaseItemRow } from "@/types/contracts";
+import type {
+  ConsumableRow,
+  ProfileRow,
+  PurchaseItemCategory,
+  PurchaseItemRow,
+  PurchaseListRow,
+} from "@/types/contracts";
 
 export interface PurchasesContextValue {
   items: PurchaseItemRow[];
+  /** User-created Purchase Lists (migration 012) shared with Supplies → Purchase List. */
+  lists: PurchaseListRow[];
   loading: boolean;
   refreshing: boolean;
   error: string | null;
@@ -44,9 +61,25 @@ export interface PurchasesContextValue {
   clearActionError: () => void;
   pendingIds: string[];
   refresh: () => Promise<boolean>;
-  createItem: (input: PurchaseItemCreateInput) => Promise<PurchaseItemRow>;
-  updateItem: (itemId: string, patch: PurchaseItemUpdateInput) => Promise<PurchaseItemRow>;
+  /**
+   * Create a planned purchase. When `newListName` is non-empty, a Purchase
+   * List with that name is found or created (type defaults from the item's
+   * category) and the item is attached to it.
+   */
+  createItem: (
+    input: PurchaseItemCreateInput,
+    newListName?: string | null,
+  ) => Promise<PurchaseItemRow>;
+  updateItem: (
+    itemId: string,
+    patch: PurchaseItemUpdateInput,
+    newListName?: string | null,
+  ) => Promise<PurchaseItemRow>;
   deleteItem: (itemId: string) => Promise<void>;
+  createList: (input: PurchaseListPayload) => Promise<PurchaseListRow>;
+  updateList: (listId: string, patch: PurchaseListUpdateInput) => Promise<PurchaseListRow>;
+  /** Delete a list; its items keep their `list_name` label (list_id set null). */
+  deleteList: (listId: string) => Promise<void>;
   /**
    * Mark a planned item bought: optionally logs an Expense (total incl. tax,
    * which also deducts Current Funds) and ALWAYS syncs Supplies — restocking
@@ -80,6 +113,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
   const { consumables, createConsumable, updateConsumable, deleteConsumable } = useConsumables();
 
   const [items, setItems] = useState<PurchaseItemRow[]>([]);
+  const [lists, setLists] = useState<PurchaseListRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -94,6 +128,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
 
     if (!ready || !user) {
       setItems([]);
+      setLists([]);
       setLoading(false);
       setRefreshing(false);
       setError(null);
@@ -105,10 +140,11 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
 
-    fetchPurchaseItems(user.id)
-      .then((rows) => {
+    Promise.all([fetchPurchaseItems(user.id), fetchPurchaseLists(user.id)])
+      .then(([itemRows, listRows]) => {
         if (!active) return;
-        setItems(rows);
+        setItems(itemRows);
+        setLists(listRows);
       })
       .catch((loadError: unknown) => {
         if (!active) return;
@@ -129,7 +165,12 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     setRefreshing(true);
     setError(null);
     try {
-      setItems(await fetchPurchaseItems(user.id));
+      const [itemRows, listRows] = await Promise.all([
+        fetchPurchaseItems(user.id),
+        fetchPurchaseLists(user.id),
+      ]);
+      setItems(itemRows);
+      setLists(listRows);
       return true;
     } catch (loadError) {
       setError(getPurchaseErrorMessage(loadError));
@@ -153,13 +194,110 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  /**
+   * Resolve the list fields for a purchase item save: a typed new list name is
+   * found (case-insensitive) or created (type defaults from the item category),
+   * else an existing list id is attached with its current name, else the
+   * provided label is kept (or cleared).
+   */
+  const resolveListFields = useCallback(
+    async (
+      requested: { list_id?: string | null; list_name?: string | null },
+      newListName: string | null | undefined,
+      category: PurchaseItemCategory | undefined,
+    ): Promise<{ list_id: string | null; list_name: string | null }> => {
+      if (!user) throw new Error("Sign in to manage your Buying list.");
+      const typedName = (newListName ?? "").trim();
+      if (typedName.length > 0) {
+        const existing = lists.find(
+          (list) => list.name.trim().toLowerCase() === typedName.toLowerCase(),
+        );
+        if (existing) return { list_id: existing.id, list_name: existing.name };
+        const created = await createPurchaseListRequest(user.id, {
+          name: typedName,
+          list_type: getDefaultListTypeForCategory(category ?? "other"),
+          notes: null,
+        });
+        setLists((current) => [created, ...current]);
+        return { list_id: created.id, list_name: created.name };
+      }
+      const requestedId = requested.list_id ?? null;
+      if (requestedId) {
+        const existing = lists.find((list) => list.id === requestedId);
+        if (existing) return { list_id: existing.id, list_name: existing.name };
+        return { list_id: requestedId, list_name: requested.list_name ?? null };
+      }
+      return { list_id: null, list_name: requested.list_name ?? null };
+    },
+    [user, lists],
+  );
+
   const createItem = useCallback(
-    async (input: PurchaseItemCreateInput): Promise<PurchaseItemRow> => {
+    async (
+      input: PurchaseItemCreateInput,
+      newListName?: string | null,
+    ): Promise<PurchaseItemRow> => {
       if (!user) throw new Error("Sign in to manage your Buying list.");
       setActionError(null);
       try {
-        const created = await createPurchaseItemRequest(user.id, input);
+        const listFields = await resolveListFields(
+          { list_id: input.list_id, list_name: input.list_name },
+          newListName,
+          input.category,
+        );
+        const created = await createPurchaseItemRequest(user.id, { ...input, ...listFields });
         setItems((current) => [created, ...current]);
+        return created;
+      } catch (mutationError) {
+        const message = getPurchaseErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user, resolveListFields],
+  );
+
+  const updateItem = useCallback(
+    async (
+      itemId: string,
+      patch: PurchaseItemUpdateInput,
+      newListName?: string | null,
+    ): Promise<PurchaseItemRow> => {
+      if (!user) throw new Error("Sign in to manage your Buying list.");
+      setActionError(null);
+      try {
+        let effectivePatch = patch;
+        if (
+          newListName !== undefined ||
+          patch.list_id !== undefined ||
+          patch.list_name !== undefined
+        ) {
+          const listFields = await resolveListFields(
+            { list_id: patch.list_id, list_name: patch.list_name },
+            newListName,
+            patch.category,
+          );
+          effectivePatch = { ...patch, ...listFields };
+        }
+        const updated = await updatePurchaseItemRequest(user.id, itemId, effectivePatch);
+        setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+        return updated;
+      } catch (mutationError) {
+        const message = getPurchaseErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user, resolveListFields],
+  );
+
+  const createList = useCallback(
+    async (input: PurchaseListPayload): Promise<PurchaseListRow> => {
+      if (!user) throw new Error("Sign in to manage purchase lists.");
+      setActionError(null);
+      try {
+        const created = await createPurchaseListRequest(user.id, input);
+        setLists((current) => [created, ...current]);
         return created;
       } catch (mutationError) {
         const message = getPurchaseErrorMessage(mutationError);
@@ -170,14 +308,44 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
-  const updateItem = useCallback(
-    async (itemId: string, patch: PurchaseItemUpdateInput): Promise<PurchaseItemRow> => {
-      if (!user) throw new Error("Sign in to manage your Buying list.");
+  const updateList = useCallback(
+    async (listId: string, patch: PurchaseListUpdateInput): Promise<PurchaseListRow> => {
+      if (!user) throw new Error("Sign in to manage purchase lists.");
       setActionError(null);
       try {
-        const updated = await updatePurchaseItemRequest(user.id, itemId, patch);
-        setItems((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+        const updated = await updatePurchaseListRequest(user.id, listId, patch);
+        setLists((current) => current.map((list) => (list.id === updated.id ? updated : list)));
+        // Keep the denormalized item label in sync when a list is renamed.
+        if (patch.name !== undefined) {
+          setItems((current) =>
+            current.map((item) =>
+              item.list_id === updated.id ? { ...item, list_name: updated.name } : item,
+            ),
+          );
+        }
         return updated;
+      } catch (mutationError) {
+        const message = getPurchaseErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
+
+  const deleteList = useCallback(
+    async (listId: string): Promise<void> => {
+      if (!user) throw new Error("Sign in to manage purchase lists.");
+      setActionError(null);
+      try {
+        await deletePurchaseListRequest(user.id, listId);
+        setLists((current) => current.filter((list) => list.id !== listId));
+        // Mirror ON DELETE SET NULL locally; items keep their list_name label.
+        setItems((current) =>
+          current.map((item) =>
+            item.list_id === listId ? { ...item, list_id: null } : item,
+          ),
+        );
       } catch (mutationError) {
         const message = getPurchaseErrorMessage(mutationError);
         setActionError(message);
@@ -341,6 +509,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
   const value = useMemo<PurchasesContextValue>(
     () => ({
       items,
+      lists,
       loading,
       refreshing,
       error,
@@ -351,10 +520,14 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
       createItem,
       updateItem,
       deleteItem,
+      createList,
+      updateList,
+      deleteList,
       markBought,
     }),
     [
       items,
+      lists,
       loading,
       refreshing,
       error,
@@ -365,6 +538,9 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
       createItem,
       updateItem,
       deleteItem,
+      createList,
+      updateList,
+      deleteList,
       markBought,
     ],
   );

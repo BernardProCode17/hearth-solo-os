@@ -14,3 +14,5 @@ export { InlineError } from "./InlineError";
 export type { InlineErrorProps } from "./InlineError";
 export { SegmentedControl } from "./SegmentedControl";
 export type { SegmentedControlOption, SegmentedControlProps } from "./SegmentedControl";
+export { CalendarDateField } from "./CalendarDateField";
+export type { CalendarDateFieldProps } from "./CalendarDateField";

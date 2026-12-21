@@ -50,6 +50,9 @@ export async function createPurchaseItem(
     status: "planned",
     notes: input.notes,
     linked_supply_id: input.linked_supply_id,
+    planned_date: input.planned_date,
+    list_id: input.list_id,
+    list_name: input.list_name,
   };
 
   const { data, error } = await supabase
@@ -79,6 +82,9 @@ export async function updatePurchaseItem(
   if (patch.tax_exempt !== undefined) update.tax_exempt = patch.tax_exempt;
   if (patch.notes !== undefined) update.notes = patch.notes;
   if (patch.linked_supply_id !== undefined) update.linked_supply_id = patch.linked_supply_id;
+  if (patch.planned_date !== undefined) update.planned_date = patch.planned_date;
+  if (patch.list_id !== undefined) update.list_id = patch.list_id;
+  if (patch.list_name !== undefined) update.list_name = patch.list_name;
   if (patch.status !== undefined) update.status = patch.status;
   if (patch.actual_price !== undefined) update.actual_price = patch.actual_price;
   if (patch.purchased_at !== undefined) update.purchased_at = patch.purchased_at;

@@ -24,6 +24,7 @@ import {
   type PurchaseDraftInput,
   type PurchaseSummary,
 } from "@/lib/purchaseRules";
+import { getLocalTodayIso } from "@/lib/taskRules";
 import { hearthTokens } from "@/theme/tokens";
 import type {
   PurchaseItemRow as PurchaseItemRowData,
@@ -56,6 +57,7 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
   const { user } = useAuth();
   const {
     items,
+    lists,
     loading,
     error,
     actionError,
@@ -70,9 +72,11 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
   const { consumables } = useConsumables();
   const { profile } = useSafety();
   const taxSettings = getTaxSettingsFromProfile(profile);
+  const todayIso = getLocalTodayIso();
 
   const [statusTab, setStatusTab] = useState<PurchaseItemStatus>("planned");
   const [categoryFilter, setCategoryFilter] = useState<PurchaseCategoryFilter>("all");
+  const [listFilter, setListFilter] = useState<string>("all");
   const [formVisible, setFormVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<PurchaseItemRowData | null>(null);
   const [formSaving, setFormSaving] = useState(false);
@@ -82,13 +86,24 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
   const [boughtError, setBoughtError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const plannedItems = filterPurchaseItems(items, "planned", categoryFilter);
-  const historyItems = filterPurchaseItems(items, "bought", categoryFilter);
+  const effectiveListFilter =
+    listFilter === "all" || listFilter === "none" || lists.some((list) => list.id === listFilter)
+      ? listFilter
+      : "all";
+  const listFilterOptions = [
+    { value: "all", label: "All lists" },
+    { value: "none", label: "No list" },
+    ...lists.map((list) => ({ value: list.id, label: list.name })),
+  ];
+
+  const plannedItems = filterPurchaseItems(items, "planned", categoryFilter, effectiveListFilter);
+  const historyItems = filterPurchaseItems(items, "bought", categoryFilter, effectiveListFilter);
   const allHistoryItems = filterPurchaseItems(items, "bought", "all");
   const plannedSummary = calculatePurchaseSummary(plannedItems, taxSettings, "estimated");
   const historySummary = calculatePurchaseSummary(historyItems, taxSettings, "actual");
   const visibleItems = statusTab === "planned" ? plannedItems : historyItems;
   const unfilteredCount = items.filter((item) => item.status === statusTab).length;
+  const hasActiveFilters = categoryFilter !== "all" || effectiveListFilter !== "all";
 
   const openAddForm = () => {
     if (!user) return;
@@ -124,9 +139,9 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
     setFormSaving(true);
     try {
       if (editingItem) {
-        await updateItem(editingItem.id, validation.payload);
+        await updateItem(editingItem.id, validation.payload, draft.newListName);
       } else {
-        await createItem(validation.payload);
+        await createItem(validation.payload, draft.newListName);
       }
       setFormVisible(false);
       setEditingItem(null);
@@ -241,6 +256,14 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
         value={categoryFilter}
         onChange={setCategoryFilter}
       />
+      {lists.length > 0 ? (
+        <OptionChipGroup
+          label="List"
+          options={listFilterOptions}
+          value={effectiveListFilter}
+          onChange={setListFilter}
+        />
+      ) : null}
 
       {statusTab === "planned"
         ? renderSummaryCard("Planned summary", plannedSummary, "Est. total")
@@ -257,6 +280,7 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
               key={item.id}
               item={item}
               isHistory={statusTab === "bought"}
+              todayIso={todayIso}
               lineTotals={calculatePurchaseLineTotals(
                 statusTab === "bought"
                   ? (item.actual_price ?? item.estimated_price ?? 0)
@@ -278,13 +302,16 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
             />
           ))}
         </View>
-      ) : unfilteredCount > 0 ? (
+      ) : unfilteredCount > 0 && hasActiveFilters ? (
         <EmptyState
           icon="funnel-outline"
-          title="No items in this category"
-          description="Try another category filter."
+          title="No items match these filters"
+          description="Try another category or list filter."
           actionLabel="Show all"
-          onAction={() => setCategoryFilter("all")}
+          onAction={() => {
+            setCategoryFilter("all");
+            setListFilter("all");
+          }}
           className="py-8"
         />
       ) : statusTab === "planned" ? (
@@ -309,6 +336,7 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
         visible={formVisible}
         item={editingItem}
         supplies={consumables}
+        lists={lists}
         historyItems={allHistoryItems}
         saving={formSaving}
         error={formError}

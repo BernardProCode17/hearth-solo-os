@@ -1,11 +1,13 @@
+import { parseIsoDateInput } from "@/lib/quickCreateRules";
 import { getEffectiveTaxInfo, type TaxSettings } from "@/lib/taxPresets";
-import { formatShortDate, toLocalIsoDate } from "@/lib/taskRules";
+import { formatShortDate, getLocalTodayIso, toLocalIsoDate } from "@/lib/taskRules";
 import type {
   IsoDate,
   IsoTimestamp,
   PurchaseItemCategory,
   PurchaseItemRow,
   PurchaseItemStatus,
+  PurchaseListType,
 } from "@/types/contracts";
 
 /**
@@ -45,6 +47,82 @@ export function getDefaultTaxExempt(category: PurchaseItemCategory): boolean {
   return category === "grocery";
 }
 
+// ------------------------------------------------------------------
+// Purchase Lists (migration 012_v121_polish.sql)
+// ------------------------------------------------------------------
+
+export const PURCHASE_LIST_TYPE_OPTIONS: { value: PurchaseListType; label: string }[] = [
+  { value: "grocery", label: "Grocery" },
+  { value: "household", label: "Household" },
+  { value: "personal", label: "Personal" },
+  { value: "large_items", label: "Large items" },
+  { value: "other", label: "Other" },
+];
+
+export function isPurchaseListType(value: unknown): value is PurchaseListType {
+  return (
+    typeof value === "string" &&
+    PURCHASE_LIST_TYPE_OPTIONS.some((option) => option.value === value)
+  );
+}
+
+export function getPurchaseListTypeLabel(listType: PurchaseListType | string): string {
+  return (
+    PURCHASE_LIST_TYPE_OPTIONS.find((option) => option.value === listType)?.label ?? "Other"
+  );
+}
+
+/**
+ * Category an item DEFAULTS to when added inside a list of this type. The
+ * user can still pick any other category in the form.
+ */
+export function getDefaultCategoryForListType(listType: PurchaseListType): PurchaseItemCategory {
+  if (listType === "grocery") return "grocery";
+  if (listType === "household") return "household";
+  if (listType === "personal") return "personal";
+  return "other";
+}
+
+/** Default list type when a new list is typed inline from a purchase item's category. */
+export function getDefaultListTypeForCategory(category: PurchaseItemCategory): PurchaseListType {
+  if (category === "grocery") return "grocery";
+  if (category === "household") return "household";
+  if (category === "personal") return "personal";
+  return "other";
+}
+
+export interface PurchaseListDraftInput {
+  name: string;
+  listType: PurchaseListType;
+  notes: string;
+}
+
+export interface PurchaseListPayload {
+  name: string;
+  list_type: PurchaseListType;
+  notes: string | null;
+}
+
+export type PurchaseListValidationResult =
+  | { ok: true; payload: PurchaseListPayload }
+  | { ok: false; error: string };
+
+export function validatePurchaseListDraft(
+  draft: PurchaseListDraftInput,
+): PurchaseListValidationResult {
+  const name = draft.name.trim();
+  if (name.length === 0) return { ok: false, error: "Enter a list name." };
+  if (!isPurchaseListType(draft.listType)) return { ok: false, error: "Choose a list type." };
+  return {
+    ok: true,
+    payload: {
+      name,
+      list_type: draft.listType,
+      notes: trimmedOrNull(draft.notes),
+    },
+  };
+}
+
 export interface PurchaseDraftInput {
   name: string;
   category: PurchaseItemCategory;
@@ -55,6 +133,12 @@ export interface PurchaseDraftInput {
   notes: string;
   taxExempt: boolean;
   linkedSupplyId: string | null;
+  /** Optional target / purchase date (ISO date, "" = none). */
+  plannedDate: string;
+  /** Existing Purchase List chosen from the dropdown-style chips (null = none). */
+  listId: string | null;
+  /** Optional new list name typed inline (creates/attaches a list when non-empty). */
+  newListName: string;
 }
 
 export interface PurchasePayload {
@@ -67,6 +151,9 @@ export interface PurchasePayload {
   tax_exempt: boolean;
   notes: string | null;
   linked_supply_id: string | null;
+  planned_date: IsoDate | null;
+  list_id: string | null;
+  list_name: string | null;
 }
 
 export type PurchaseValidationResult =
@@ -108,6 +195,15 @@ export function validatePurchaseDraft(draft: PurchaseDraftInput): PurchaseValida
     estimatedPrice = roundMoney(price);
   }
 
+  let plannedDate: IsoDate | null = null;
+  if (draft.plannedDate.trim().length > 0) {
+    const dateResult = parseIsoDateInput(draft.plannedDate);
+    if (dateResult.error !== null || dateResult.value === null) {
+      return { ok: false, error: dateResult.error ?? "Enter a date as YYYY-MM-DD." };
+    }
+    plannedDate = dateResult.value;
+  }
+
   return {
     ok: true,
     payload: {
@@ -120,6 +216,9 @@ export function validatePurchaseDraft(draft: PurchaseDraftInput): PurchaseValida
       tax_exempt: draft.taxExempt,
       notes: trimmedOrNull(draft.notes),
       linked_supply_id: draft.linkedSupplyId,
+      planned_date: plannedDate,
+      list_id: draft.listId,
+      list_name: trimmedOrNull(draft.newListName),
     },
   };
 }
@@ -315,14 +414,21 @@ export function buildPurchaseExpenseInput(
   };
 }
 
-/** Filter by Planned/History + category pill and sort (newest first). */
+/** Filter by Planned/History + category pill + list filter and sort (newest first). */
 export function filterPurchaseItems(
   items: PurchaseItemRow[],
   status: PurchaseItemStatus,
   category: PurchaseCategoryFilter = "all",
+  listFilter: string = "all",
 ): PurchaseItemRow[] {
   return items
-    .filter((item) => item.status === status && (category === "all" || item.category === category))
+    .filter((item) => {
+      if (item.status !== status) return false;
+      if (category !== "all" && item.category !== category) return false;
+      if (listFilter === "all") return true;
+      if (listFilter === "none") return item.list_id === null;
+      return item.list_id === listFilter;
+    })
     .sort((a, b) => {
       if (status === "bought") {
         const aTime = a.purchased_at ?? a.updated_at ?? a.created_at;
@@ -464,6 +570,20 @@ export function getPurchaseDateLabel(purchasedAt: IsoTimestamp | null | undefine
   return `Bought ${formatShortDate(toLocalIsoDate(parsed))}`;
 }
 
+/** "Target today" / "Target tomorrow" / "Target Dec 26" label for a planned date. */
+export function getPlannedDateLabel(
+  plannedDate: IsoDate | null | undefined,
+  todayIso: IsoDate = getLocalTodayIso(),
+): string | null {
+  if (!plannedDate) return null;
+  if (plannedDate === todayIso) return "Target today";
+  const [yearPart, monthPart, dayPart] = todayIso.split("-").map(Number);
+  const tomorrow = new Date(Date.UTC(yearPart ?? 1970, (monthPart ?? 1) - 1, (dayPart ?? 1) + 1));
+  const tomorrowIso = `${tomorrow.getUTCFullYear()}-${String(tomorrow.getUTCMonth() + 1).padStart(2, "0")}-${String(tomorrow.getUTCDate()).padStart(2, "0")}`;
+  if (plannedDate === tomorrowIso) return "Target tomorrow";
+  return `Target ${formatShortDate(plannedDate, todayIso)}`;
+}
+
 function isMissingTableError(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
   const code = "code" in error ? (error as { code?: unknown }).code : null;
@@ -471,7 +591,7 @@ function isMissingTableError(error: unknown): boolean {
   const message = "message" in error ? (error as { message?: unknown }).message : null;
   return (
     typeof message === "string" &&
-    /purchase_items/i.test(message) &&
+    /purchase_(items|lists)/i.test(message) &&
     /(does not exist|could not find)/i.test(message)
   );
 }

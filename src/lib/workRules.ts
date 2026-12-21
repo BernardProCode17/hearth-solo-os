@@ -169,6 +169,12 @@ export interface ShiftLike {
   job_id: string;
   work_date: IsoDate;
   hours_worked: number;
+  /** Unpaid break minutes deducted from paid hours (migration 012). */
+  break_minutes?: number | null;
+  /** True when the shift ended early (unpaid minutes deducted). */
+  left_early?: boolean | null;
+  /** Unpaid early-leave minutes when `left_early` is true. */
+  left_early_minutes?: number | null;
   notes?: string | null;
   created_at?: IsoTimestamp;
 }
@@ -238,6 +244,23 @@ function clampPct(pct: number): number {
   return Math.min(100, Math.max(0, pct));
 }
 
+/**
+ * Paid hours for a shift: hours worked minus unpaid break minutes and (when
+ * `left_early` is true) unpaid early-leave minutes, clamped at 0.
+ */
+export function getShiftPaidHours(
+  shift: Pick<ShiftLike, "hours_worked"> &
+    Partial<Pick<ShiftLike, "break_minutes" | "left_early" | "left_early_minutes">>,
+): number {
+  const workedMinutes = Math.round(
+    (Number.isFinite(shift.hours_worked) ? Math.max(0, shift.hours_worked) : 0) * 60,
+  );
+  const breakMinutes = Math.max(0, Math.round(shift.break_minutes ?? 0));
+  const earlyMinutes = shift.left_early ? Math.max(0, Math.round(shift.left_early_minutes ?? 0)) : 0;
+  const paidMinutes = Math.max(0, workedMinutes - breakMinutes - earlyMinutes);
+  return Math.round((paidMinutes / 60) * 100) / 100;
+}
+
 export function getShiftsForJobInMonth(
   shifts: ShiftLike[],
   jobId: string,
@@ -246,7 +269,9 @@ export function getShiftsForJobInMonth(
   const matched = shifts.filter(
     (shift) => shift.job_id === jobId && getMonthKeyFromIso(shift.work_date) === monthKey,
   );
-  const hours = Math.round(matched.reduce((sum, shift) => sum + shift.hours_worked, 0) * 100) / 100;
+  // `hours` is PAID hours (breaks / early-leave minutes already deducted).
+  const hours =
+    Math.round(matched.reduce((sum, shift) => sum + getShiftPaidHours(shift), 0) * 100) / 100;
   return { shifts: matched, hours, shiftCount: matched.length };
 }
 
@@ -267,7 +292,7 @@ export function getMonthlyGrossCents(job: JobLike, monthKey: string, shifts: Shi
   if (job.pay_type === "per_shift") {
     return matched.length * rateCents;
   }
-  const rawCents = matched.reduce((sum, shift) => sum + shift.hours_worked * rateCents, 0);
+  const rawCents = matched.reduce((sum, shift) => sum + getShiftPaidHours(shift) * rateCents, 0);
   return Math.round(rawCents);
 }
 
@@ -508,6 +533,8 @@ export interface JobDraftInput {
   payFrequency: WorkPayFrequency;
   /** Optional ISO date (YYYY-MM-DD). */
   nextPayday: string;
+  /** Optional next scheduled / reminder date (ISO date, migration 012). */
+  scheduleDate: string;
   incomeTaxPct: string;
   deductionsPct: string;
   deductionsFixed: string;
@@ -523,6 +550,7 @@ export interface JobPayload {
   pay_rate: number;
   pay_frequency: WorkPayFrequency;
   next_payday: IsoDate | null;
+  schedule_date: IsoDate | null;
   deductions_pct: number;
   deductions_fixed: number;
   income_tax_pct: number;
@@ -533,6 +561,11 @@ export interface ShiftDraftInput {
   jobId: string;
   workDate: string;
   hours: string;
+  /** Unpaid break minutes input (whole minutes; blank = 0). */
+  breakMinutes: string;
+  leftEarly: boolean;
+  /** Optional unpaid early-leave minutes input (whole minutes; blank = 0). */
+  leftEarlyMinutes: string;
   notes: string;
 }
 
@@ -540,6 +573,9 @@ export interface ShiftPayload {
   job_id: string;
   work_date: IsoDate;
   hours_worked: number;
+  break_minutes: number;
+  left_early: boolean;
+  left_early_minutes: number;
   notes: string | null;
 }
 
@@ -574,6 +610,7 @@ export function buildNewJobDraft(regionCode: string | null | undefined): JobDraf
     payRate: "",
     payFrequency: "biweekly",
     nextPayday: "",
+    scheduleDate: "",
     incomeTaxPct: formatPercentValue(getDefaultIncomeTaxPct(regionCode)),
     deductionsPct: "0",
     deductionsFixed: "0",
@@ -591,6 +628,7 @@ export interface JobDraftSource {
   pay_rate: number;
   pay_frequency: WorkPayFrequency;
   next_payday: IsoDate | null;
+  schedule_date?: IsoDate | null;
   income_tax_pct: number;
   deductions_pct: number;
   deductions_fixed: number;
@@ -612,6 +650,7 @@ export function buildJobDraft(
     payRate: String(row.pay_rate),
     payFrequency: row.pay_frequency,
     nextPayday: row.next_payday ?? "",
+    scheduleDate: row.schedule_date ?? "",
     incomeTaxPct: formatPercentValue(row.income_tax_pct),
     deductionsPct: formatPercentValue(row.deductions_pct),
     deductionsFixed: String(row.deductions_fixed),
@@ -651,6 +690,15 @@ export function validateJobDraft(draft: JobDraftInput): WorkDraftResult<JobPaylo
     nextPayday = dateResult.value;
   }
 
+  let scheduleDate: IsoDate | null = null;
+  if (draft.scheduleDate.trim().length > 0) {
+    const scheduleResult = parseIsoDateInput(draft.scheduleDate);
+    if (scheduleResult.error !== null || scheduleResult.value === null) {
+      return { ok: false, error: scheduleResult.error ?? "Enter a date as YYYY-MM-DD." };
+    }
+    scheduleDate = scheduleResult.value;
+  }
+
   const incomeTax = parsePercentValue(draft.incomeTaxPct);
   if (incomeTax.error !== null || incomeTax.value === null) {
     return { ok: false, error: incomeTax.error ?? "Enter a percentage between 0 and 100." };
@@ -680,6 +728,7 @@ export function validateJobDraft(draft: JobDraftInput): WorkDraftResult<JobPaylo
       pay_rate: rateResult.value,
       pay_frequency: draft.payFrequency,
       next_payday: nextPayday,
+      schedule_date: scheduleDate,
       deductions_pct: deductionsPct.value,
       deductions_fixed: deductionsFixed,
       income_tax_pct: incomeTax.value,
@@ -692,7 +741,15 @@ export function buildNewShiftDraft(
   defaultJobId: string | null,
   todayIso: IsoDate,
 ): ShiftDraftInput {
-  return { jobId: defaultJobId ?? "", workDate: todayIso, hours: "", notes: "" };
+  return {
+    jobId: defaultJobId ?? "",
+    workDate: todayIso,
+    hours: "",
+    breakMinutes: "0",
+    leftEarly: false,
+    leftEarlyMinutes: "",
+    notes: "",
+  };
 }
 
 export function buildShiftDraft(
@@ -701,12 +758,32 @@ export function buildShiftDraft(
   todayIso: IsoDate,
 ): ShiftDraftInput {
   if (!shift) return buildNewShiftDraft(defaultJobId, todayIso);
+  const leftEarly = Boolean(shift.left_early);
   return {
     jobId: shift.job_id,
     workDate: shift.work_date,
     hours: String(shift.hours_worked),
+    breakMinutes: String(Math.max(0, Math.round(shift.break_minutes ?? 0))),
+    leftEarly,
+    leftEarlyMinutes:
+      leftEarly && (shift.left_early_minutes ?? 0) > 0
+        ? String(Math.round(shift.left_early_minutes ?? 0))
+        : "",
     notes: shift.notes ?? "",
   };
+}
+
+function parseWholeMinutes(input: string): { value: number | null; error: string | null } {
+  const trimmed = input.trim();
+  if (trimmed.length === 0) return { value: 0, error: null };
+  if (!/^\d+$/.test(trimmed)) {
+    return { value: null, error: "Enter whole minutes between 0 and 1440." };
+  }
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0 || value > 1440) {
+    return { value: null, error: "Enter whole minutes between 0 and 1440." };
+  }
+  return { value, error: null };
 }
 
 export function validateShiftDraft(
@@ -729,12 +806,45 @@ export function validateShiftDraft(
     return { ok: false, error: "Hours worked must be more than 0 and at most 24." };
   }
 
+  const breakResult = parseWholeMinutes(draft.breakMinutes);
+  if (breakResult.error !== null || breakResult.value === null) {
+    return { ok: false, error: breakResult.error ?? "Enter break minutes between 0 and 1440." };
+  }
+
+  let leftEarlyMinutes = 0;
+  if (draft.leftEarly) {
+    const earlyResult = parseWholeMinutes(draft.leftEarlyMinutes);
+    if (earlyResult.error !== null || earlyResult.value === null) {
+      return {
+        ok: false,
+        error: earlyResult.error ?? "Enter early-leave minutes between 0 and 1440.",
+      };
+    }
+    leftEarlyMinutes = earlyResult.value;
+  }
+
+  const paidHours = getShiftPaidHours({
+    hours_worked: hoursResult.value,
+    break_minutes: breakResult.value,
+    left_early: draft.leftEarly,
+    left_early_minutes: leftEarlyMinutes,
+  });
+  if (paidHours <= 0) {
+    return {
+      ok: false,
+      error: "Unpaid break and early-leave minutes leave no paid time on this shift.",
+    };
+  }
+
   return {
     ok: true,
     payload: {
       job_id: job.id,
       work_date: dateResult.value,
       hours_worked: hoursResult.value,
+      break_minutes: breakResult.value,
+      left_early: draft.leftEarly,
+      left_early_minutes: leftEarlyMinutes,
       notes: trimmedOrNull(draft.notes),
     },
   };

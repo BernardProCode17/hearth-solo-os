@@ -1,3 +1,8 @@
+import {
+  isoDateToNoonTimestamp,
+  timestampToIsoDate,
+} from "@/lib/calendarPickerRules";
+import { parseCurrencyInput, parseDecimalInput, parseIsoDateInput } from "@/lib/quickCreateRules";
 import type { IsoTimestamp } from "@/types/contracts";
 
 /**
@@ -131,4 +136,149 @@ export function getLastRestockedLabel(
   const localDate = toLocalIsoDate(parsed);
   if (localDate === todayIso) return "Restocked today";
   return `Restocked ${formatShortDate(localDate, todayIso)}`;
+}
+
+// ------------------------------------------------------------------
+// Inventory item form (Supplies → Inventory, v1.2.1)
+// ------------------------------------------------------------------
+
+/** Category chips for inventory items; values mirror the Purchases sync labels. */
+export const SUPPLY_CATEGORY_OPTIONS: { value: string; label: string }[] = [
+  { value: "", label: "None" },
+  { value: "Grocery", label: "Grocery" },
+  { value: "Household", label: "Household" },
+  { value: "Personal", label: "Personal" },
+  { value: "Other", label: "Other" },
+];
+
+/** Category chips plus the item's current custom category (when not in the base list). */
+export function getSupplyCategoryOptions(
+  currentCategory: string | null | undefined,
+): { value: string; label: string }[] {
+  const normalized = (currentCategory ?? "").trim();
+  if (normalized.length === 0) return SUPPLY_CATEGORY_OPTIONS;
+  const exists = SUPPLY_CATEGORY_OPTIONS.some(
+    (option) => option.value.toLowerCase() === normalized.toLowerCase(),
+  );
+  return exists
+    ? SUPPLY_CATEGORY_OPTIONS
+    : [...SUPPLY_CATEGORY_OPTIONS, { value: normalized, label: normalized }];
+}
+
+export interface SupplyItemDraftInput {
+  name: string;
+  category: string;
+  quantity: string;
+  unit: string;
+  /** Low-stock alert on = `restock_threshold` applies; off stores threshold 0. */
+  lowStock: boolean;
+  restockThreshold: string;
+  lastPrice: string;
+  /** Optional last-bought date (ISO date, "" = none). */
+  lastBoughtDate: string;
+}
+
+export interface SupplyItemPayload {
+  name: string;
+  category: string | null;
+  quantity: number;
+  unit: string | null;
+  restock_threshold: number;
+  last_price: number | null;
+  last_restocked_at: IsoTimestamp | null;
+}
+
+export type SupplyItemValidationResult =
+  | { ok: true; payload: SupplyItemPayload }
+  | { ok: false; error: string };
+
+export function buildNewSupplyItemDraft(): SupplyItemDraftInput {
+  return {
+    name: "",
+    category: "",
+    quantity: "1",
+    unit: "",
+    lowStock: true,
+    restockThreshold: "1",
+    lastPrice: "",
+    lastBoughtDate: "",
+  };
+}
+
+/** Prefill the Add/Edit inventory item draft from an existing supply row. */
+export function buildSupplyItemDraft(
+  item:
+    | (SupplyLike & {
+        unit?: string | null;
+        last_price?: number | null;
+      })
+    | null,
+): SupplyItemDraftInput {
+  if (!item) return buildNewSupplyItemDraft();
+  const lowStock = item.restock_threshold > 0;
+  return {
+    name: item.name,
+    category: item.category ?? "",
+    quantity: String(item.quantity),
+    unit: item.unit ?? "",
+    lowStock,
+    restockThreshold: lowStock ? String(item.restock_threshold) : "1",
+    lastPrice: item.last_price != null ? String(item.last_price) : "",
+    lastBoughtDate: timestampToIsoDate(item.last_restocked_at),
+  };
+}
+
+export function validateSupplyItemDraft(
+  draft: SupplyItemDraftInput,
+): SupplyItemValidationResult {
+  const name = draft.name.trim();
+  if (name.length === 0) return { ok: false, error: "Supply name is required." };
+
+  const quantityResult = parseDecimalInput(draft.quantity, "Quantity");
+  if (quantityResult.error !== null || quantityResult.value === null) {
+    return { ok: false, error: quantityResult.error ?? "Enter a quantity of 0 or more." };
+  }
+
+  let restockThreshold = 0;
+  if (draft.lowStock) {
+    const thresholdResult = parseDecimalInput(draft.restockThreshold, "Restock threshold");
+    if (thresholdResult.error !== null || thresholdResult.value === null) {
+      return {
+        ok: false,
+        error: thresholdResult.error ?? "Enter a restock threshold of 0 or more.",
+      };
+    }
+    restockThreshold = thresholdResult.value;
+  }
+
+  let lastPrice: number | null = null;
+  if (draft.lastPrice.trim().length > 0) {
+    const priceResult = parseCurrencyInput(draft.lastPrice);
+    if (priceResult.error !== null || priceResult.value === null) {
+      return { ok: false, error: priceResult.error ?? "Enter a last-bought price of 0 or more." };
+    }
+    lastPrice = priceResult.value;
+  }
+
+  let lastRestockedAt: IsoTimestamp | null = null;
+  if (draft.lastBoughtDate.trim().length > 0) {
+    const dateResult = parseIsoDateInput(draft.lastBoughtDate);
+    if (dateResult.error !== null || dateResult.value === null) {
+      return { ok: false, error: dateResult.error ?? "Enter a date as YYYY-MM-DD." };
+    }
+    lastRestockedAt = isoDateToNoonTimestamp(dateResult.value);
+  }
+
+  return {
+    ok: true,
+    payload: {
+      name,
+      category: draft.category.trim().length > 0 ? draft.category.trim() : null,
+      quantity: quantityResult.value,
+      unit: draft.unit.trim().length > 0 ? draft.unit.trim() : null,
+      restock_threshold: restockThreshold,
+      last_price: lastPrice,
+      last_restocked_at: lastRestockedAt,
+    },
+  };
 }

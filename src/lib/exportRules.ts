@@ -19,6 +19,7 @@ export const EXPORT_TABLE_KEYS = [
   "documents",
   "emergency_card",
   "purchase_items",
+  "purchase_lists",
   "jobs",
   "work_shifts",
 ] as const;

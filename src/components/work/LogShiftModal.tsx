@@ -11,12 +11,18 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { QuickSaveButton, QuickTextField } from "@/components/quick-create/FormControls";
+import {
+  QuickSaveButton,
+  QuickTextField,
+  QuickToggleRow,
+} from "@/components/quick-create/FormControls";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
-import { InlineError } from "@/components/ui";
+import { CalendarDateField, InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
   buildShiftDraft,
+  formatHours,
+  getShiftPaidHours,
   validateShiftDraft,
   type ShiftDraftInput,
   type ShiftPayload,
@@ -35,6 +41,13 @@ export type LogShiftModalProps = {
   onSubmit: (payload: ShiftPayload, shiftId: string | null) => Promise<void>;
   onDelete?: (shift: WorkShiftRow) => Promise<void>;
 };
+
+const BREAK_PRESET_OPTIONS: { value: string; label: string }[] = [
+  { value: "0", label: "None" },
+  { value: "15", label: "15 min" },
+  { value: "30", label: "30 min" },
+  { value: "60", label: "60 min" },
+];
 
 /** Fast Log Shift / Days Worked bottom-sheet modal for the Work screen. */
 export function LogShiftModal({
@@ -113,6 +126,21 @@ export function LogShiftModal({
 
   const busy = saving || deleting;
 
+  const paidPreview = (() => {
+    const hours = Number(draft.hours.trim().replace(",", "."));
+    const breakMinutes = Number(draft.breakMinutes.trim() || "0");
+    const earlyMinutes = draft.leftEarly ? Number(draft.leftEarlyMinutes.trim() || "0") : 0;
+    if (!Number.isFinite(hours) || hours <= 0) return null;
+    if (!Number.isFinite(breakMinutes) || breakMinutes < 0) return null;
+    if (!Number.isFinite(earlyMinutes) || earlyMinutes < 0) return null;
+    return getShiftPaidHours({
+      hours_worked: hours,
+      break_minutes: breakMinutes,
+      left_early: draft.leftEarly,
+      left_early_minutes: earlyMinutes,
+    });
+  })();
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
@@ -176,14 +204,13 @@ export function LogShiftModal({
               />
             )}
 
-            <QuickTextField
+            <CalendarDateField
               label="Work date"
               value={draft.workDate}
-              onChangeText={(value) => update("workDate", value)}
-              placeholder="YYYY-MM-DD"
-              autoCapitalize="none"
+              onChange={(iso) => update("workDate", iso)}
+              placeholder="Pick the work date"
               required
-              editable={!busy}
+              disabled={busy}
             />
 
             <QuickTextField
@@ -195,6 +222,51 @@ export function LogShiftModal({
               required
               editable={!busy}
             />
+
+            <OptionChipGroup
+              label="Break (unpaid)"
+              options={BREAK_PRESET_OPTIONS}
+              value={draft.breakMinutes}
+              onChange={(value) => update("breakMinutes", value)}
+              disabled={busy}
+            />
+
+            <QuickTextField
+              label="Break minutes (custom)"
+              value={draft.breakMinutes}
+              onChangeText={(value) => update("breakMinutes", value)}
+              placeholder="0"
+              keyboardType="number-pad"
+              editable={!busy}
+            />
+
+            <QuickToggleRow
+              label="Left early"
+              description="Unpaid early-leave minutes are deducted from this shift's paid hours."
+              value={draft.leftEarly}
+              onChange={(value) => update("leftEarly", value)}
+              disabled={busy}
+            />
+
+            {draft.leftEarly ? (
+              <QuickTextField
+                label="Left early (minutes, optional)"
+                value={draft.leftEarlyMinutes}
+                onChangeText={(value) => update("leftEarlyMinutes", value)}
+                placeholder="e.g. 30"
+                keyboardType="number-pad"
+                editable={!busy}
+              />
+            ) : null}
+
+            {paidPreview !== null ? (
+              <Text className="mt-2 font-inter-medium text-xs text-text-secondary">
+                Paid hours: {formatHours(paidPreview)}
+                {paidPreview < Number(draft.hours.trim().replace(",", "."))
+                  ? " (breaks / early leave deducted)"
+                  : ""}
+              </Text>
+            ) : null}
 
             <QuickTextField
               label="Notes (optional)"

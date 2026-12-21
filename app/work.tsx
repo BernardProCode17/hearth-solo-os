@@ -19,6 +19,7 @@ import {
   formatPercentValue,
   getJobTypeLabel,
   getNextPayday,
+  getShiftPaidHours,
   selectRecentShifts,
   sortJobsForWork,
   type JobPayload,
@@ -269,38 +270,49 @@ export default function WorkScreen() {
 
             {recentShifts.length > 0 ? (
               <Card className="mt-3 p-0">
-                {recentShifts.map((entry, index) => (
-                  <Pressable
-                    key={entry.shift.id}
-                    onPress={() => openEditShift(entry.shift)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Edit shift at ${entry.jobName} on ${entry.shift.work_date}`}
-                    className={cn(
-                      "flex-row items-center px-4 py-3 active:bg-surface-secondary",
-                      index > 0 && "border-t border-border",
-                    )}
-                  >
-                    <View className="flex-1 pr-2">
-                      <Text
-                        className="font-inter-semibold text-sm text-text-primary"
-                        numberOfLines={1}
-                      >
-                        {entry.jobName}
-                        {entry.jobArchived ? " (archived)" : ""}
-                      </Text>
-                      <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                        {formatShortDate(entry.shift.work_date, todayIso)} ·{" "}
-                        {formatHours(entry.shift.hours_worked)}
-                        {entry.shift.notes ? ` · ${entry.shift.notes}` : ""}
-                      </Text>
-                    </View>
-                    <Ionicons
-                      name="chevron-forward"
-                      size={18}
-                      color={hearthTokens.colors.textSecondary}
-                    />
-                  </Pressable>
-                ))}
+                {recentShifts.map((entry, index) => {
+                  const shiftExtras: string[] = [];
+                  if ((entry.shift.break_minutes ?? 0) > 0) {
+                    shiftExtras.push(`${entry.shift.break_minutes}m break`);
+                  }
+                  if (entry.shift.left_early) {
+                    const earlyMinutes = entry.shift.left_early_minutes ?? 0;
+                    shiftExtras.push(earlyMinutes > 0 ? `left ${earlyMinutes}m early` : "left early");
+                  }
+                  return (
+                    <Pressable
+                      key={entry.shift.id}
+                      onPress={() => openEditShift(entry.shift)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Edit shift at ${entry.jobName} on ${entry.shift.work_date}`}
+                      className={cn(
+                        "flex-row items-center px-4 py-3 active:bg-surface-secondary",
+                        index > 0 && "border-t border-border",
+                      )}
+                    >
+                      <View className="flex-1 pr-2">
+                        <Text
+                          className="font-inter-semibold text-sm text-text-primary"
+                          numberOfLines={1}
+                        >
+                          {entry.jobName}
+                          {entry.jobArchived ? " (archived)" : ""}
+                        </Text>
+                        <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+                          {formatShortDate(entry.shift.work_date, todayIso)} ·{" "}
+                          {formatHours(getShiftPaidHours(entry.shift))} paid
+                          {shiftExtras.length > 0 ? ` · ${shiftExtras.join(" · ")}` : ""}
+                          {entry.shift.notes ? ` · ${entry.shift.notes}` : ""}
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name="chevron-forward"
+                        size={18}
+                        color={hearthTokens.colors.textSecondary}
+                      />
+                    </Pressable>
+                  );
+                })}
               </Card>
             ) : (
               <Card className="mt-3">
@@ -365,9 +377,17 @@ function JobCard({ job, todayIso, monthNet, onEdit, onToggleActive }: JobCardPro
         )}
       </View>
 
-      {job.location || job.schedule_notes ? (
+      {job.location || job.schedule_notes || job.schedule_date ? (
         <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-          {[job.location, job.schedule_notes].filter((part) => Boolean(part)).join(" · ")}
+          {[
+            job.location,
+            job.schedule_notes,
+            job.schedule_date
+              ? `Next scheduled ${formatShortDate(job.schedule_date, todayIso)}`
+              : null,
+          ]
+            .filter((part) => Boolean(part))
+            .join(" · ")}
         </Text>
       ) : null}
 

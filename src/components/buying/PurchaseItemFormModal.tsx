@@ -17,7 +17,7 @@ import {
   QuickTextField,
   QuickToggleRow,
 } from "@/components/quick-create/FormControls";
-import { Badge, InlineError } from "@/components/ui";
+import { Badge, CalendarDateField, InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import {
@@ -32,6 +32,7 @@ import type {
   ConsumableRow,
   PurchaseItemCategory,
   PurchaseItemRow,
+  PurchaseListRow,
 } from "@/types/contracts";
 
 export type PurchaseItemFormModalProps = {
@@ -39,20 +40,29 @@ export type PurchaseItemFormModalProps = {
   /** Existing item when editing; null when adding a new planned purchase. */
   item: PurchaseItemRow | null;
   supplies: ConsumableRow[];
+  /** User-created Purchase Lists for the "Attach to list" field. */
+  lists: PurchaseListRow[];
   /** Bought history used for the item-name autocomplete suggestions. */
   historyItems: PurchaseItemRow[];
+  /** Preselected list when adding an item inside a list (Supplies → Purchase List). */
+  defaultListId?: string | null;
+  /** Default category when adding inside a list (e.g. grocery list → Grocery). */
+  defaultCategory?: PurchaseItemCategory;
   saving: boolean;
   error: string | null;
   onClose: () => void;
   onSubmit: (draft: PurchaseDraftInput) => void;
 };
 
-/** Add / Edit purchase bottom-sheet modal (opened inside the Budget tab). */
+/** Add / Edit purchase bottom-sheet modal (Budget → Purchases and Supplies → Purchase List). */
 export function PurchaseItemFormModal({
   visible,
   item,
   supplies,
+  lists,
   historyItems,
+  defaultListId = null,
+  defaultCategory,
   saving,
   error,
   onClose,
@@ -69,6 +79,9 @@ export function PurchaseItemFormModal({
   const [notes, setNotes] = useState("");
   const [taxExempt, setTaxExempt] = useState(true);
   const [linkedSupplyId, setLinkedSupplyId] = useState<string | null>(null);
+  const [plannedDate, setPlannedDate] = useState("");
+  const [listId, setListId] = useState<string | null>(null);
+  const [newListName, setNewListName] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
 
   const suggestions = showSuggestions
@@ -99,18 +112,25 @@ export function PurchaseItemFormModal({
       setNotes(item.notes ?? "");
       setTaxExempt(item.tax_exempt);
       setLinkedSupplyId(item.linked_supply_id);
+      setPlannedDate(item.planned_date ?? "");
+      setListId(item.list_id);
+      setNewListName("");
     } else {
+      const initialCategory = defaultCategory ?? "grocery";
       setName("");
-      setCategory("grocery");
+      setCategory(initialCategory);
       setQuantity("1");
       setUnit("");
       setStoreLocation("");
       setEstimatedPrice("");
       setNotes("");
-      setTaxExempt(true);
+      setTaxExempt(getDefaultTaxExempt(initialCategory));
       setLinkedSupplyId(null);
+      setPlannedDate("");
+      setListId(defaultListId);
+      setNewListName("");
     }
-  }, [visible, item?.id]);
+  }, [visible, item?.id, defaultListId, defaultCategory]);
 
   const handleCategoryChange = (next: PurchaseItemCategory) => {
     setCategory(next);
@@ -128,6 +148,9 @@ export function PurchaseItemFormModal({
       notes,
       taxExempt,
       linkedSupplyId,
+      plannedDate,
+      listId,
+      newListName,
     });
   };
 
@@ -274,6 +297,89 @@ export function PurchaseItemFormModal({
               keyboardType="decimal-pad"
               editable={!saving}
             />
+
+            <CalendarDateField
+              label="Target / purchase date (optional)"
+              value={plannedDate}
+              onChange={setPlannedDate}
+              placeholder="Pick a target date"
+              disabled={saving}
+              helperText="Shown as a subtle badge on planned purchase cards."
+            />
+
+            <Text className="mt-4 font-inter-medium text-sm text-text-secondary">
+              Attach to list (optional)
+            </Text>
+            <View className="mt-2 flex-row flex-wrap gap-2">
+              <Pressable
+                onPress={() => {
+                  setListId(null);
+                  setNewListName("");
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="No purchase list"
+                accessibilityState={{ selected: listId === null && newListName.trim().length === 0 }}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 active:opacity-80",
+                  listId === null && newListName.trim().length === 0
+                    ? "border-primary bg-primary-soft"
+                    : "border-border bg-surface",
+                )}
+              >
+                <Text
+                  className={cn(
+                    "font-inter-semibold text-sm",
+                    listId === null && newListName.trim().length === 0
+                      ? "text-primary"
+                      : "text-text-secondary",
+                  )}
+                >
+                  None
+                </Text>
+              </Pressable>
+              {lists.map((list) => {
+                const selected = listId === list.id && newListName.trim().length === 0;
+                return (
+                  <Pressable
+                    key={list.id}
+                    onPress={() => {
+                      setListId(list.id);
+                      setNewListName("");
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Attach to list ${list.name}`}
+                    accessibilityState={{ selected }}
+                    className={cn(
+                      "rounded-full border px-3.5 py-1.5 active:opacity-80",
+                      selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                    )}
+                  >
+                    <Text
+                      className={cn(
+                        "font-inter-semibold text-sm",
+                        selected ? "text-primary" : "text-text-secondary",
+                      )}
+                    >
+                      {list.name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <QuickTextField
+              label="Or type a new list name (optional)"
+              value={newListName}
+              onChangeText={(value) => {
+                setNewListName(value);
+                if (value.trim().length > 0) setListId(null);
+              }}
+              placeholder="e.g. Costco Run"
+              editable={!saving}
+            />
+            <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+              Typing a new name creates that list — its type defaults from this item&apos;s
+              category.
+            </Text>
 
             <QuickToggleRow
               label="Tax-exempt"

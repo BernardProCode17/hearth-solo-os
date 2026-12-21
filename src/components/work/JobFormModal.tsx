@@ -17,7 +17,7 @@ import {
   QuickToggleRow,
 } from "@/components/quick-create/FormControls";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
-import { InlineError } from "@/components/ui";
+import { CalendarDateField, InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
   buildJobDraft,
@@ -197,17 +197,23 @@ export function JobFormModal({
               disabled={saving}
             />
 
-            <QuickTextField
+            <CalendarDateField
               label="Next payday (optional)"
               value={draft.nextPayday}
-              onChangeText={(value) => update("nextPayday", value)}
-              placeholder="e.g. 2026-12-26"
-              autoCapitalize="none"
-              editable={!saving}
+              onChange={(iso) => update("nextPayday", iso)}
+              placeholder="Pick your next payday"
+              disabled={saving}
+              helperText="Hearth advances this date by your pay frequency to show your next payday."
             />
-            <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-              YYYY-MM-DD — Hearth advances it by your pay frequency to show your next payday.
-            </Text>
+
+            <CalendarDateField
+              label="Next scheduled / reminder date (optional)"
+              value={draft.scheduleDate}
+              onChange={(iso) => update("scheduleDate", iso)}
+              placeholder="Pick a schedule or reminder date"
+              disabled={saving}
+              helperText="Shown on the job card, e.g. your next shift or a reminder to log hours."
+            />
 
             <Text className="mt-5 font-inter-semibold text-base text-text-primary">
               Taxes &amp; deductions

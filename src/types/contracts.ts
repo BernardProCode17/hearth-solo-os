@@ -310,12 +310,34 @@ export interface PurchaseItemFields {
   notes: string | null;
   linked_supply_id: string | null;
   linked_expense_id: string | null;
+  /** Optional Purchase List this item belongs to (migration 012). */
+  list_id: string | null;
+  /** Denormalized list label for display/filtering after a list is removed (migration 012). */
+  list_name: string | null;
+  /** Optional target / purchase date (ISO date, migration 012). */
+  planned_date: IsoDate | null;
   purchased_at: IsoTimestamp | null;
 }
 export interface PurchaseItemRow extends BaseRow, PurchaseItemFields {}
 export type PurchaseItemInsert = BaseInsert &
   Partial<Omit<PurchaseItemFields, "name">> & { name: string };
 export type PurchaseItemUpdate = BaseUpdate & Partial<PurchaseItemFields>;
+
+// ============================================================
+// purchase_lists (migration 012_v121_polish.sql)
+// ============================================================
+
+export type PurchaseListType = "grocery" | "household" | "personal" | "large_items" | "other";
+
+export interface PurchaseListFields {
+  name: string;
+  list_type: PurchaseListType;
+  notes: string | null;
+}
+export interface PurchaseListRow extends BaseRow, PurchaseListFields {}
+export type PurchaseListInsert = BaseInsert &
+  Partial<Omit<PurchaseListFields, "name">> & { name: string };
+export type PurchaseListUpdate = BaseUpdate & Partial<PurchaseListFields>;
 
 // ============================================================
 // jobs + work_shifts (migration 011_work_tracker.sql)
@@ -337,6 +359,8 @@ export interface JobFields {
   pay_frequency: WorkPayFrequency;
   /** Anchor date for the next payday (ISO date). */
   next_payday: IsoDate | null;
+  /** Optional next scheduled / reminder date (migration 012). */
+  schedule_date: IsoDate | null;
   /** Percentage (0–100) for CPP/EI/union/benefits taken off gross. */
   deductions_pct: number;
   /** Fixed deductions (CAD per month) taken off gross. */
@@ -354,6 +378,12 @@ export interface WorkShiftFields {
   job_id: string;
   work_date: IsoDate;
   hours_worked: number;
+  /** Unpaid break minutes deducted from paid hours (migration 012). */
+  break_minutes: number;
+  /** True when the shift ended early (unpaid minutes deducted). */
+  left_early: boolean;
+  /** Optional unpaid early-leave minutes when `left_early` is true (migration 012). */
+  left_early_minutes: number;
   notes: string | null;
 }
 export interface WorkShiftRow extends BaseRow, WorkShiftFields {}
@@ -421,6 +451,11 @@ export interface TableContracts {
     Row: PurchaseItemRow;
     Insert: PurchaseItemInsert;
     Update: PurchaseItemUpdate;
+  };
+  purchase_lists: {
+    Row: PurchaseListRow;
+    Insert: PurchaseListInsert;
+    Update: PurchaseListUpdate;
   };
   jobs: { Row: JobRow; Insert: JobInsert; Update: JobUpdate };
   work_shifts: {
