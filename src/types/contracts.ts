@@ -506,6 +506,61 @@ export type VehicleInsert = BaseInsert &
 export type VehicleUpdate = BaseUpdate & Partial<VehicleFields>;
 
 // ============================================================
+// id_cards + contacts (migration 015_ids_and_contacts.sql, v1.4)
+// ============================================================
+
+export type IdCardType =
+  | "passport"
+  | "drivers_license"
+  | "health_card"
+  | "national_id"
+  | "student_id"
+  | "other";
+
+export interface IdCardFields {
+  card_type: IdCardType;
+  label: string;
+  holder_name: string | null;
+  /** Stored in the row but MASKED by default in the UI (tap-to-reveal). */
+  document_number: string | null;
+  issuing_region: string | null;
+  issue_date: IsoDate | null;
+  expiry_date: IsoDate | null;
+  /** Private `vault` Storage object paths (`<userId>/...`); never public URLs. */
+  front_photo_path: string | null;
+  back_photo_path: string | null;
+  notes: string | null;
+}
+export interface IdCardRow extends BaseRow, IdCardFields {}
+export type IdCardInsert = BaseInsert &
+  Partial<Omit<IdCardFields, "label" | "card_type">> & { label: string; card_type: IdCardType };
+export type IdCardUpdate = BaseUpdate & Partial<IdCardFields>;
+
+export type ContactRelationship =
+  | "family"
+  | "friend"
+  | "landlord"
+  | "emergency"
+  | "service"
+  | "work"
+  | "other";
+
+export interface ContactFields {
+  full_name: string;
+  relationship: ContactRelationship;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  social_handles: string | null;
+  notes: string | null;
+  is_favorite: boolean;
+}
+export interface ContactRow extends BaseRow, ContactFields {}
+export type ContactInsert = BaseInsert &
+  Partial<Omit<ContactFields, "full_name">> & { full_name: string };
+export type ContactUpdate = BaseUpdate & Partial<ContactFields>;
+
+// ============================================================
 // feedback (migration 007_feedback.sql)
 // ============================================================
 
@@ -590,6 +645,8 @@ export interface TableContracts {
   };
   notebooks: { Row: NotebookRow; Insert: NotebookInsert; Update: NotebookUpdate };
   vehicles: { Row: VehicleRow; Insert: VehicleInsert; Update: VehicleUpdate };
+  id_cards: { Row: IdCardRow; Insert: IdCardInsert; Update: IdCardUpdate };
+  contacts: { Row: ContactRow; Insert: ContactInsert; Update: ContactUpdate };
 }
 
 export type TableName = keyof TableContracts;

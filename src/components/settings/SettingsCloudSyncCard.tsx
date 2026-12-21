@@ -7,7 +7,9 @@ import { useAuth } from "@/context/AuthContext";
 import { useBudget } from "@/context/BudgetContext";
 import { useCalendarData } from "@/context/CalendarDataContext";
 import { useConsumables } from "@/context/ConsumablesContext";
+import { useContacts } from "@/context/ContactsContext";
 import { useDocuments } from "@/context/DocumentsContext";
+import { useIdCards } from "@/context/IdCardsContext";
 import { useNotes } from "@/context/NotesContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useRenterCare } from "@/context/RenterCareContext";
@@ -32,6 +34,8 @@ export function SettingsCloudSyncCard() {
   const { refresh: refreshWork } = useWork();
   const { refresh: refreshRenterCare } = useRenterCare();
   const { refresh: refreshVehicles } = useVehicles();
+  const { refresh: refreshIdCards } = useIdCards();
+  const { refresh: refreshContacts } = useContacts();
 
   const [syncing, setSyncing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -55,6 +59,8 @@ export function SettingsCloudSyncCard() {
         refreshWork(),
         refreshRenterCare(),
         refreshVehicles(),
+        refreshIdCards(),
+        refreshContacts(),
       ]);
       if (results.every((succeeded) => succeeded)) {
         setNotice("Synced just now.");

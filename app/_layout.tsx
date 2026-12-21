@@ -17,8 +17,10 @@ import { AuthProvider } from "@/context/AuthContext";
 import { BudgetProvider } from "@/context/BudgetContext";
 import { CalendarDataProvider } from "@/context/CalendarDataContext";
 import { ConsumablesProvider } from "@/context/ConsumablesContext";
+import { ContactsProvider } from "@/context/ContactsContext";
 import { DigestProvider } from "@/context/DigestContext";
 import { DocumentsProvider } from "@/context/DocumentsContext";
+import { IdCardsProvider } from "@/context/IdCardsContext";
 import { NotesProvider } from "@/context/NotesContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
 import { PurchasesProvider } from "@/context/PurchasesContext";
@@ -58,6 +60,8 @@ export default function RootLayout() {
                 <ConsumablesProvider>
                   <DocumentsProvider>
                     <SafetyProvider>
+                      <IdCardsProvider>
+                      <ContactsProvider>
                       <VehiclesProvider>
                       <RenterCareProvider>
                       <WorkProvider>
@@ -88,6 +92,8 @@ export default function RootLayout() {
                       </WorkProvider>
                       </RenterCareProvider>
                       </VehiclesProvider>
+                      </ContactsProvider>
+                      </IdCardsProvider>
                     </SafetyProvider>
                   </DocumentsProvider>
                 </ConsumablesProvider>

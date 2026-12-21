@@ -11,6 +11,8 @@ export type ScreenHeaderProps = {
   /** Top-left back link label, e.g. "More", "Back", "Settings". */
   backLabel?: string;
   onBack?: () => void;
+  /** Left-hand slot inside the title row (e.g. the More tab's sign-out icon). */
+  left?: ReactNode;
   /** Right-hand slot (e.g. the Settings gear on Today and More). */
   right?: ReactNode;
   className?: string;
@@ -21,7 +23,7 @@ export type ScreenHeaderProps = {
  * Handles the top safe-area inset and renders an optional `‹ Label` back link
  * above the title row so stack screens can implement their exact back rules.
  */
-export function ScreenHeader({ title, backLabel, onBack, right, className }: ScreenHeaderProps) {
+export function ScreenHeader({ title, backLabel, onBack, left, right, className }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
   const showBack = Boolean(backLabel && onBack);
 
@@ -43,6 +45,7 @@ export function ScreenHeader({ title, backLabel, onBack, right, className }: Scr
         </Pressable>
       ) : null}
       <View className="flex-row items-center justify-between">
+        {left ? <View className="mr-2">{left}</View> : null}
         <Text
           className="flex-1 font-inter-bold text-2xl text-text-primary"
           numberOfLines={1}

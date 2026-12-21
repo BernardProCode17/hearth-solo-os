@@ -27,6 +27,8 @@ export const EXPORT_TABLE_KEYS = [
   "lease_profiles",
   "condition_logs",
   "vehicles",
+  "id_cards",
+  "contacts",
 ] as const;
 
 export type ExportTableKey = (typeof EXPORT_TABLE_KEYS)[number];

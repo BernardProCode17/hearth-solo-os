@@ -3,16 +3,20 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 
+import { MoreSignOutButton } from "@/components/navigation/MoreSignOutButton";
 import { SettingsGearButton } from "@/components/navigation/SettingsGearButton";
 import { Badge, Card, ScreenHeader, type BadgeTone } from "@/components/ui";
 import { useConsumables } from "@/context/ConsumablesContext";
+import { useContacts } from "@/context/ContactsContext";
 import { useDocuments } from "@/context/DocumentsContext";
+import { useIdCards } from "@/context/IdCardsContext";
 import { useNotes } from "@/context/NotesContext";
 import { useRenterCare } from "@/context/RenterCareContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useVehicles } from "@/context/VehiclesContext";
 import { useWork } from "@/context/WorkContext";
 import { cn } from "@/lib/cn";
+import { countExpiringIdCards } from "@/lib/idCardRules";
 import {
   buildLeaseCountdown,
   countMaintenanceByStatus,
@@ -36,8 +40,10 @@ type MoreLink = {
 
 /**
  * More hub (#11): Supplies, Notes, Vault, Safety & ICE card with live counts,
- * Renter Care rows, and — only when the profile owns transport (v1.3.1) —
- * a Vehicles row. Top-right Settings gear → Settings (#12).
+ * Renter Care rows, ID Cards + Contacts (v1.4), and — only when the profile
+ * owns transport (v1.3.1) — a Vehicles row. Settings + Profile sit at the
+ * bottom for quick access; the left side of the header has a small sign-out
+ * icon (with confirmation) and the top-right gear still opens Settings.
  */
 export default function MoreScreen() {
   const { consumables } = useConsumables();
@@ -47,6 +53,8 @@ export default function MoreScreen() {
   const { requests: maintenanceRequests, leases } = useRenterCare();
   const { profile } = useSafety();
   const { vehicles } = useVehicles();
+  const { cards } = useIdCards();
+  const { contacts } = useContacts();
 
   const lowSupplyCount = countLowStock(consumables);
   const activeJobCount = jobs.filter((job) => job.is_active).length;
@@ -59,6 +67,7 @@ export default function MoreScreen() {
     : null;
   const hasTransport = profile?.has_transport ?? false;
   const dueVehicleCount = countDueVehicleReminders(getVehicleReminders(vehicles, todayIso));
+  const expiringIdCount = countExpiringIdCards(cards, todayIso);
 
   const vehiclesLink: MoreLink | null = hasTransport
     ? {
@@ -146,11 +155,44 @@ export default function MoreScreen() {
       href: "/safety",
       icon: "shield-checkmark-outline",
     },
+    {
+      key: "ids",
+      label: "ID Cards",
+      description: "Private wallet for IDs and scans",
+      href: "/ids",
+      icon: "id-card-outline",
+      badge:
+        expiringIdCount > 0
+          ? { label: `${expiringIdCount} expiring`, tone: "warning" }
+          : undefined,
+    },
+    {
+      key: "contacts",
+      label: "Contacts",
+      description: "People, services, and emergency numbers",
+      href: "/contacts",
+      icon: "people-outline",
+      badge: contacts.length > 0 ? { label: `${contacts.length}`, tone: "neutral" } : undefined,
+    },
+    {
+      key: "settings",
+      label: "Settings",
+      description: "Home setup, preferences, and data",
+      href: "/settings",
+      icon: "settings-outline",
+    },
+    {
+      key: "profile",
+      label: "Profile",
+      description: "Photo, contact details, and address",
+      href: "/settings/profile",
+      icon: "person-circle-outline",
+    },
   ];
 
   return (
     <View className="flex-1 bg-surface-secondary">
-      <ScreenHeader title="More" right={<SettingsGearButton />} />
+      <ScreenHeader title="More" left={<MoreSignOutButton />} right={<SettingsGearButton />} />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
