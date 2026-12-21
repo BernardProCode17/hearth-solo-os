@@ -22,7 +22,7 @@ export function ExpenseItem({ expense, todayIso }: ExpenseItemProps) {
       <View
         className={cn(
           "mr-3 h-10 w-10 items-center justify-center rounded-xl",
-          isBillPayment ? "bg-[#FEF3C7]" : "bg-primary-soft",
+          isBillPayment ? "bg-warning-soft" : "bg-primary-soft",
         )}
       >
         <Ionicons

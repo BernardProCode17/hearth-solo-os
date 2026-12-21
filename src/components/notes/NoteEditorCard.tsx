@@ -142,7 +142,7 @@ export function NoteEditorCard({ note, onDone, onCancel }: NoteEditorCardProps) 
               accessibilityRole="button"
               accessibilityLabel="Confirm delete note"
               className={cn(
-                "flex-row items-center rounded-xl border border-error bg-[#FEE2E2] px-3 py-2 active:opacity-80",
+                "flex-row items-center rounded-xl border border-error bg-error-soft px-3 py-2 active:opacity-80",
                 deleting && "opacity-70",
               )}
             >

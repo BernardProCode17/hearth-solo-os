@@ -33,7 +33,7 @@ export function BillRow({ bill, todayIso, dueDate, pending, onMarkPaid }: BillRo
       <View
         className={cn(
           "mr-3 h-10 w-10 items-center justify-center rounded-xl",
-          bill.is_paid ? "bg-[#DCFCE7]" : "bg-[#FEF3C7]",
+          bill.is_paid ? "bg-success-soft" : "bg-warning-soft",
         )}
       >
         <Ionicons

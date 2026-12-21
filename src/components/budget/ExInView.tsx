@@ -14,7 +14,7 @@ import { buildExInSummary } from "@/lib/exInRules";
 import { formatCAD } from "@/lib/formatCAD";
 import { getLocalTodayIso } from "@/lib/taskRules";
 import { formatHours } from "@/lib/workRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 
 /**
  * ExIn section (Budget tab, v1.2): Income & Expense view — last month's total
@@ -104,7 +104,7 @@ export function ExInView() {
           <Text className="font-inter-medium text-xs text-text-secondary">
             Last month&apos;s total income
           </Text>
-          <Text className="mt-1 font-inter-bold text-xl text-text-primary">
+          <Text style={tabularNums} className="mt-1 font-inter-bold text-xl text-text-primary">
             {formatCAD(summary.lastMonthIncome)}
           </Text>
           <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
@@ -118,7 +118,7 @@ export function ExInView() {
           <Text className="font-inter-medium text-xs text-text-secondary">
             This month&apos;s estimated income
           </Text>
-          <Text className="mt-1 font-inter-bold text-xl text-text-primary">
+          <Text style={tabularNums} className="mt-1 font-inter-bold text-xl text-text-primary">
             {formatCAD(summary.thisMonthEstimatedIncome)}
           </Text>
           <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
@@ -213,7 +213,7 @@ export function ExInView() {
             <Text className="font-inter-medium text-xs text-text-secondary">
               Actual expenses this month
             </Text>
-            <Text className="mt-1 font-inter-bold text-base text-text-primary">
+            <Text style={tabularNums} className="mt-1 font-inter-bold text-base text-text-primary">
               {formatCAD(summary.thisMonthExpenses)}
             </Text>
           </View>
@@ -221,7 +221,7 @@ export function ExInView() {
             <Text className="font-inter-medium text-xs text-text-secondary">
               Last month&apos;s actual expenses
             </Text>
-            <Text className="mt-1 font-inter-bold text-base text-text-primary">
+            <Text style={tabularNums} className="mt-1 font-inter-bold text-base text-text-primary">
               {formatCAD(summary.lastMonthExpenses)}
             </Text>
           </View>
@@ -230,7 +230,7 @@ export function ExInView() {
         <View className="mt-3 flex-row items-center rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
           <Text
             numberOfLines={1}
-            style={{ flexShrink: 1 }}
+            style={[tabularNums, { flexShrink: 1 }]}
             className={cn(
               "font-inter-semibold text-sm",
               summary.expensesDelta > 0

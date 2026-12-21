@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Animated, Easing, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, View } from "react-native";
 
+import { HearthMark } from "@/components/brand/HearthMark";
 import { hearthTokens } from "@/theme/tokens";
 
 export type HearthSplashProps = {
@@ -13,10 +14,10 @@ export type HearthSplashProps = {
 const HOLD_AFTER_INTRO_MS = 500;
 
 /**
- * Branded Hearth — Solo OS launch splash: animated primary-blue logo tile with
- * a white "H", the Hearth wordmark, and the Solo OS tagline. Uses core
- * Animated + system fonts only (no extra packages) so it paints before Inter
- * and the icon font finish loading.
+ * Branded Hearth — Solo OS launch splash (v1.5 "Linen + Sage"): Warm Linen
+ * canvas with the geometric sage Hearth "H" mark, the Hearth wordmark, and the
+ * Solo OS tagline. Uses core Animated + system fonts only (no extra packages)
+ * so it paints before Inter and the icon font finish loading.
  */
 export function HearthSplash({ ready, onFinished }: HearthSplashProps) {
   const logo = useRef(new Animated.Value(0)).current;
@@ -76,7 +77,7 @@ export function HearthSplash({ ready, onFinished }: HearthSplashProps) {
     >
       <Animated.View style={{ opacity: logo, transform: [{ scale: logoScale }] }}>
         <View style={styles.logoTile}>
-          <Text style={styles.logoLetter}>H</Text>
+          <HearthMark size={48} tone="sage" />
         </View>
       </Animated.View>
       <Animated.Text style={[styles.wordmark, { opacity: logo }]}>Hearth</Animated.Text>
@@ -94,20 +95,15 @@ const styles = StyleSheet.create({
     left: 0,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: hearthTokens.colors.primarySoft,
+    backgroundColor: hearthTokens.colors.canvas,
   },
   logoTile: {
-    height: 84,
-    width: 84,
+    height: 92,
+    width: 92,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 24,
-    backgroundColor: hearthTokens.colors.primary,
-  },
-  logoLetter: {
-    color: hearthTokens.colors.surface,
-    fontSize: 38,
-    fontWeight: "700",
+    borderRadius: 28,
+    backgroundColor: hearthTokens.colors.primarySoft,
   },
   wordmark: {
     marginTop: 16,

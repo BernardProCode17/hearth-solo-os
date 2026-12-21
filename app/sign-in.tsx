@@ -13,17 +13,26 @@ import { Ionicons } from "@expo/vector-icons";
 import { Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { ScreenHeader } from "@/components/ui";
+import { HearthMark } from "@/components/brand/HearthMark";
+import { SegmentedControl } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
 import { hearthTokens } from "@/theme/tokens";
 
 type AuthMode = "sign-in" | "sign-up";
 
+const MODE_OPTIONS: { value: AuthMode; label: string }[] = [
+  { value: "sign-in", label: "Sign in" },
+  { value: "sign-up", label: "Create account" },
+];
+
 /**
- * Auth gate (stack route, not one of the 13 feature screens). Uses the
- * existing AuthContext email methods; once signed in, `app/index.tsx` routes to
- * /onboarding when home_profile.onboarding_completed is false, else /today.
+ * Auth gate (stack route, not one of the feature screens), restyled for the
+ * v1.5 "Linen + Sage" system: Warm Linen canvas, geometric sage Hearth mark,
+ * Sign in | Create account segmented toggle, calm hairline inputs, sage CTA.
+ * Uses the existing AuthContext email methods; once signed in, `app/index.tsx`
+ * routes to /onboarding when home_profile.onboarding_completed is false, else
+ * /today.
  */
 export default function SignInScreen() {
   const { user, initializing, signInWithEmail, signUpWithEmail } = useAuth();
@@ -40,9 +49,9 @@ export default function SignInScreen() {
     return <Redirect href="/" />;
   }
 
-  const handleToggleMode = () => {
-    if (submitting) return;
-    setMode((current) => (current === "sign-in" ? "sign-up" : "sign-in"));
+  const handleModeChange = (next: AuthMode) => {
+    if (submitting || next === mode) return;
+    setMode(next);
     setErrorMessage(null);
     setInfoMessage(null);
   };
@@ -92,8 +101,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <View className="flex-1 bg-surface-secondary">
-      <ScreenHeader title="Sign in" />
+    <View className="flex-1 bg-canvas">
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -102,21 +110,38 @@ export default function SignInScreen() {
           className="flex-1"
           contentContainerStyle={{
             paddingHorizontal: 16,
-            paddingTop: 20,
+            paddingTop: insets.top + 36,
             paddingBottom: insets.bottom + 24,
           }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <Text className="font-inter-semibold text-xl text-text-primary">
-            {mode === "sign-in" ? "Welcome to Hearth" : "Create your Hearth account"}
+          <View className="items-center">
+            <View className="h-20 w-20 items-center justify-center rounded-3xl border border-border bg-surface">
+              <HearthMark size={40} tone="sage" />
+            </View>
+            <Text className="mt-4 font-inter-bold text-2xl text-text-primary">Hearth</Text>
+            <Text
+              className="mt-1 font-inter-semibold text-[11px] uppercase text-text-secondary"
+              style={{ letterSpacing: 1.6 }}
+            >
+              Solo OS
+            </Text>
+          </View>
+
+          <Text className="mt-8 text-center font-inter-semibold text-xl text-text-primary">
+            {mode === "sign-in" ? "Welcome back" : "Create your account"}
           </Text>
-          <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
+          <Text className="mt-1 text-center font-inter-regular text-sm text-text-secondary">
             Sign in to save your home setup and keep tasks, supplies, and bills in sync.
           </Text>
 
+          <View className="mt-6">
+            <SegmentedControl options={MODE_OPTIONS} value={mode} onChange={handleModeChange} />
+          </View>
+
           {errorMessage ? (
-            <View className="mt-4 flex-row items-start rounded-xl border border-error bg-[#FEE2E2] px-3 py-2.5">
+            <View className="mt-4 flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5">
               <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
               <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">
                 {errorMessage}
@@ -138,7 +163,7 @@ export default function SignInScreen() {
           ) : null}
 
           <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
-            <Text className="font-inter-medium text-sm text-text-secondary">Email</Text>
+            <Text className="font-inter-medium text-xs text-text-secondary">Email</Text>
             <TextInput
               value={email}
               onChangeText={setEmail}
@@ -149,10 +174,10 @@ export default function SignInScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               returnKeyType="next"
-              className="mt-2 rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary"
+              className="mt-1.5 rounded-xl border border-border bg-canvas px-3 py-2.5 font-inter-regular text-base text-text-primary"
             />
 
-            <Text className="mt-3 font-inter-medium text-sm text-text-secondary">Password</Text>
+            <Text className="mt-3 font-inter-medium text-xs text-text-secondary">Password</Text>
             <TextInput
               value={password}
               onChangeText={setPassword}
@@ -164,7 +189,7 @@ export default function SignInScreen() {
               autoCorrect={false}
               returnKeyType="done"
               onSubmitEditing={handleSubmit}
-              className="mt-2 rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary"
+              className="mt-1.5 rounded-xl border border-border bg-canvas px-3 py-2.5 font-inter-regular text-base text-text-primary"
             />
 
             <Pressable
@@ -184,19 +209,6 @@ export default function SignInScreen() {
                   {mode === "sign-in" ? "Sign in" : "Create account"}
                 </Text>
               )}
-            </Pressable>
-
-            <Pressable
-              onPress={handleToggleMode}
-              disabled={submitting}
-              accessibilityRole="button"
-              className="mt-1 items-center px-2 py-2.5 active:opacity-70"
-            >
-              <Text className="font-inter-medium text-sm text-primary">
-                {mode === "sign-in"
-                  ? "New to Hearth? Create an account"
-                  : "Already have an account? Sign in"}
-              </Text>
             </Pressable>
           </View>
 
@@ -225,3 +237,4 @@ export default function SignInScreen() {
     </View>
   );
 }
+

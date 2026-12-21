@@ -23,7 +23,7 @@ export function InlineError({
   return (
     <View
       className={cn(
-        "flex-row items-start rounded-xl border border-error bg-[#FEE2E2] px-3 py-2.5",
+        "flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5",
         className,
       )}
     >

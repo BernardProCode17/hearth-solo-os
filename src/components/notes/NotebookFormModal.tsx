@@ -204,7 +204,7 @@ export function NotebookFormModal({
 
             {notebook && onDelete ? (
               confirmDelete ? (
-                <View className="mt-3 rounded-xl border border-error bg-[#FEE2E2] px-3 py-2">
+                <View className="mt-3 rounded-xl border border-error bg-error-soft px-3 py-2">
                   <Text className="font-inter-medium text-xs text-error">
                     Delete this notebook? Its notes will be kept as single notes.
                   </Text>

@@ -327,7 +327,7 @@ export function SupplyItemFormModal({
 
             {item && onDelete ? (
               confirmDelete ? (
-                <View className="mt-3 flex-row items-center gap-2 rounded-xl border border-error bg-[#FEE2E2] px-3 py-2">
+                <View className="mt-3 flex-row items-center gap-2 rounded-xl border border-error bg-error-soft px-3 py-2">
                   <Text className="flex-1 font-inter-medium text-xs text-error">
                     Delete this item?
                   </Text>

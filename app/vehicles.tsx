@@ -26,7 +26,7 @@ import {
   type VehiclePayload,
   type VehicleReminderStatus,
 } from "@/lib/vehicleRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type { IsoDate, VehicleRow } from "@/types/contracts";
 
 function getReminderBadgeTone(status: VehicleReminderStatus): BadgeTone {
@@ -99,7 +99,7 @@ export default function VehiclesScreen() {
     return (
       <View className="flex-row items-center justify-between">
         <Text className="font-inter-medium text-xs text-text-secondary">{label}</Text>
-        <Text className={cn("font-inter-semibold text-xs", toneClass)}>
+        <Text style={tabularNums} className={cn("font-inter-semibold text-xs", toneClass)}>
           {line.dateLabel}
           {date && showCountdown ? ` · ${line.daysLabel}` : ""}
         </Text>

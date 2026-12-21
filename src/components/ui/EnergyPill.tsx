@@ -18,9 +18,9 @@ const levelLabel: Record<EnergyLevel, string> = {
 };
 
 const levelContainerClassName: Record<EnergyLevel, string> = {
-  low: "bg-[#DCFCE7]",
-  medium: "bg-[#FEF3C7]",
-  high: "bg-[#FEE2E2]",
+  low: "bg-success-soft",
+  medium: "bg-warning-soft",
+  high: "bg-error-soft",
 };
 
 const levelTextClassName: Record<EnergyLevel, string> = {

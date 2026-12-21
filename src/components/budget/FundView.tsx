@@ -11,7 +11,7 @@ import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { buildFundsOverview } from "@/lib/fundsRules";
 import { calculatePurchaseSummary, filterPurchaseItems } from "@/lib/purchaseRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 
 /**
  * Fund section (v1.1.1, Budget tab): Current Funds model — the money the user
@@ -90,20 +90,23 @@ export function FundView() {
         subtract automatically.
       </Text>
 
-      <Text className="mt-3 font-inter-bold text-2xl text-text-primary">
+      <Text
+        style={tabularNums}
+        className="mt-3 font-inter-bold text-2xl text-text-primary"
+      >
         {formatCAD(overview.currentFunds)}
       </Text>
 
       <View className="mt-3 border-t border-border pt-3">
         <View className="flex-row items-center justify-between py-1">
           <Text className="font-inter-medium text-sm text-text-secondary">Current Funds</Text>
-          <Text className="font-inter-semibold text-sm text-text-primary">
+          <Text style={tabularNums} className="font-inter-semibold text-sm text-text-primary">
             {formatCAD(overview.currentFunds)}
           </Text>
         </View>
         <View className="flex-row items-center justify-between py-1">
           <Text className="font-inter-medium text-sm text-text-secondary">− Planned Spend</Text>
-          <Text className="font-inter-semibold text-sm text-warning">
+          <Text style={tabularNums} className="font-inter-semibold text-sm text-warning">
             −{formatCAD(overview.plannedSpend)}
           </Text>
         </View>
@@ -112,6 +115,7 @@ export function FundView() {
             = Projected Leftover
           </Text>
           <Text
+            style={tabularNums}
             className={cn(
               "font-inter-bold text-base",
               overview.projectedLeftover < 0 ? "text-error" : "text-success",

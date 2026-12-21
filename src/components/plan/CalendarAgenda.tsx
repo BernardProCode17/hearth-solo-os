@@ -88,7 +88,7 @@ function CalendarEventRow({ item }: { item: CalendarEventItem }) {
 
   return (
     <View className="flex-row items-start rounded-2xl border border-border bg-surface p-4">
-      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-[#DCFCE7]">
+      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-success-soft">
         <Ionicons name="calendar-outline" size={18} color={hearthTokens.colors.success} />
       </View>
       <View className="flex-1">
@@ -110,7 +110,7 @@ function CalendarEventRow({ item }: { item: CalendarEventItem }) {
 function CalendarBillRow({ item }: { item: CalendarBillItem }) {
   return (
     <View className="flex-row items-start rounded-2xl border border-border bg-surface p-4">
-      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-[#FEF3C7]">
+      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-warning-soft">
         <Ionicons name="receipt-outline" size={18} color={hearthTokens.colors.warning} />
       </View>
       <View className="flex-1">

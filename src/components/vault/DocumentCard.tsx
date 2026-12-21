@@ -109,7 +109,7 @@ export function DocumentCard({
               accessibilityRole="button"
               accessibilityLabel="Confirm delete document"
               className={cn(
-                "flex-row items-center rounded-xl border border-error bg-[#FEE2E2] px-3 py-1.5 active:opacity-80",
+                "flex-row items-center rounded-xl border border-error bg-error-soft px-3 py-1.5 active:opacity-80",
                 pending && "opacity-70",
               )}
             >

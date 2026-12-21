@@ -25,8 +25,8 @@ export type SupplyRowProps = {
 };
 
 const QTY_BOX_CLASS: Record<"out" | "low" | "ok", string> = {
-  out: "bg-[#FEE2E2]",
-  low: "bg-[#FEF3C7]",
+  out: "bg-error-soft",
+  low: "bg-warning-soft",
   ok: "bg-primary-soft",
 };
 

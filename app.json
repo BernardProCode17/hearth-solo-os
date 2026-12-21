@@ -2,13 +2,10 @@
   "expo": {
     "name": "Hearth",
     "slug": "hearth-solo-os",
-    "version": "1.0.1",
+    "version": "1.5.0",
     "scheme": "hearth",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "splash": {
-      "backgroundColor": "#EFF6FF"
-    },
     "ios": {
       "bundleIdentifier": "com.hearth.solo-os",
       "supportsTablet": true
@@ -28,6 +25,12 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow Hearth to choose a profile photo."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F7F5F2"
         }
       ]
     ],

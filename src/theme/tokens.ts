@@ -1,5 +1,7 @@
-/** Hearth utilitarian design tokens (finalized Stitch UI).
- *  Keep values in sync with PROJECT_SPEC.md design system section.
+import type { TextStyle } from "react-native";
+
+/** Hearth design tokens — Stitch "Linen + Sage" system (v1.5 UI).
+ *  Keep values in sync with tailwind.config.js.
  */
 export const hearthTokens = {
   font: "Inter",
@@ -11,19 +13,33 @@ export const hearthTokens = {
     bold: "Inter_700Bold",
   },
   colors: {
-    primary: "#2563EB",
-    primarySoft: "#EFF6FF",
-    success: "#16A34A",
-    warning: "#D97706",
-    error: "#DC2626",
+    // Canvas & surfaces (Warm Linen + crisp white cards + hairline borders)
+    canvas: "#F7F5F2",
     surface: "#FFFFFF",
-    surfaceSecondary: "#F8FAFC",
-    border: "#E2E8F0",
-    borderStrong: "#CBD5E1",
-    textPrimary: "#0F172A",
-    textSecondary: "#475569",
+    surfaceSecondary: "#F7F5F2",
+    hairline: "#E8E3DA",
+    border: "#E8E3DA",
+    borderStrong: "#D6CFC4",
+    // Brand (Deep Forest Sage + soft sage tint)
+    sage: "#3B5F4E",
+    sageSoft: "#EBF1EE",
+    primary: "#3B5F4E",
+    primarySoft: "#EBF1EE",
+    // Text (Warm Charcoal + muted)
+    textPrimary: "#1F2421",
+    textSecondary: "#6E6A63",
+    // Semantic (subtle dots / calm soft tints)
+    success: "#2F6F4E",
+    warning: "#B4690E",
+    error: "#B42318",
+    successSoft: "#EAF2EE",
+    warningSoft: "#F8EFE1",
+    errorSoft: "#F9E9E7",
   },
 } as const;
+
+/** Tabular numerals for money & countdown values (spread into Text style). */
+export const tabularNums: TextStyle = { fontVariant: ["tabular-nums"] };
 
 export type HearthTokens = typeof hearthTokens;
 

@@ -79,10 +79,13 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: hearthTokens.colors.surface,
           borderTopColor: hearthTokens.colors.border,
+          borderTopWidth: 1,
+          elevation: 0,
         },
         tabBarLabelStyle: {
           fontFamily: hearthTokens.fonts.medium,
           fontSize: 11,
+          letterSpacing: 0.2,
         },
       }}
     >

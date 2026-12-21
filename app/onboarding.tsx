@@ -651,7 +651,7 @@ export default function OnboardingScreen() {
             </View>
           ) : null}
           {isGuestPreview ? (
-            <View className="mb-4 flex-row items-start rounded-xl border border-warning bg-[#FEF3C7] px-3 py-2.5">
+            <View className="mb-4 flex-row items-start rounded-xl border border-warning bg-warning-soft px-3 py-2.5">
               <Ionicons name="construct-outline" size={16} color={hearthTokens.colors.warning} />
               <Text className="ml-2 flex-1 font-inter-medium text-xs text-warning">
                 Dev preview — selections won&apos;t be saved to Supabase. Sign in to persist your
@@ -672,7 +672,7 @@ export default function OnboardingScreen() {
           style={{ paddingBottom: insets.bottom + 12 }}
         >
           {errorMessage ? (
-            <View className="mb-3 flex-row items-start rounded-xl border border-error bg-[#FEE2E2] px-3 py-2.5">
+            <View className="mb-3 flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5">
               <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
               <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">
                 {errorMessage}

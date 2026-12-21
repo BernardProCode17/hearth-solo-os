@@ -44,7 +44,7 @@ export default function RootLayout() {
   if (!fontsReady) {
     // Branded splash paints immediately while Inter loads (no blank frame).
     return (
-      <View className="flex-1 bg-primary-soft">
+      <View className="flex-1 bg-canvas">
         <HearthSplash ready={false} />
       </View>
     );

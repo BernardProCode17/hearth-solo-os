@@ -12,7 +12,7 @@ import {
   getIdCardStatusBadge,
   getIdCardTypeLabel,
 } from "@/lib/idCardRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type { IdCardRow, IsoDate } from "@/types/contracts";
 
 export type IdCardTileProps = {
@@ -130,14 +130,14 @@ export function IdCardTile({ card, todayIso, onEdit }: IdCardTileProps) {
         </View>
         <View className="flex-row items-center justify-between">
           <Text className="font-inter-medium text-xs text-text-secondary">Expiry</Text>
-          <Text className={cn("font-inter-semibold text-xs", expiryTextClass)}>
+          <Text style={tabularNums} className={cn("font-inter-semibold text-xs", expiryTextClass)}>
             {expiryLabel}
           </Text>
         </View>
         {card.issue_date ? (
           <View className="flex-row items-center justify-between">
             <Text className="font-inter-medium text-xs text-text-secondary">Issued</Text>
-            <Text className="font-inter-semibold text-xs text-text-primary">
+            <Text style={tabularNums} className="font-inter-semibold text-xs text-text-primary">
               {card.issue_date}
             </Text>
           </View>

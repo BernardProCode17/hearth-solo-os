@@ -8,11 +8,13 @@ import {
   buildQuickCreateTargetParams,
   shouldOpenQuickCreateMenu,
 } from "@/lib/quickCreateRules";
+import { hearthTokens } from "@/theme/tokens";
 
 /**
- * Center "Quick Create" tab trigger: a big blue +. On Today it opens the full
- * Quick Create menu (all categories); on other tabs it opens the matching
- * create form directly for the current screen (route + active Plan subview).
+ * Center "Quick Create" tab trigger: a centered circular sage + button. On
+ * Today it opens the full Quick Create grid (all categories); on other tabs it
+ * opens the matching create form directly for the current screen (route +
+ * active Plan subview).
  */
 export function QuickCreateButton() {
   const pathname = usePathname();
@@ -33,8 +35,15 @@ export function QuickCreateButton() {
         accessibilityLabel="Quick create"
         hitSlop={8}
         className="h-14 w-14 items-center justify-center rounded-full bg-primary active:opacity-80"
+        style={{
+          shadowColor: hearthTokens.colors.textPrimary,
+          shadowOpacity: 0.18,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: 4,
+        }}
       >
-        <Ionicons name="add" size={30} color="#FFFFFF" />
+        <Ionicons name="add" size={30} color={hearthTokens.colors.surface} />
       </Pressable>
     </View>
   );

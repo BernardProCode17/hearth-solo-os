@@ -17,7 +17,7 @@ import { MoneyQuickForm } from "@/components/quick-create/MoneyQuickForm";
 import { NoteQuickForm } from "@/components/quick-create/NoteQuickForm";
 import { SupplyDocumentQuickForm } from "@/components/quick-create/SupplyDocumentQuickForm";
 import { TaskQuickForm } from "@/components/quick-create/TaskQuickForm";
-import { Badge, Card } from "@/components/ui";
+import { StatusDot } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { goBackOr } from "@/lib/navigation";
 import {
@@ -33,23 +33,41 @@ type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
 const ACTION_META: Record<
   QuickCreateActionKey,
-  { label: string; description: string; icon: IoniconName }
+  { label: string; gridLabel: string; description: string; icon: IoniconName }
 > = {
-  task: { label: "New Task", description: "Add a household task", icon: "create-outline" },
-  event: { label: "New Event", description: "Add a calendar event", icon: "calendar-outline" },
+  task: {
+    label: "New Task",
+    gridLabel: "Task",
+    description: "Add a household task",
+    icon: "create-outline",
+  },
+  event: {
+    label: "New Event",
+    gridLabel: "Event",
+    description: "Add a calendar event",
+    icon: "calendar-outline",
+  },
   expense_bill: {
     label: "New Expense/Bill",
+    gridLabel: "Expense / Bill",
     description: "Log spending or a recurring bill",
     icon: "receipt-outline",
   },
-  note: { label: "New Note", description: "Save a reference note", icon: "document-text-outline" },
+  note: {
+    label: "New Note",
+    gridLabel: "Note",
+    description: "Save a reference note",
+    icon: "document-text-outline",
+  },
   supply_document: {
     label: "Add Supply/Document",
+    gridLabel: "Supply / Doc",
     description: "Track a supply or home document",
     icon: "add-circle-outline",
   },
   purchase: {
     label: "Planned purchase",
+    gridLabel: "Planned Purchase",
     description: "Add an item to your Buying list",
     icon: "cart-outline",
   },
@@ -188,8 +206,8 @@ export function QuickCreateSheet() {
             <Text className="mb-3 font-inter-regular text-sm text-text-secondary">
               Pick an action — the suggested one matches your current screen.
             </Text>
-            <Card className="p-0">
-              {orderedActions.map((key, index) => {
+            <View className="flex-row flex-wrap justify-between">
+              {orderedActions.map((key) => {
                 const meta = ACTION_META[key];
                 const isSuggested = key === suggestedAction;
                 return (
@@ -199,39 +217,43 @@ export function QuickCreateSheet() {
                     accessibilityRole="button"
                     accessibilityLabel={meta.label}
                     className={cn(
-                      "flex-row items-center px-4 py-3.5 active:bg-surface-secondary",
-                      index > 0 && "border-t border-border",
-                      isSuggested && "bg-primary-soft",
+                      "mb-3 w-[48%] rounded-2xl border p-4 active:opacity-80",
+                      isSuggested ? "border-primary bg-primary-soft" : "border-border bg-surface",
                     )}
                   >
                     <View
                       className={cn(
-                        "mr-3 h-9 w-9 items-center justify-center rounded-xl",
+                        "mb-3 h-11 w-11 items-center justify-center rounded-xl",
                         isSuggested ? "bg-surface" : "bg-primary-soft",
                       )}
                     >
-                      <Ionicons name={meta.icon} size={18} color={hearthTokens.colors.primary} />
+                      <Ionicons name={meta.icon} size={20} color={hearthTokens.colors.primary} />
                     </View>
-                    <View className="flex-1">
-                      <Text className="font-inter-semibold text-base text-text-primary">
-                        {meta.label}
-                      </Text>
-                      <Text className="font-inter-regular text-xs text-text-secondary">
+                    <Text
+                      className="font-inter-semibold text-sm text-text-primary"
+                      numberOfLines={1}
+                    >
+                      {meta.gridLabel}
+                    </Text>
+                    {isSuggested ? (
+                      <View className="mt-1.5 flex-row items-center">
+                        <StatusDot tone="sage" size={6} />
+                        <Text className="ml-1.5 font-inter-medium text-[11px] text-primary">
+                          Suggested
+                        </Text>
+                      </View>
+                    ) : (
+                      <Text
+                        className="mt-1.5 font-inter-regular text-[11px] text-text-secondary"
+                        numberOfLines={1}
+                      >
                         {meta.description}
                       </Text>
-                    </View>
-                    {isSuggested ? (
-                      <Badge label="Suggested" tone="primary" className="mr-2" />
-                    ) : null}
-                    <Ionicons
-                      name="chevron-forward"
-                      size={16}
-                      color={hearthTokens.colors.textSecondary}
-                    />
+                    )}
                   </Pressable>
                 );
               })}
-            </Card>
+            </View>
           </ScrollView>
         )}
       </View>

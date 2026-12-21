@@ -13,9 +13,9 @@ export type BadgeProps = {
 const toneContainerClassName: Record<BadgeTone, string> = {
   neutral: "border-border bg-surface-secondary",
   primary: "border-transparent bg-primary-soft",
-  success: "border-transparent bg-[#DCFCE7]",
-  warning: "border-transparent bg-[#FEF3C7]",
-  error: "border-transparent bg-[#FEE2E2]",
+  success: "border-transparent bg-success-soft",
+  warning: "border-transparent bg-warning-soft",
+  error: "border-transparent bg-error-soft",
 };
 
 const toneTextClassName: Record<BadgeTone, string> = {

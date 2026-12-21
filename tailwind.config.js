@@ -5,18 +5,25 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Hearth utilitarian tokens - keep in sync with src/theme/tokens.ts
-        primary: "#2563EB",
-        "primary-soft": "#EFF6FF",
-        success: "#16A34A",
-        warning: "#D97706",
-        error: "#DC2626",
+        // Hearth "Linen + Sage" tokens - keep in sync with src/theme/tokens.ts
+        canvas: "#F7F5F2",
+        sage: "#3B5F4E",
+        "sage-soft": "#EBF1EE",
+        hairline: "#E8E3DA",
+        primary: "#3B5F4E",
+        "primary-soft": "#EBF1EE",
+        success: "#2F6F4E",
+        warning: "#B4690E",
+        error: "#B42318",
+        "success-soft": "#EAF2EE",
+        "warning-soft": "#F8EFE1",
+        "error-soft": "#F9E9E7",
         surface: "#FFFFFF",
-        "surface-secondary": "#F8FAFC",
-        border: "#E2E8F0",
-        "border-strong": "#CBD5E1",
-        "text-primary": "#0F172A",
-        "text-secondary": "#475569",
+        "surface-secondary": "#F7F5F2",
+        border: "#E8E3DA",
+        "border-strong": "#D6CFC4",
+        "text-primary": "#1F2421",
+        "text-secondary": "#6E6A63",
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "sans-serif"],

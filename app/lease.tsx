@@ -42,7 +42,7 @@ import {
   type LeasePayload,
 } from "@/lib/renterCareRules";
 import { formatShortDate, getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type {
   ConditionLogRow,
   ConditionLogType,
@@ -298,7 +298,7 @@ export default function LeaseScreen() {
                 <Text className="font-inter-medium text-xs text-text-secondary">
                   Days left on lease
                 </Text>
-                <Text className={cn("mt-1 font-inter-bold text-base", leaseDaysTone)}>
+                <Text style={tabularNums} className={cn("mt-1 font-inter-bold text-base", leaseDaysTone)}>
                   {getLeaseDaysLabel(countdown)}
                 </Text>
                 <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
@@ -309,7 +309,7 @@ export default function LeaseScreen() {
                 <Text className="font-inter-medium text-xs text-text-secondary">
                   Notice-to-vacate deadline
                 </Text>
-                <Text className={cn("mt-1 font-inter-bold text-base", noticeTone)}>
+                <Text style={tabularNums} className={cn("mt-1 font-inter-bold text-base", noticeTone)}>
                   {formatDate(countdown.noticeDeadline)}
                 </Text>
                 <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
@@ -323,7 +323,7 @@ export default function LeaseScreen() {
                 <Text className="font-inter-medium text-xs text-text-secondary">
                   Renter&apos;s insurance renewal
                 </Text>
-                <Text className={cn("mt-1 font-inter-bold text-base", insuranceTone)}>
+                <Text style={tabularNums} className={cn("mt-1 font-inter-bold text-base", insuranceTone)}>
                   {formatDate(countdown.insuranceRenewalDate)}
                 </Text>
                 <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
@@ -332,7 +332,7 @@ export default function LeaseScreen() {
               </View>
               <View className="flex-1">
                 <Text className="font-inter-medium text-xs text-text-secondary">Deposit</Text>
-                <Text className="mt-1 font-inter-bold text-base text-text-primary">
+                <Text style={tabularNums} className="mt-1 font-inter-bold text-base text-text-primary">
                   {countdown.depositAmount != null
                     ? formatCAD(countdown.depositAmount)
                     : "Not set"}
@@ -574,7 +574,7 @@ export default function LeaseScreen() {
                     ) : null}
 
                     {confirmDeleteLogId === entry.id ? (
-                      <View className="mt-2 flex-row items-center gap-2 rounded-xl border border-error bg-[#FEE2E2] px-3 py-2">
+                      <View className="mt-2 flex-row items-center gap-2 rounded-xl border border-error bg-error-soft px-3 py-2">
                         <Text className="flex-1 font-inter-medium text-xs text-error">
                           Delete this entry and its photo?
                         </Text>

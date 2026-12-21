@@ -37,14 +37,14 @@ export function SegmentedControl<T extends string>({
             accessibilityLabel={option.label}
             accessibilityState={{ selected }}
             className={cn(
-              "flex-1 items-center justify-center rounded-lg px-2 py-2 active:opacity-80",
+              "flex-1 items-center justify-center rounded-lg px-1.5 py-2 active:opacity-80",
               selected ? "bg-primary" : "bg-transparent",
             )}
           >
             <Text
               numberOfLines={1}
               className={cn(
-                "font-inter-semibold text-sm",
+                "font-inter-semibold text-[13px]",
                 selected ? "text-white" : "text-text-secondary",
               )}
             >
