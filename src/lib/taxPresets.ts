@@ -127,6 +127,8 @@ export function isKnownRegion(
 
 export interface TaxRegionOption {
   value: string;
+  /** Full province/territory name, e.g. "British Columbia" (dropdown label). */
+  name: string;
   label: string;
   hint: string;
 }
@@ -138,7 +140,7 @@ export function getTaxRateComponentsLabel(region: TaxRegionPreset): string {
     .join(" + ");
 }
 
-/** Chip options for a country, e.g. `{ value: "BC", label: "BC — 12%", hint: "British Columbia · GST 5% + PST 7%" }`. */
+/** Options for a country: `{ value: "BC", name: "British Columbia", label: "BC — 12%", hint: "British Columbia · GST 5% + PST 7%" }`. */
 export function getRegionOptions(
   countryCode: string | null | undefined = DEFAULT_COUNTRY_CODE,
 ): TaxRegionOption[] {
@@ -146,6 +148,7 @@ export function getRegionOptions(
   if (!country) return [];
   return country.regions.map((region) => ({
     value: region.code,
+    name: region.label,
     label: region.summary,
     hint: `${region.label} · ${getTaxRateComponentsLabel(region)}`,
   }));

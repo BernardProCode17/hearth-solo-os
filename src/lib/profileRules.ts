@@ -21,7 +21,10 @@ export interface ProfileDraftInput {
   fullName: string;
   email: string;
   phone: string;
+  /** Required Street address. */
   address: string;
+  /** Optional Unit / apartment under the street address. */
+  unit: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
   regionCode: string;
@@ -37,6 +40,7 @@ export interface ProfilePayload {
   email: string | null;
   phone: string | null;
   address: string | null;
+  address_unit: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   country_code: string;
@@ -76,6 +80,11 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
     };
   }
 
+  const street = trimmedOrNull(draft.address);
+  if (!street) {
+    return { ok: false, error: "Street address is required." };
+  }
+
   const regionCode = draft.regionCode.trim().toUpperCase() || DEFAULT_REGION_CODE;
   if (!isKnownRegion(DEFAULT_COUNTRY_CODE, regionCode)) {
     return { ok: false, error: "Choose a valid province or territory." };
@@ -96,7 +105,8 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
       full_name: trimmedOrNull(draft.fullName),
       email,
       phone: trimmedOrNull(draft.phone),
-      address: trimmedOrNull(draft.address),
+      address: street,
+      address_unit: trimmedOrNull(draft.unit),
       emergency_contact_name: emergencyContactName,
       emergency_contact_phone: emergencyContactPhone,
       country_code: DEFAULT_COUNTRY_CODE,
@@ -115,6 +125,7 @@ export interface ProfileLikeForDraft {
   email: string | null;
   phone: string | null;
   address: string | null;
+  address_unit?: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   region_code?: string | null;
@@ -134,6 +145,7 @@ export function buildProfileDraft(
     email: row?.email ?? fallbackEmail ?? "",
     phone: row?.phone ?? "",
     address: row?.address ?? "",
+    unit: row?.address_unit ?? "",
     emergencyContactName: row?.emergency_contact_name ?? "",
     emergencyContactPhone: row?.emergency_contact_phone ?? "",
     regionCode: row?.region_code ?? DEFAULT_REGION_CODE,

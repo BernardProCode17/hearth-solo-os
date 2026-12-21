@@ -94,6 +94,8 @@ export interface ProfileFields {
   /** Optional custom tax rate as a fraction (0.12 = 12%); null uses the region preset. */
   custom_tax_rate: number | null;
   city_label: string | null;
+  /** Optional Unit / apartment from the structured Address form (migration 010). */
+  address_unit: string | null;
   /** Postal code from the structured Address form (migration 009). */
   postal_code: string | null;
   /** User-editable money currently on hand (CAD, migration 009) — Fund section. */

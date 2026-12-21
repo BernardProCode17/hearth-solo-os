@@ -15,7 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { ProfileFeedbackCard } from "@/components/profile/ProfileFeedbackCard";
 import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormControls";
-import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
+import { DropdownField } from "@/components/settings/DropdownField";
 import { Card, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
@@ -47,9 +47,11 @@ import {
 } from "@/lib/taxPresets";
 import { hearthTokens } from "@/theme/tokens";
 
+// Province/territory dropdown shows the full name only (e.g. "British Columbia");
+// the tax rate breakdown lives in the read-only Tax card below the Address card.
 const REGION_OPTIONS = getRegionOptions(DEFAULT_COUNTRY_CODE).map((option) => ({
   value: option.value,
-  label: option.label,
+  label: option.name,
 }));
 
 /**
@@ -116,6 +118,7 @@ export default function ProfileScreen() {
     profile?.email,
     profile?.phone,
     profile?.address,
+    profile?.address_unit,
     profile?.emergency_contact_name,
     profile?.emergency_contact_phone,
     profile?.region_code,
@@ -382,10 +385,18 @@ export default function ProfileScreen() {
                 groceries stay tax-exempt.
               </Text>
               <QuickTextField
-                label="Street (optional)"
+                label="Street"
+                required
                 value={draft.address}
                 onChangeText={(value) => updateField("address", value)}
                 placeholder="123 Main St"
+                editable={signedIn && !saving}
+              />
+              <QuickTextField
+                label="Unit (optional)"
+                value={draft.unit}
+                onChangeText={(value) => updateField("unit", value)}
+                placeholder="e.g. Apt 502"
                 editable={signedIn && !saving}
               />
               <QuickTextField
@@ -395,11 +406,12 @@ export default function ProfileScreen() {
                 placeholder="e.g. Vancouver"
                 editable={signedIn && !saving}
               />
-              <OptionChipGroup
+              <DropdownField
                 label="Province / territory"
-                options={REGION_OPTIONS}
                 value={draft.regionCode}
+                options={REGION_OPTIONS}
                 onChange={(value) => updateField("regionCode", value)}
+                placeholder="Select a province or territory"
                 disabled={!signedIn || saving}
               />
               <QuickTextField

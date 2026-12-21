@@ -22,6 +22,7 @@ export type ProfileUpdateInput = Pick<
   | "email"
   | "phone"
   | "address"
+  | "address_unit"
   | "avatar_url"
   | "emergency_contact_name"
   | "emergency_contact_phone"
