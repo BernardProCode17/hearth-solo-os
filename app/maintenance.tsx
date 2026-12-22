@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Image,
   Modal,
   Pressable,
   RefreshControl,
@@ -19,6 +18,7 @@ import {
   GroupedCard,
   InlineError,
   ListRow,
+  PrivateImage,
   ScreenHeader,
   StatusDot,
   type StatusDotTone,
@@ -39,7 +39,6 @@ import {
   type MaintenancePayload,
   type MaintenanceStatusFilter,
 } from "@/lib/renterCareRules";
-import { getCachedVaultSignedUrl } from "@/lib/signedUrlCache";
 import { formatShortDate, getLocalTodayIso } from "@/lib/taskRules";
 import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type { MaintenanceRequestRow, MaintenanceStatus } from "@/types/contracts";
@@ -56,7 +55,7 @@ const SUMMARY_PILLS: { value: MaintenanceStatus; label: string }[] = [
   { value: "resolved", label: "Resolved" },
 ];
 
-/** Full-size private photo viewer (signed URL through the shared cache). */
+/** Full-size private photo viewer (PrivateImage: signed URL + Retry state). */
 function MaintenancePhotoViewer({
   photoPath,
   onClose,
@@ -64,26 +63,6 @@ function MaintenancePhotoViewer({
   photoPath: string | null;
   onClose: () => void;
 }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (!photoPath) return;
-    let active = true;
-    setUrl(null);
-    setFailed(false);
-    getCachedVaultSignedUrl(photoPath, 300)
-      .then((signed) => {
-        if (active) setUrl(signed);
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [photoPath]);
-
   return (
     <Modal visible={photoPath !== null} transparent animationType="fade" onRequestClose={onClose}>
       <View className="flex-1 items-center justify-center bg-black/80 px-4">
@@ -95,19 +74,12 @@ function MaintenancePhotoViewer({
         />
         {photoPath ? (
           <View className="w-full items-center">
-            {url ? (
-              <Image
-                source={{ uri: url }}
-                style={{ width: "100%", height: 320, borderRadius: 16 }}
-                resizeMode="contain"
-                accessibilityLabel="Maintenance photo"
-                onError={() => setFailed(true)}
-              />
-            ) : failed ? (
-              <Text className="font-inter-medium text-sm text-white">Photo unavailable</Text>
-            ) : (
-              <ActivityIndicator color="#FFFFFF" />
-            )}
+            <PrivateImage
+              storagePath={photoPath}
+              accessibilityLabel="Maintenance photo"
+              contentFit="contain"
+              style={{ width: "100%", height: 320 }}
+            />
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
@@ -122,7 +94,6 @@ function MaintenancePhotoViewer({
     </Modal>
   );
 }
-
 /**
  * Maintenance (#15, v1.5 UI 3): rental repair requests as grouped flat rows
  * (status dot, middot meta, private photo thumbnails) with a compact status

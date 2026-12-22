@@ -26,3 +26,5 @@ export { AccordionCard } from "./AccordionCard";
 export type { AccordionCardProps } from "./AccordionCard";
 export { TimeField } from "./TimeField";
 export type { TimeFieldProps } from "./TimeField";
+export { PrivateImage } from "./PrivateImage";
+export type { PrivateImageProps } from "./PrivateImage";

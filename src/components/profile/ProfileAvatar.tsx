@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
-import { Image, Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Image, type ImageErrorEventData } from "expo-image";
+import { Ionicons } from "@expo/vector-icons";
 
-import { getCachedAvatarSignedUrl } from "@/lib/signedUrlCache";
+import { getStorageErrorInfo } from "@/lib/privateImage";
 import { getProfileInitials, isExternalAvatarUrl } from "@/lib/profileRules";
+import { getCachedAvatarSignedUrl, invalidateSignedUrl } from "@/lib/signedUrlCache";
+import { hearthTokens } from "@/theme/tokens";
 
 export type ProfileAvatarProps = {
   /** Storage object path from `profiles.avatar_url` (or a legacy http URL). */
@@ -12,10 +16,12 @@ export type ProfileAvatarProps = {
   name?: string | null;
   email?: string | null;
   size?: number;
-  /** Bump to refresh the 1-hour signed URL (focus, pull-to-refresh, after upload). */
+  /** Bump after upload / retry to re-resolve the signed URL. */
   refreshKey?: number | string;
   /** Called when the photo fails to resolve or load (screens can show an inline note). */
-  onLoadError?: () => void;
+  onLoadError?: (message?: string) => void;
+  /** Optional retry hook: a small retry control appears over the initials after a failure. */
+  onRetry?: () => void;
 };
 
 interface ResolvedAvatar {
@@ -25,10 +31,11 @@ interface ResolvedAvatar {
 
 /**
  * Circular avatar that resolves private `avatars` Storage paths to 1-hour
- * signed URLs (through the in-memory signed-URL cache). v1.5 UI 3 hardening:
- * an `onError`/resolve failure always falls back to the initials badge (never a
- * blank circle), and a refreshKey bump cache-busts the resolved URL after a new
- * upload, focus, or pull-to-refresh.
+ * signed URLs (through the in-memory signed-URL cache) and renders them with
+ * `expo-image` (v1.5.2: fixes Android loads - the old core `<Image>` +
+ * cache-busting query string kept failing / re-downloading). A failed resolve or
+ * load invalidates the cached URL, always falls back to the initials badge (never
+ * a blank circle), and offers a small retry control when `onRetry` is provided.
  */
 export function ProfileAvatar({
   avatarPath,
@@ -38,14 +45,16 @@ export function ProfileAvatar({
   size = 44,
   refreshKey = 0,
   onLoadError,
+  onRetry,
 }: ProfileAvatarProps) {
   const [resolved, setResolved] = useState<ResolvedAvatar | null>(null);
-  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const [failedPath, setFailedPath] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const path = avatarPath?.trim() ?? "";
 
   useEffect(() => {
     let active = true;
-    setFailedUri(null);
+    setFailedPath(null);
 
     if (path.length === 0) {
       setResolved(null);
@@ -60,36 +69,44 @@ export function ProfileAvatar({
       };
     }
 
-    getCachedAvatarSignedUrl(path, { force: Boolean(refreshKey) })
+    getCachedAvatarSignedUrl(path, { force: attempt > 0 })
       .then((uri) => {
         if (active) setResolved({ path, uri });
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!active) return;
         // Keep a same-path URL while it may still be valid; drop a different-path
         // URL so a removed/replaced photo never lingers. The initials badge renders.
         setResolved((current) => (current && current.path === path ? current : null));
-        onLoadError?.();
+        setFailedPath(path);
+        const info = getStorageErrorInfo(error, "Could not load your photo.");
+        onLoadError?.(info.message);
       });
 
     return () => {
       active = false;
     };
-  }, [path, refreshKey]);
+  }, [path, refreshKey, attempt]);
 
-  const resolvedUri = resolved && resolved.path === path ? resolved.uri : null;
+  const resolvedUri = resolved && resolved.path === path && failedPath !== path ? resolved.uri : null;
   const baseUri = previewUri ?? resolvedUri;
-  // Cache-bust remote URLs on a refreshKey bump (local file/content URIs stay as-is).
-  const uri =
-    baseUri && /^https?:\/\//i.test(baseUri)
-      ? `${baseUri}${baseUri.includes("?") ? "&" : "?"}cb=${String(refreshKey)}`
-      : baseUri;
-  const showImage = Boolean(uri) && failedUri !== uri;
+  const isRemoteAvatar = typeof baseUri === "string" && /^https?:\/\//i.test(baseUri);
+  const failed = path.length > 0 && failedPath === path && !previewUri;
 
-  const handleError = () => {
-    if (uri) setFailedUri(uri);
-    onLoadError?.();
+  const handleRetry = () => {
+    if (path.length > 0 && !isExternalAvatarUrl(path)) invalidateSignedUrl(path);
+    setFailedPath(null);
+    setAttempt((current) => current + 1);
+    onRetry?.();
   };
+
+  const handleImageError = (event: ImageErrorEventData) => {
+    if (path.length > 0 && !isExternalAvatarUrl(path)) invalidateSignedUrl(path);
+    setFailedPath(path);
+    onLoadError?.(event.error?.trim() || "Could not load your photo.");
+  };
+
+  const retrySize = Math.max(20, Math.round(size * 0.36));
 
   return (
     <View
@@ -97,14 +114,17 @@ export function ProfileAvatar({
       style={{ width: size, height: size }}
       accessibilityLabel="Profile photo"
     >
-      {showImage && uri ? (
+      {baseUri ? (
         <Image
-          source={{ uri }}
+          key={`${baseUri}:${String(refreshKey)}:${attempt}`}
+          source={{ uri: baseUri }}
           style={{ width: size, height: size }}
-          resizeMode="cover"
+          contentFit="cover"
+          cachePolicy={isRemoteAvatar ? "memory-disk" : "none"}
+          transition={120}
           accessibilityLabel="Profile photo"
-          onError={handleError}
-          onLoad={() => setFailedUri(null)}
+          onError={handleImageError}
+          onLoad={() => setFailedPath(null)}
         />
       ) : (
         <Text
@@ -114,6 +134,22 @@ export function ProfileAvatar({
           {getProfileInitials(name, email)}
         </Text>
       )}
+      {failed && !baseUri && onRetry ? (
+        <Pressable
+          onPress={handleRetry}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading profile photo"
+          hitSlop={8}
+          className="absolute items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
+          style={{ right: 0, bottom: 0, width: retrySize, height: retrySize }}
+        >
+          <Ionicons
+            name="refresh"
+            size={Math.max(10, Math.round(retrySize * 0.55))}
+            color={hearthTokens.colors.primary}
+          />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

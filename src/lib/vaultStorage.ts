@@ -1,3 +1,8 @@
+import {
+  formatStorageErrorForDisplay,
+  getStorageErrorInfo,
+  normalizeStorageObjectPath,
+} from "@/lib/privateImage";
 import { supabase } from "@/lib/supabase";
 import {
   VAULT_MAX_BYTES,
@@ -78,12 +83,17 @@ export async function getVaultSignedUrl(storagePath: string, expiresIn = 60): Pr
   if (isPendingStoragePath(storagePath)) {
     throw new Error("No file uploaded for this document yet.");
   }
+  const objectPath = normalizeStorageObjectPath("vault", storagePath);
+  if (!objectPath) {
+    throw new Error("This file path is not a valid private vault path.");
+  }
   const { data, error } = await supabase.storage
     .from(VAULT_BUCKET)
-    .createSignedUrl(storagePath, expiresIn);
+    .createSignedUrl(objectPath, expiresIn);
 
   if (error || !data) {
-    throw new Error(error?.message ?? "Could not create a link for this document.");
+    const info = getStorageErrorInfo(error, "Could not create a link for this document.");
+    throw new Error(formatStorageErrorForDisplay(info));
   }
   return data.signedUrl;
 }

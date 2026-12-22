@@ -20,6 +20,7 @@ import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
+import { getImageExtensionForMime, inferImageMimeType } from "@/lib/privateImage";
 import {
   ID_CARD_TYPE_OPTIONS,
   buildIdCardDraft,
@@ -117,20 +118,15 @@ export function IdCardFormModal({
       if (result.canceled) return;
       const asset = result.assets[0];
       if (!asset) return;
-      const mimeType = asset.mimeType ?? "image/jpeg";
+      const mimeType =
+        inferImageMimeType({ mimeType: asset.mimeType, fileName: asset.fileName ?? asset.uri }) ??
+        "image/jpeg";
       const check = validateVaultFile({ mimeType, size: asset.fileSize ?? null });
       if (!check.ok) {
         setError(check.error);
         return;
       }
-      const extension =
-        check.mimeType === "image/png"
-          ? "png"
-          : check.mimeType === "image/webp"
-            ? "webp"
-            : check.mimeType.includes("heic") || check.mimeType.includes("heif")
-              ? "heic"
-              : "jpg";
+      const extension = getImageExtensionForMime(check.mimeType);
       setPickedScan(side, {
         uri: asset.uri,
         name: asset.fileName ?? `id-${side}-${Date.now()}.${extension}`,

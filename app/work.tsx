@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
+import { JobDetailSheet } from "@/components/work/JobDetailSheet";
 import { JobFormModal } from "@/components/work/JobFormModal";
 import { JobRow } from "@/components/work/JobRow";
 import { LogShiftModal } from "@/components/work/LogShiftModal";
@@ -56,6 +57,7 @@ export default function WorkScreen() {
 
   const [jobModalVisible, setJobModalVisible] = useState(false);
   const [editingJob, setEditingJob] = useState<JobRowData | null>(null);
+  const [detailJob, setDetailJob] = useState<JobRowData | null>(null);
   const [shiftModalVisible, setShiftModalVisible] = useState(false);
   const [editingShift, setEditingShift] = useState<WorkShiftRow | null>(null);
   const autoLogHandled = useRef(false);
@@ -227,9 +229,9 @@ export default function WorkScreen() {
                 <JobRow
                   key={job.id}
                   job={job}
-                  todayIso={todayIso}
                   monthNet={breakdownByJob.get(job.id)?.net}
                   divider={index > 0}
+                  onDetail={() => setDetailJob(job)}
                   onEdit={() => openEditJob(job)}
                   onToggleActive={() => handleToggleActive(job)}
                 />
@@ -246,9 +248,9 @@ export default function WorkScreen() {
                     <JobRow
                       key={job.id}
                       job={job}
-                      todayIso={todayIso}
                       monthNet={undefined}
                       divider={index > 0}
+                      onDetail={() => setDetailJob(job)}
                       onEdit={() => openEditJob(job)}
                       onToggleActive={() => handleToggleActive(job)}
                     />
@@ -332,6 +334,23 @@ export default function WorkScreen() {
           </>
         )}
       </ScrollView>
+
+      <JobDetailSheet
+        job={detailJob}
+        todayIso={todayIso}
+        monthNet={detailJob ? breakdownByJob.get(detailJob.id)?.net : undefined}
+        onClose={() => setDetailJob(null)}
+        onEdit={() => {
+          const job = detailJob;
+          setDetailJob(null);
+          if (job) openEditJob(job);
+        }}
+        onToggleActive={() => {
+          const job = detailJob;
+          setDetailJob(null);
+          if (job) handleToggleActive(job);
+        }}
+      />
 
       <JobFormModal
         visible={jobModalVisible}

@@ -23,6 +23,8 @@ export interface MaintenanceEmailContent {
 }
 
 export interface MaintenanceEmailRecipientInput {
+  /** Email of a contact explicitly picked from the in-app Contacts list. */
+  selectedContactEmail?: string | null;
   /** Landlord email saved on the active Lease profile, if any. */
   leaseLandlordEmail?: string | null;
   /** Free-text landlord contact typed on the maintenance request. */
@@ -69,8 +71,10 @@ export function extractEmailAddress(value: string | null | undefined): string | 
   return match[0].replace(/[.,;]+$/, "");
 }
 
-/** Recipient for a maintenance email: saved Lease landlord email, else text. */
+/** Recipient for a maintenance email: picked contact, then Lease email, then contact text. */
 export function resolveMaintenanceRecipient(input: MaintenanceEmailRecipientInput): string | null {
+  const selectedEmail = extractEmailAddress(input.selectedContactEmail ?? null);
+  if (selectedEmail) return selectedEmail;
   const leaseEmail = trimmedOrNull(input.leaseLandlordEmail);
   if (leaseEmail) {
     const extracted = extractEmailAddress(leaseEmail);
@@ -90,6 +94,18 @@ export function formatMaintenanceEmailDate(iso: string | null | undefined): stri
   const monthLabel = MONTH_LABELS[month - 1];
   if (!monthLabel || day < 1 || day > 31) return null;
   return `${monthLabel} ${day}, ${year}`;
+}
+
+/** "Name \u00b7 phone \u00b7 email" text stored in maintenance_requests.landlord_contact. */
+export function buildMaintenanceContactText(input: {
+  name?: string | null;
+  phone?: string | null;
+  email?: string | null;
+}): string {
+  return [input.name, input.phone, input.email]
+    .map((part) => (part ?? "").trim())
+    .filter((part) => part.length > 0)
+    .join(" \u00b7 ");
 }
 
 export function buildMaintenanceEmailSubject(
@@ -161,6 +177,7 @@ export function buildMaintenanceEmail(
   context: MaintenanceEmailContext = {},
 ): MaintenanceEmailContent {
   const recipient = resolveMaintenanceRecipient({
+    selectedContactEmail: context.selectedContactEmail ?? null,
     leaseLandlordEmail: context.leaseLandlordEmail,
     landlordContact: context.landlordContact ?? payload.landlord_contact,
   });

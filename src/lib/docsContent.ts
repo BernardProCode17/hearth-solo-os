@@ -74,7 +74,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "maintenance",
         title: "Maintenance",
         icon: "construct-outline",
-        body: "Log repair requests with category, priority, status, room, key dates, cost estimate, landlord contact, and up to 6 private photos. Saved photos stay in your Vault and open through short-lived links. You can also send a request to your landlord by email with the photos attached.",
+        body: "Log repair requests with category, priority, status, room, key dates, cost estimate, landlord contact, and up to 6 private photos. Saved photos stay in your Vault and open through short-lived links. Pick a landlord or maintenance contact from your saved Contacts (or type one in), then send the request to them by email with the photos attached.",
       },
       {
         key: "lease",
@@ -136,7 +136,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "settings",
         title: "Settings",
         icon: "settings-outline",
-        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), Data & Safety (JSON export plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it.",
+        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), Data & Safety (JSON, PDF, and CSV exports plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it.",
       },
       {
         key: "profile",
@@ -171,7 +171,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         steps: [
           "Open More, then Maintenance, and tap New request (or tap a request to edit it).",
           "Fill in at least the title, then add room, description, dates, cost estimate, landlord contact, and up to 6 photos.",
-          "Tap Send request by email. The recipient pre-fills from your Lease landlord email (or an email typed in the landlord contact field).",
+          "Tap Send request by email. Use Choose from Contacts (or type a landlord contact) to set the recipient; your Lease landlord email is the fallback.",
           "Review the draft in your mail app and send it. Your form stays exactly as you left it - tap Add request or Save changes to keep it in Hearth too.",
         ],
       },
@@ -202,6 +202,17 @@ export const DOCS_SECTIONS: DocsSection[] = [
         title: "Replay onboarding",
         icon: "refresh-outline",
         body: "Settings, Account, Replay onboarding walks through the 5-step home setup again so you can adjust your answers. Your account and data stay as they are, and starter tasks are not created twice.",
+      },
+      {
+        key: "export-data",
+        title: "Export your data",
+        icon: "download-outline",
+        body: "Settings, Data & Safety exports everything in three formats: a JSON backup, a printable PDF summary, and one spreadsheet-ready CSV per table (Tasks, Bills, Expenses, Notes, Jobs, Maintenance, and more). Vault files are listed as metadata only.",
+        steps: [
+          "Open Settings and expand Data & Safety.",
+          "Tap Export JSON for a full backup, Export PDF summary for a printable report, or Export CSV... and pick a table.",
+          "Choose where to save or send the file in the share sheet (a browser download on web).",
+        ],
       },
     ],
   },

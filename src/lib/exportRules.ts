@@ -84,3 +84,9 @@ export function buildExportPayload(input: {
 export function serializeExportPayload(payload: DataExportPayload): string {
   return JSON.stringify(payload, null, 2);
 }
+
+
+/** e.g. "hearth-export-2026-12-22.pdf" (Data & Safety PDF summary). */
+export function buildExportPdfFilename(exportedAt: Date = new Date()): string {
+  return `hearth-export-${getExportDateKey(exportedAt)}.pdf`;
+}

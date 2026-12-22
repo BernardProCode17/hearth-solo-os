@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -20,13 +20,21 @@ import { MaintenancePhotoThumb } from "@/components/renter/MaintenancePhotoThumb
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useContacts } from "@/context/ContactsContext";
 import { cn } from "@/lib/cn";
+import {
+  formatMaintenanceContactMeta,
+  pickMaintenanceContacts,
+  type MaintenanceContactOption,
+} from "@/lib/maintenanceContactRules";
+import { getImageExtensionForMime, inferImageMimeType } from "@/lib/privateImage";
 import {
   getMaintenanceEmailErrorMessage,
   sendMaintenanceEmail,
   type MaintenanceEmailAttachment,
 } from "@/lib/maintenanceEmail";
 import {
+  buildMaintenanceContactText,
   buildMaintenanceEmail,
   getMaintenanceEmailStatusNotice,
   getMaintenanceEmailUnavailableMessage,
@@ -115,6 +123,10 @@ export function MaintenanceRequestFormModal({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [emailing, setEmailing] = useState(false);
   const [emailNotice, setEmailNotice] = useState<string | null>(null);
+  const [contactPickerOpen, setContactPickerOpen] = useState(false);
+  const [selectedContact, setSelectedContact] = useState<MaintenanceContactOption | null>(null);
+  const { contacts } = useContacts();
+  const contactOptions = useMemo(() => pickMaintenanceContacts(contacts), [contacts]);
 
   useEffect(() => {
     if (!visible) return;
@@ -127,6 +139,8 @@ export function MaintenanceRequestFormModal({
     setConfirmDelete(false);
     setEmailing(false);
     setEmailNotice(null);
+    setContactPickerOpen(false);
+    setSelectedContact(null);
   }, [visible, request?.id, request?.updated_at, todayIso]);
 
   const update = <K extends keyof MaintenanceDraftInput>(
@@ -138,6 +152,31 @@ export function MaintenanceRequestFormModal({
     setEmailNotice(null);
   };
 
+  const handleLandlordContactChange = (value: string) => {
+    update("landlordContact", value);
+    if (selectedContact) setSelectedContact(null);
+  };
+
+  const handlePickContact = (option: MaintenanceContactOption) => {
+    setSelectedContact(option);
+    setDraft((current) => ({
+      ...current,
+      landlordContact: buildMaintenanceContactText({
+        name: option.fullName,
+        phone: option.phone,
+        email: option.email,
+      }),
+    }));
+    setContactPickerOpen(false);
+    setError(null);
+    setEmailNotice(null);
+  };
+
+  const handleClearContact = () => {
+    setSelectedContact(null);
+    setEmailNotice(null);
+  };
+
   const busy = saving || deleting;
   const keptPaths = draft.photoPaths.filter((path) => !removedPaths.includes(path));
   const totalPhotos = keptPaths.length + pickedPhotos.length;
@@ -146,6 +185,7 @@ export function MaintenanceRequestFormModal({
   const emailValidation = validateMaintenanceDraft({ ...draft, photoPaths: keptPaths }, todayIso);
   const emailReady = emailValidation.ok;
   const emailRecipient = resolveMaintenanceRecipient({
+    selectedContactEmail: selectedContact?.email ?? null,
     leaseLandlordEmail: landlord?.email ?? null,
     landlordContact: draft.landlordContact,
   });
@@ -176,20 +216,15 @@ export function MaintenanceRequestFormModal({
       const next: PickedPhoto[] = [];
       let rejected: string | null = null;
       for (const asset of result.assets) {
-        const mimeType = asset.mimeType ?? "image/jpeg";
+        const mimeType =
+          inferImageMimeType({ mimeType: asset.mimeType, fileName: asset.fileName ?? asset.uri }) ??
+          "image/jpeg";
         const check = validateVaultFile({ mimeType, size: asset.fileSize ?? null });
         if (!check.ok) {
           rejected = rejected ?? check.error;
           continue;
         }
-        const extension =
-          check.mimeType === "image/png"
-            ? "png"
-            : check.mimeType === "image/webp"
-              ? "webp"
-              : check.mimeType.includes("heic") || check.mimeType.includes("heif")
-                ? "heic"
-                : "jpg";
+        const extension = getImageExtensionForMime(check.mimeType);
         next.push({
           uri: asset.uri,
           name: asset.fileName ?? `maintenance-photo-${Date.now()}.${extension}`,
@@ -283,10 +318,11 @@ export function MaintenanceRequestFormModal({
         ...pickedPhotos.map((photo) => ({ kind: "local" as const, uri: photo.uri })),
       ];
       const content = buildMaintenanceEmail(payload, {
+        selectedContactEmail: selectedContact?.email ?? null,
         leaseLandlordEmail: landlord?.email ?? null,
         landlordContact: draft.landlordContact,
         propertyLabel: landlord?.propertyLabel ?? null,
-        landlordName: landlord?.name ?? null,
+        landlordName: selectedContact?.fullName ?? landlord?.name ?? null,
         senderName: sender?.name ?? null,
         senderEmail: sender?.email ?? null,
         senderPhone: sender?.phone ?? null,
@@ -419,10 +455,48 @@ export function MaintenanceRequestFormModal({
             <QuickTextField
               label="Landlord contact (optional)"
               value={draft.landlordContact}
-              onChangeText={(value) => update("landlordContact", value)}
+              onChangeText={handleLandlordContactChange}
               placeholder="Name, phone, or email"
               editable={!busy}
             />
+            <View className="mt-2 flex-row flex-wrap items-center gap-2">
+              <Pressable
+                onPress={() => setContactPickerOpen(true)}
+                disabled={busy || contactOptions.length === 0}
+                accessibilityRole="button"
+                accessibilityLabel="Choose a landlord or maintenance contact"
+                className={cn(
+                  "flex-row items-center rounded-full border border-primary bg-surface px-3.5 py-1.5 active:opacity-80",
+                  (busy || contactOptions.length === 0) && "opacity-50",
+                )}
+              >
+                <Ionicons name="people-outline" size={14} color={hearthTokens.colors.primary} />
+                <Text className="ml-1.5 font-inter-semibold text-xs text-primary">
+                  Choose from Contacts
+                </Text>
+              </Pressable>
+              {selectedContact ? (
+                <View className="flex-row items-center rounded-full border border-primary bg-primary-soft px-3 py-1.5">
+                  <Text className="font-inter-semibold text-xs text-primary">
+                    {selectedContact.fullName}
+                  </Text>
+                  <Pressable
+                    onPress={handleClearContact}
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear selected contact"
+                    hitSlop={8}
+                    className="ml-2 active:opacity-70"
+                  >
+                    <Ionicons name="close-circle" size={15} color={hearthTokens.colors.primary} />
+                  </Pressable>
+                </View>
+              ) : null}
+            </View>
+            {contactOptions.length === 0 ? (
+              <Text className="mt-1 font-inter-regular text-[11px] text-text-secondary">
+                Save your landlord in More &gt; Contacts to pick them here.
+              </Text>
+            ) : null}
 
             <CalendarDateField
               label="Submitted date (optional)"
@@ -603,6 +677,95 @@ export function MaintenanceRequestFormModal({
             ) : null}
           </ScrollView>
         </View>
+
+        {contactPickerOpen ? (
+          <View
+            className="absolute inset-0 justify-end"
+            style={{ backgroundColor: "rgba(15, 23, 42, 0.45)" }}
+          >
+            <Pressable
+              onPress={() => setContactPickerOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Close contact picker"
+              className="absolute inset-0"
+            />
+            <View
+              className="max-h-[75%] overflow-hidden rounded-t-3xl bg-surface"
+              style={{ paddingBottom: insets.bottom + 12 }}
+            >
+              <View className="items-center pt-2.5">
+                <View className="h-1.5 w-10 rounded-full bg-border-strong" />
+              </View>
+              <View className="flex-row items-center px-4 pb-2 pt-3">
+                <Text className="flex-1 font-inter-bold text-lg text-text-primary">
+                  Choose a contact
+                </Text>
+                <Pressable
+                  onPress={() => setContactPickerOpen(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close contact picker"
+                  hitSlop={8}
+                  className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
+                >
+                  <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+                </Pressable>
+              </View>
+              <ScrollView
+                className="px-4"
+                style={{ flexShrink: 1 }}
+                showsVerticalScrollIndicator={false}
+              >
+                {contactOptions.map((option, index) => (
+                  <Pressable
+                    key={option.id}
+                    onPress={() => handlePickContact(option)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use ${option.fullName}`}
+                    className={cn(
+                      "flex-row items-center py-3 active:opacity-70",
+                      index > 0 && "border-t border-border",
+                    )}
+                  >
+                    <View className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-primary-soft">
+                      <Text className="font-inter-semibold text-xs text-primary">
+                        {option.initials}
+                      </Text>
+                    </View>
+                    <View className="flex-1 pr-2">
+                      <View className="flex-row items-center">
+                        <Text
+                          className="font-inter-semibold text-sm text-text-primary"
+                          numberOfLines={1}
+                        >
+                          {option.fullName}
+                        </Text>
+                        {option.isFavorite ? (
+                          <Ionicons
+                            name="star"
+                            size={12}
+                            color={hearthTokens.colors.primary}
+                            style={{ marginLeft: 6 }}
+                          />
+                        ) : null}
+                      </View>
+                      <Text
+                        className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+                        numberOfLines={1}
+                      >
+                        {formatMaintenanceContactMeta(option)}
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={hearthTokens.colors.textSecondary}
+                    />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     </Modal>
   );

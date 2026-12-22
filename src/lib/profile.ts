@@ -1,3 +1,8 @@
+import {
+  formatStorageErrorForDisplay,
+  getStorageErrorInfo,
+  normalizeStorageObjectPath,
+} from "@/lib/privateImage";
 import { supabase } from "@/lib/supabase";
 import {
   AVATAR_BUCKET,
@@ -93,12 +98,17 @@ export async function getAvatarSignedUrl(
   storagePath: string,
   expiresIn: number = AVATAR_SIGNED_URL_EXPIRES_IN,
 ): Promise<string> {
+  const objectPath = normalizeStorageObjectPath("avatars", storagePath);
+  if (!objectPath) {
+    throw new Error("This photo path is not a valid private avatar path.");
+  }
   const { data, error } = await supabase.storage
     .from(AVATAR_BUCKET)
-    .createSignedUrl(storagePath, expiresIn);
+    .createSignedUrl(objectPath, expiresIn);
 
   if (error || !data) {
-    throw new Error(error?.message ?? "Could not load your photo.");
+    const info = getStorageErrorInfo(error, "Could not load your photo.");
+    throw new Error(formatStorageErrorForDisplay(info));
   }
   return data.signedUrl;
 }

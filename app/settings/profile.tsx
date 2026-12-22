@@ -34,6 +34,7 @@ import {
   type AvatarFileInput,
   type ProfileUpdateInput,
 } from "@/lib/profile";
+import { inferImageMimeType } from "@/lib/privateImage";
 import { invalidateSignedUrl } from "@/lib/signedUrlCache";
 import {
   AVATAR_MAX_BYTES,
@@ -206,7 +207,9 @@ export default function ProfileScreen() {
       if (result.canceled) return;
       const asset = result.assets[0];
       if (!asset) return;
-      const mimeType = asset.mimeType ?? "image/jpeg";
+      const mimeType =
+        inferImageMimeType({ mimeType: asset.mimeType, fileName: asset.fileName ?? asset.uri }) ??
+        "image/jpeg";
       const check = validateAvatarFile({ mimeType, size: asset.fileSize ?? null });
       if (!check.ok) {
         setFormError(check.error);
@@ -232,6 +235,13 @@ export default function ProfileScreen() {
   const handleRefresh = async () => {
     setAvatarRefreshKey((key) => key + 1);
     await refresh();
+  };
+
+  // Retry after an avatar load error: drop the cached link and re-resolve.
+  const handleRetryAvatar = () => {
+    setAvatarLoadError(false);
+    if (profile?.avatar_url) invalidateSignedUrl(profile.avatar_url);
+    setAvatarRefreshKey((key) => key + 1);
   };
 
   const handleSave = async () => {
@@ -363,11 +373,23 @@ export default function ProfileScreen() {
                   size={92}
                   refreshKey={avatarRefreshKey}
                   onLoadError={() => setAvatarLoadError(true)}
+                  onRetry={() => setAvatarLoadError(false)}
                 />
                 {avatarLoadError && avatarPath && !avatarFile ? (
-                  <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-                    Couldn&apos;t load your photo - showing initials.
-                  </Text>
+                  <View className="mt-2 flex-row items-center">
+                    <Text className="font-inter-regular text-xs text-text-secondary">
+                      Couldn&apos;t load your photo - showing initials.
+                    </Text>
+                    <Pressable
+                      onPress={handleRetryAvatar}
+                      accessibilityRole="button"
+                      accessibilityLabel="Retry loading profile photo"
+                      hitSlop={8}
+                      className="ml-2 rounded-full border border-primary bg-surface px-2.5 py-1 active:opacity-80"
+                    >
+                      <Text className="font-inter-semibold text-[11px] text-primary">Retry</Text>
+                    </Pressable>
+                  </View>
                 ) : null}
                 <View className="mt-3 flex-row gap-2">
                   <Pressable

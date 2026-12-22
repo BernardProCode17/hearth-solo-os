@@ -1,6 +1,7 @@
 import { getMonthKeyFromIso, shiftMonthKey } from "@/lib/budgetRules";
 import { formatCAD } from "@/lib/formatCAD";
 import { parseCurrencyInput, parseDecimalInput, parseIsoDateInput } from "@/lib/quickCreateRules";
+import { formatShortDate } from "@/lib/taskRules";
 import type {
   IsoDate,
   IsoTimestamp,
@@ -848,4 +849,66 @@ export function validateShiftDraft(
       notes: trimmedOrNull(draft.notes),
     },
   };
+}
+
+/** Human-readable rate for a job, e.g. "$22.00/hr", "$54,000.00/yr", "$120.00/shift". */
+export function formatJobRate(job: Pick<JobLike, "pay_type" | "pay_rate">): string {
+  if (job.pay_type === "salary") return `${formatCAD(job.pay_rate)}/yr`;
+  if (job.pay_type === "per_shift") return `${formatCAD(job.pay_rate)}/shift`;
+  return `${formatCAD(job.pay_rate)}/hr`;
+}
+
+/** Field label for the job's rate (matches the Job form wording). */
+export function getJobRateFieldLabel(payType: WorkPayType): string {
+  if (payType === "salary") return "Annual salary";
+  if (payType === "per_shift") return "Rate per shift";
+  return "Hourly rate";
+}
+
+export interface JobDetailLike extends JobLike {
+  location?: string | null;
+  schedule_notes?: string | null;
+  schedule_date?: IsoDate | null;
+}
+
+export interface JobDetailRow {
+  label: string;
+  value: string;
+}
+
+/**
+ * Detail rows for the Work job detail sheet (v1.5.2): pay type, rate, pay
+ * schedule, next payday, address, shift schedule, tax, and deductions - the
+ * information removed from the tight collapsed job card.
+ */
+export function buildJobDetailRows(job: JobDetailLike, todayIso: IsoDate): JobDetailRow[] {
+  const rows: JobDetailRow[] = [];
+  rows.push({ label: "Pay type", value: getPayTypeLabel(job.pay_type) });
+  rows.push({ label: getJobRateFieldLabel(job.pay_type), value: formatJobRate(job) });
+  rows.push({ label: "Pay schedule", value: getPayFrequencyLabel(job.pay_frequency) });
+
+  const payday = job.next_payday ? getNextPayday(job, todayIso) : null;
+  rows.push({
+    label: "Next payday",
+    value: !payday
+      ? "Not set"
+      : job.is_active
+        ? `${formatShortDate(payday, todayIso)} (${getPaydayCountdownLabel(payday, todayIso)})`
+        : formatShortDate(payday, todayIso),
+  });
+
+  rows.push({ label: "Address", value: job.location?.trim() || "Not set" });
+  rows.push({ label: "Shift schedule", value: job.schedule_notes?.trim() || "Not set" });
+  if (job.schedule_date) {
+    rows.push({ label: "Next scheduled", value: formatShortDate(job.schedule_date, todayIso) });
+  }
+
+  rows.push({ label: "Income tax", value: `${formatPercentValue(job.income_tax_pct)}%` });
+  rows.push({
+    label: "Deductions",
+    value: `${formatPercentValue(job.deductions_pct)}% + ${formatCAD(job.deductions_fixed)} fixed/mo`,
+  });
+  rows.push({ label: "Job type", value: getJobTypeLabel(job.job_type) });
+  rows.push({ label: "Status", value: job.is_active ? "Active" : "Archived" });
+  return rows;
 }
