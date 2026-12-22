@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { PrivateImage } from "@/components/ui";
@@ -11,6 +11,14 @@ export type IdPhotoThumbProps = {
   sideLabel: string;
   width: number | "full";
   height: number;
+  /**
+   * Optional press (expand the scan). Passed to `PrivateImage` so the tile is
+   * the single pressable while loaded and only Retry is pressable on error —
+   * the parent must not wrap this thumb in another Pressable (v1.5.3).
+   */
+  onPress?: () => void;
+  /** Accessibility label for the pressable (defaults to `ID <side> scan`). */
+  pressLabel?: string;
 };
 
 function isPdfPath(path: string): boolean {
@@ -18,24 +26,50 @@ function isPdfPath(path: string): boolean {
 }
 
 /**
- * Private ID scan preview (v1.4, v1.5.2 retry state): resolves a short-lived
- * signed URL through the shared cache and renders with `expo-image` via
- * `PrivateImage` - a failed link or decode shows a clear Retry pill instead of
- * a blank box. PDF paths render a private-PDF chip instead of an image.
+ * Private ID scan preview (v1.4, v1.5.2 retry state, v1.5.3 reason + single
+ * pressable): resolves a short-lived signed URL through the shared cache and
+ * renders with `expo-image` via `PrivateImage` - a failed link or decode shows
+ * a clear Retry pill (plus the short reason) instead of a blank box. PDF paths
+ * render a private-PDF chip instead of an image.
  */
-export function IdPhotoThumb({ filePath, sideLabel, width, height }: IdPhotoThumbProps) {
+export function IdPhotoThumb({
+  filePath,
+  sideLabel,
+  width,
+  height,
+  onPress,
+  pressLabel,
+}: IdPhotoThumbProps) {
   const sizeStyle = { width: width === "full" ? ("100%" as const) : width, height };
 
   if (isPdfPath(filePath)) {
+    const chip = (
+      <>
+        <Ionicons name="document-lock-outline" size={18} color={hearthTokens.colors.primary} />
+        <Text className="ml-1.5 font-inter-semibold text-xs text-text-secondary">
+          Private PDF
+        </Text>
+      </>
+    );
+    if (onPress) {
+      return (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={pressLabel ?? `ID ${sideLabel} scan`}
+          className="flex-row items-center justify-center rounded-xl border border-border bg-surface-secondary px-3 active:opacity-80"
+          style={sizeStyle}
+        >
+          {chip}
+        </Pressable>
+      );
+    }
     return (
       <View
         className="flex-row items-center justify-center rounded-xl border border-border bg-surface-secondary px-3"
         style={sizeStyle}
       >
-        <Ionicons name="document-lock-outline" size={18} color={hearthTokens.colors.primary} />
-        <Text className="ml-1.5 font-inter-semibold text-xs text-text-secondary">
-          Private PDF
-        </Text>
+        {chip}
       </View>
     );
   }
@@ -46,6 +80,8 @@ export function IdPhotoThumb({ filePath, sideLabel, width, height }: IdPhotoThum
       accessibilityLabel={`ID ${sideLabel} scan`}
       style={sizeStyle}
       compact={width !== "full"}
+      onPress={onPress}
+      pressAccessibilityLabel={pressLabel}
     />
   );
 }

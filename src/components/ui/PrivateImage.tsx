@@ -11,7 +11,7 @@ import { Image, type ImageErrorEventData } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 
 import { cn } from "@/lib/cn";
-import { getStorageErrorInfo } from "@/lib/privateImage";
+import { getShortImageErrorReason, getStorageErrorInfo } from "@/lib/privateImage";
 import {
   getCachedAvatarSignedUrl,
   getCachedVaultSignedUrl,
@@ -28,8 +28,17 @@ export type PrivateImageProps = {
   expiresIn?: number;
   contentFit?: "cover" | "contain";
   accessibilityLabel: string;
-  /** Compact tile (tiny thumbnails): retry pill only, no error copy. */
+  /** Compact tile (tiny thumbnails): retry pill + short reason caption. */
   compact?: boolean;
+  /**
+   * Optional tile press (e.g. open a viewer / expand a scan). While loading or
+   * ready the tile itself becomes the single pressable control; in the error
+   * state only the Retry pill is pressable, so a Retry button is never nested
+   * inside another pressable (v1.5.3 web nested-button fix).
+   */
+  onPress?: () => void;
+  /** Accessibility label for the pressable tile (defaults to accessibilityLabel). */
+  pressAccessibilityLabel?: string;
   className?: string;
   style?: StyleProp<ViewStyle>;
   /** Called with a short reason when the link or the image fails. */
@@ -50,6 +59,8 @@ export function PrivateImage({
   contentFit = "cover",
   accessibilityLabel,
   compact = false,
+  onPress,
+  pressAccessibilityLabel,
   className,
   style,
   onLoadError,
@@ -79,10 +90,11 @@ export function PrivateImage({
       .catch((error: unknown) => {
         if (!active) return;
         const info = getStorageErrorInfo(error, "Could not create a secure link for this photo.");
+        const shortReason = getShortImageErrorReason(info.message);
         setUri(null);
         setStatus("error");
-        setReason(info.message);
-        onLoadError?.(info.message);
+        setReason(shortReason);
+        onLoadError?.(shortReason);
       });
 
     return () => {
@@ -94,7 +106,9 @@ export function PrivateImage({
     // The cached signed URL cannot be trusted after a failed load: drop it so
     // Retry (or the next mount) signs a brand-new one.
     invalidateSignedUrl(storagePath);
-    const message = event.error?.trim() || "The image could not be loaded.";
+    const message = getShortImageErrorReason(
+      event.error?.trim() || "The image could not be loaded.",
+    );
     setStatus("error");
     setReason(message);
     onLoadError?.(message);
@@ -105,6 +119,74 @@ export function PrivateImage({
     setAttempt((current) => current + 1);
   };
 
+  const errorContent = compact ? (
+    <View className="items-center px-1">
+      <Pressable
+        onPress={handleRetry}
+        accessibilityRole="button"
+        accessibilityLabel={`Retry loading ${accessibilityLabel}`}
+        hitSlop={6}
+        className="items-center justify-center rounded-full border border-primary bg-surface px-2.5 py-1 active:opacity-80"
+      >
+        <Text className="font-inter-semibold text-[10px] text-primary">Retry</Text>
+      </Pressable>
+      {reason ? (
+        <Text
+          numberOfLines={2}
+          className="mt-0.5 text-center font-inter-regular text-[9px] leading-[11px] text-text-secondary"
+        >
+          {reason}
+        </Text>
+      ) : null}
+    </View>
+  ) : (
+    <View className="items-center px-2">
+      <Ionicons name="alert-circle-outline" size={20} color={hearthTokens.colors.textSecondary} />
+      <Text className="mt-1 text-center font-inter-medium text-xs text-text-primary">
+        Couldn&apos;t load this photo
+      </Text>
+      {reason ? (
+        <Text
+          numberOfLines={2}
+          className="mt-0.5 text-center font-inter-regular text-[10px] text-text-secondary"
+        >
+          {reason}
+        </Text>
+      ) : null}
+      <Pressable
+        onPress={handleRetry}
+        accessibilityRole="button"
+        accessibilityLabel={`Retry loading ${accessibilityLabel}`}
+        hitSlop={6}
+        className="mt-2 rounded-full border border-primary bg-surface px-3 py-1 active:opacity-80"
+      >
+        <Text className="font-inter-semibold text-xs text-primary">Retry</Text>
+      </Pressable>
+    </View>
+  );
+
+  const content =
+    status === "error" ? (
+      errorContent
+    ) : status === "ready" && uri ? (
+      <Image
+        key={`${uri}:${attempt}`}
+        source={{ uri }}
+        style={{ width: "100%", height: "100%" }}
+        contentFit={contentFit}
+        cachePolicy="memory-disk"
+        transition={120}
+        accessibilityLabel={accessibilityLabel}
+        onError={handleImageError}
+      />
+    ) : (
+      <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+    );
+
+  // Only one pressable per tile: Retry alone in the error state, the tile
+  // itself while loading/ready — never a Retry button inside another Pressable.
+  const tilePressable = Boolean(onPress) && status !== "error";
+
   return (
     <View
       className={cn(
@@ -113,59 +195,17 @@ export function PrivateImage({
       )}
       style={style}
     >
-      {status === "ready" && uri ? (
-        <Image
-          key={`${uri}:${attempt}`}
-          source={{ uri }}
-          style={{ width: "100%", height: "100%" }}
-          contentFit={contentFit}
-          cachePolicy="memory-disk"
-          transition={120}
-          accessibilityLabel={accessibilityLabel}
-          onError={handleImageError}
-        />
-      ) : status === "error" ? (
-        compact ? (
-          <Pressable
-            onPress={handleRetry}
-            accessibilityRole="button"
-            accessibilityLabel={`Retry loading ${accessibilityLabel}`}
-            hitSlop={6}
-            className="items-center justify-center rounded-full border border-primary bg-surface px-2.5 py-1 active:opacity-80"
-          >
-            <Text className="font-inter-semibold text-[10px] text-primary">Retry</Text>
-          </Pressable>
-        ) : (
-          <View className="items-center px-2">
-            <Ionicons
-              name="alert-circle-outline"
-              size={20}
-              color={hearthTokens.colors.textSecondary}
-            />
-            <Text className="mt-1 text-center font-inter-medium text-xs text-text-primary">
-              Couldn&apos;t load this photo
-            </Text>
-            {reason ? (
-              <Text
-                numberOfLines={2}
-                className="mt-0.5 text-center font-inter-regular text-[10px] text-text-secondary"
-              >
-                {reason}
-              </Text>
-            ) : null}
-            <Pressable
-              onPress={handleRetry}
-              accessibilityRole="button"
-              accessibilityLabel={`Retry loading ${accessibilityLabel}`}
-              hitSlop={6}
-              className="mt-2 rounded-full border border-primary bg-surface px-3 py-1 active:opacity-80"
-            >
-              <Text className="font-inter-semibold text-xs text-primary">Retry</Text>
-            </Pressable>
-          </View>
-        )
+      {tilePressable ? (
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={pressAccessibilityLabel ?? accessibilityLabel}
+          className="h-full w-full items-center justify-center active:opacity-80"
+        >
+          {content}
+        </Pressable>
       ) : (
-        <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+        content
       )}
     </View>
   );

@@ -96,6 +96,7 @@ export default function ProfileScreen() {
   const [transportError, setTransportError] = useState<string | null>(null);
   const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
   const [avatarLoadError, setAvatarLoadError] = useState(false);
+  const [avatarErrorReason, setAvatarErrorReason] = useState<string | null>(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const signedIn = user !== null;
@@ -240,6 +241,7 @@ export default function ProfileScreen() {
   // Retry after an avatar load error: drop the cached link and re-resolve.
   const handleRetryAvatar = () => {
     setAvatarLoadError(false);
+    setAvatarErrorReason(null);
     if (profile?.avatar_url) invalidateSignedUrl(profile.avatar_url);
     setAvatarRefreshKey((key) => key + 1);
   };
@@ -292,6 +294,7 @@ export default function ProfileScreen() {
         setAvatarFile(null);
         setAvatarRemoved(false);
         setAvatarLoadError(false);
+        setAvatarErrorReason(null);
         setAvatarRefreshKey((key) => key + 1);
       }
       setDraft(buildProfileDraft(updated, fallbackEmail));
@@ -372,23 +375,37 @@ export default function ProfileScreen() {
                   email={draft.email || fallbackEmail}
                   size={92}
                   refreshKey={avatarRefreshKey}
-                  onLoadError={() => setAvatarLoadError(true)}
-                  onRetry={() => setAvatarLoadError(false)}
+                  showErrorReason={false}
+                  onLoadError={(message) => {
+                    setAvatarLoadError(true);
+                    setAvatarErrorReason(message?.trim() || null);
+                  }}
+                  onRetry={() => {
+                    setAvatarLoadError(false);
+                    setAvatarErrorReason(null);
+                  }}
                 />
                 {avatarLoadError && avatarPath && !avatarFile ? (
-                  <View className="mt-2 flex-row items-center">
-                    <Text className="font-inter-regular text-xs text-text-secondary">
-                      Couldn&apos;t load your photo - showing initials.
-                    </Text>
-                    <Pressable
-                      onPress={handleRetryAvatar}
-                      accessibilityRole="button"
-                      accessibilityLabel="Retry loading profile photo"
-                      hitSlop={8}
-                      className="ml-2 rounded-full border border-primary bg-surface px-2.5 py-1 active:opacity-80"
-                    >
-                      <Text className="font-inter-semibold text-[11px] text-primary">Retry</Text>
-                    </Pressable>
+                  <View className="mt-2 items-center">
+                    <View className="flex-row items-center">
+                      <Text className="font-inter-regular text-xs text-text-secondary">
+                        Couldn&apos;t load your photo - showing initials.
+                      </Text>
+                      <Pressable
+                        onPress={handleRetryAvatar}
+                        accessibilityRole="button"
+                        accessibilityLabel="Retry loading profile photo"
+                        hitSlop={8}
+                        className="ml-2 rounded-full border border-primary bg-surface px-2.5 py-1 active:opacity-80"
+                      >
+                        <Text className="font-inter-semibold text-[11px] text-primary">Retry</Text>
+                      </Pressable>
+                    </View>
+                    {avatarErrorReason ? (
+                      <Text className="mt-0.5 text-center font-inter-regular text-[10px] text-text-secondary">
+                        {avatarErrorReason}
+                      </Text>
+                    ) : null}
                   </View>
                 ) : null}
                 <View className="mt-3 flex-row gap-2">

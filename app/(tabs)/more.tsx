@@ -59,7 +59,8 @@ type MoreSection = {
  * trailing counts and subtle status dots instead of loud badges. Vehicles only
  * appears when the profile owns transport (v1.3.1); Pet Care lives inside
  * Safety & ICE Card (gated by `home_profile.has_pets`). The header keeps the
- * sign-out icon + confirm modal (left) and the Settings gear (right).
+ * Settings gear (right); Sign out is the last row of the App card (v1.5.3,
+ * hidden while signed out) with its confirm modal.
  */
 export default function MoreScreen() {
   const { consumables } = useConsumables();
@@ -240,7 +241,7 @@ export default function MoreScreen() {
 
   return (
     <View className="flex-1 bg-canvas">
-      <ScreenHeader title="More" left={<MoreSignOutButton />} right={<SettingsGearButton />} />
+      <ScreenHeader title="More" right={<SettingsGearButton />} />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
@@ -288,6 +289,9 @@ export default function MoreScreen() {
                   }
                 />
               ))}
+              {section.key === "app" ? (
+                <MoreSignOutButton divider={section.links.length > 0} />
+              ) : null}
             </GroupedCard>
           </View>
         ))}

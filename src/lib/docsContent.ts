@@ -61,7 +61,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "more",
         title: "More",
         icon: "ellipsis-horizontal-circle-outline",
-        body: "Everything else, grouped into Work & Supplies, Home & Care, Records & People, and App: Supplies, Maintenance, Lease & Condition Log, Vehicles, Safety & ICE Card, Notes, Vault, ID Cards, Contacts, Settings, Profile, Docs & Help, and Feedback.",
+        body: "Everything else, grouped into Work & Supplies, Home & Care, Records & People, and App: Supplies, Maintenance, Lease & Condition Log, Vehicles, Safety & ICE Card, Notes, Vault, ID Cards, Contacts, Settings, Profile, Docs & Help, and Feedback - with Sign out at the bottom of the App section.",
       },
     ],
   },

@@ -134,3 +134,26 @@ export function getImageExtensionForMime(mimeType: string | null | undefined): s
   const normalized = (mimeType ?? "").trim().toLowerCase();
   return IMAGE_EXTENSION_BY_MIME[normalized] ?? "jpg";
 }
+
+const MAX_SHORT_IMAGE_REASON_LENGTH = 60;
+const DEFAULT_SHORT_IMAGE_REASON = "Couldn't load this photo.";
+
+/**
+ * Short, display-safe reason for a failed private image (v1.5.3).
+ * `expo-image` reports decode failures as "Failed to load image from url:
+ * https://…?token=…"; compact tiles and ProfileAvatar show a short caption
+ * instead of a signed URL, and storage errors ("Object not found (HTTP 404)")
+ * pass through (clipped). Pure — safe to run with Node.
+ */
+export function getShortImageErrorReason(message: string | null | undefined): string {
+  const raw = (message ?? "").replace(/\s+/g, " ").trim();
+  if (raw.length === 0) return DEFAULT_SHORT_IMAGE_REASON;
+  if (/^failed to load image/i.test(raw) || /^https?:\/\//i.test(raw)) {
+    return "The image couldn't be decoded.";
+  }
+  const withoutUrls = raw.replace(/https?:\/\/\S+/gi, "").replace(/\s+/g, " ").trim();
+  if (withoutUrls.length === 0) return DEFAULT_SHORT_IMAGE_REASON;
+  return withoutUrls.length > MAX_SHORT_IMAGE_REASON_LENGTH
+    ? `${withoutUrls.slice(0, MAX_SHORT_IMAGE_REASON_LENGTH - 1).trimEnd()}…`
+    : withoutUrls;
+}

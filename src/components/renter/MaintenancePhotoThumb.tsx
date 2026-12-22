@@ -14,8 +14,11 @@ export type MaintenancePhotoThumbProps = {
 
 /**
  * Signed-URL thumbnail for a private maintenance photo (v1.5 UI 3, v1.5.2
- * retry state): resolves through the shared in-memory signed-URL cache, renders
- * with `expo-image` through `PrivateImage`, and never uses public URLs.
+ * retry state, v1.5.3 single pressable): resolves through the shared in-memory
+ * signed-URL cache, renders with `expo-image` through `PrivateImage`, and never
+ * uses public URLs. `onPress` is handed to `PrivateImage` (the tile is the only
+ * pressable while loaded; Retry is the only pressable on error) so a Retry
+ * button is never nested inside another Pressable.
  */
 export function MaintenancePhotoThumb({
   photoPath,
@@ -24,29 +27,16 @@ export function MaintenancePhotoThumb({
   onRemove,
   accessibilityLabel = "Maintenance photo",
 }: MaintenancePhotoThumbProps) {
-  const body = (
-    <PrivateImage
-      storagePath={photoPath}
-      accessibilityLabel={accessibilityLabel}
-      style={{ width: size, height: size }}
-      compact
-    />
-  );
-
   return (
     <View style={{ width: size, height: size }}>
-      {onPress ? (
-        <Pressable
-          onPress={onPress}
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
-          className="active:opacity-80"
-        >
-          {body}
-        </Pressable>
-      ) : (
-        body
-      )}
+      <PrivateImage
+        storagePath={photoPath}
+        accessibilityLabel={accessibilityLabel}
+        style={{ width: size, height: size }}
+        compact
+        onPress={onPress}
+        pressAccessibilityLabel={accessibilityLabel}
+      />
       {onRemove ? (
         <Pressable
           onPress={onRemove}

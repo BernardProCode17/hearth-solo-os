@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { Image, type ImageErrorEventData } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 
-import { getStorageErrorInfo } from "@/lib/privateImage";
+import { getShortImageErrorReason, getStorageErrorInfo } from "@/lib/privateImage";
 import { getProfileInitials, isExternalAvatarUrl } from "@/lib/profileRules";
 import { getCachedAvatarSignedUrl, invalidateSignedUrl } from "@/lib/signedUrlCache";
 import { hearthTokens } from "@/theme/tokens";
@@ -22,6 +22,12 @@ export type ProfileAvatarProps = {
   onLoadError?: (message?: string) => void;
   /** Optional retry hook: a small retry control appears over the initials after a failure. */
   onRetry?: () => void;
+  /**
+   * Show the short error reason as a caption under the circle after a failure
+   * (v1.5.3, default true). Screens with their own inline error row (Profile)
+   * pass false and render the reason there instead.
+   */
+  showErrorReason?: boolean;
 };
 
 interface ResolvedAvatar {
@@ -46,15 +52,18 @@ export function ProfileAvatar({
   refreshKey = 0,
   onLoadError,
   onRetry,
+  showErrorReason = true,
 }: ProfileAvatarProps) {
   const [resolved, setResolved] = useState<ResolvedAvatar | null>(null);
   const [failedPath, setFailedPath] = useState<string | null>(null);
+  const [reason, setReason] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const path = avatarPath?.trim() ?? "";
 
   useEffect(() => {
     let active = true;
     setFailedPath(null);
+    setReason(null);
 
     if (path.length === 0) {
       setResolved(null);
@@ -80,7 +89,9 @@ export function ProfileAvatar({
         setResolved((current) => (current && current.path === path ? current : null));
         setFailedPath(path);
         const info = getStorageErrorInfo(error, "Could not load your photo.");
-        onLoadError?.(info.message);
+        const shortReason = getShortImageErrorReason(info.message);
+        setReason(shortReason);
+        onLoadError?.(shortReason);
       });
 
     return () => {
@@ -92,10 +103,12 @@ export function ProfileAvatar({
   const baseUri = previewUri ?? resolvedUri;
   const isRemoteAvatar = typeof baseUri === "string" && /^https?:\/\//i.test(baseUri);
   const failed = path.length > 0 && failedPath === path && !previewUri;
+  const caption = failed && !baseUri && showErrorReason ? reason : null;
 
   const handleRetry = () => {
     if (path.length > 0 && !isExternalAvatarUrl(path)) invalidateSignedUrl(path);
     setFailedPath(null);
+    setReason(null);
     setAttempt((current) => current + 1);
     onRetry?.();
   };
@@ -103,52 +116,67 @@ export function ProfileAvatar({
   const handleImageError = (event: ImageErrorEventData) => {
     if (path.length > 0 && !isExternalAvatarUrl(path)) invalidateSignedUrl(path);
     setFailedPath(path);
-    onLoadError?.(event.error?.trim() || "Could not load your photo.");
+    const message = getShortImageErrorReason(event.error?.trim() || "Could not load your photo.");
+    setReason(message);
+    onLoadError?.(message);
   };
 
   const retrySize = Math.max(20, Math.round(size * 0.36));
 
   return (
-    <View
-      className="items-center justify-center overflow-hidden rounded-full border border-border bg-primary-soft"
-      style={{ width: size, height: size }}
-      accessibilityLabel="Profile photo"
-    >
-      {baseUri ? (
-        <Image
-          key={`${baseUri}:${String(refreshKey)}:${attempt}`}
-          source={{ uri: baseUri }}
-          style={{ width: size, height: size }}
-          contentFit="cover"
-          cachePolicy={isRemoteAvatar ? "memory-disk" : "none"}
-          transition={120}
-          accessibilityLabel="Profile photo"
-          onError={handleImageError}
-          onLoad={() => setFailedPath(null)}
-        />
-      ) : (
-        <Text
-          className="font-inter-semibold text-primary"
-          style={{ fontSize: Math.max(12, Math.round(size * 0.36)) }}
-        >
-          {getProfileInitials(name, email)}
-        </Text>
-      )}
-      {failed && !baseUri && onRetry ? (
-        <Pressable
-          onPress={handleRetry}
-          accessibilityRole="button"
-          accessibilityLabel="Retry loading profile photo"
-          hitSlop={8}
-          className="absolute items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
-          style={{ right: 0, bottom: 0, width: retrySize, height: retrySize }}
-        >
-          <Ionicons
-            name="refresh"
-            size={Math.max(10, Math.round(retrySize * 0.55))}
-            color={hearthTokens.colors.primary}
+    <View className="items-center">
+      <View
+        className="items-center justify-center overflow-hidden rounded-full border border-border bg-primary-soft"
+        style={{ width: size, height: size }}
+        accessibilityLabel="Profile photo"
+      >
+        {baseUri ? (
+          <Image
+            key={`${baseUri}:${String(refreshKey)}:${attempt}`}
+            source={{ uri: baseUri }}
+            style={{ width: size, height: size }}
+            contentFit="cover"
+            cachePolicy={isRemoteAvatar ? "memory-disk" : "none"}
+            transition={120}
+            accessibilityLabel="Profile photo"
+            onError={handleImageError}
+            onLoad={() => {
+              setFailedPath(null);
+              setReason(null);
+            }}
           />
-        </Pressable>
+        ) : (
+          <Text
+            className="font-inter-semibold text-primary"
+            style={{ fontSize: Math.max(12, Math.round(size * 0.36)) }}
+          >
+            {getProfileInitials(name, email)}
+          </Text>
+        )}
+        {failed && !baseUri && onRetry ? (
+          <Pressable
+            onPress={handleRetry}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading profile photo"
+            hitSlop={8}
+            className="absolute items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
+            style={{ right: 0, bottom: 0, width: retrySize, height: retrySize }}
+          >
+            <Ionicons
+              name="refresh"
+              size={Math.max(10, Math.round(retrySize * 0.55))}
+              color={hearthTokens.colors.primary}
+            />
+          </Pressable>
+        ) : null}
+      </View>
+      {caption ? (
+        <Text
+          numberOfLines={2}
+          className="mt-1 max-w-[150px] text-center font-inter-regular text-[10px] leading-[12px] text-text-secondary"
+        >
+          {caption}
+        </Text>
       ) : null}
     </View>
   );

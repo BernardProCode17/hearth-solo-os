@@ -30,7 +30,8 @@ export const hearthTokens = {
     textSecondary: "#6E6A63",
     // Semantic (subtle dots / calm soft tints)
     success: "#2F6F4E",
-    warning: "#B4690E",
+    // v1.5.3: >= 4.5:1 on warningSoft #F8EFE1 (4.97:1) and white (5.66:1)
+    warning: "#9A560A",
     error: "#B42318",
     successSoft: "#EAF2EE",
     warningSoft: "#F8EFE1",

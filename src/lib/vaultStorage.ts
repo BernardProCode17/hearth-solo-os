@@ -1,9 +1,11 @@
+import { readPickedFileBytes } from "@/lib/localFile";
 import {
   formatStorageErrorForDisplay,
   getStorageErrorInfo,
   normalizeStorageObjectPath,
 } from "@/lib/privateImage";
 import { supabase } from "@/lib/supabase";
+import { getUploadBytesError } from "@/lib/uploadRules";
 import {
   VAULT_MAX_BYTES,
   buildMaintenanceStoragePath,
@@ -51,17 +53,21 @@ export async function uploadVaultFile(
 
   let bytes: ArrayBuffer;
   try {
-    const response = await fetch(file.uri);
-    bytes = await response.arrayBuffer();
+    // v1.5.3: expo-file-system on native, browser fetch with an ok-check on
+    // web — never upload an HTTP error body (the old Android "File not found").
+    bytes = await readPickedFileBytes(file.uri);
   } catch {
     throw new Error("Could not read the selected file. Please try again.");
   }
 
-  if (bytes.byteLength === 0) {
-    throw new Error("The selected file is empty.");
-  }
-  if (bytes.byteLength > VAULT_MAX_BYTES) {
-    throw new Error("Choose a file 20 MB or smaller.");
+  const bytesError = getUploadBytesError(bytes, {
+    maxBytes: VAULT_MAX_BYTES,
+    emptyMessage: "The selected file is empty.",
+    unreadableMessage: "Could not read the selected file. Please try again.",
+    tooLargeMessage: "Choose a file 20 MB or smaller.",
+  });
+  if (bytesError) {
+    throw new Error(bytesError);
   }
 
   const { error } = await supabase.storage

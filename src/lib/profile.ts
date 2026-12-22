@@ -1,3 +1,4 @@
+import { readPickedFileBytes } from "@/lib/localFile";
 import {
   formatStorageErrorForDisplay,
   getStorageErrorInfo,
@@ -6,9 +7,11 @@ import {
 import { supabase } from "@/lib/supabase";
 import {
   AVATAR_BUCKET,
+  AVATAR_MAX_BYTES,
   buildAvatarStoragePath,
   validateAvatarFile,
 } from "@/lib/profileRules";
+import { getUploadBytesError } from "@/lib/uploadRules";
 import type { ProfileRow, ProfileUpdate } from "@/types/contracts";
 
 /**
@@ -74,13 +77,19 @@ export async function uploadAvatar(userId: string, file: AvatarFileInput): Promi
 
   let bytes: ArrayBuffer;
   try {
-    const response = await fetch(file.uri);
-    bytes = await response.arrayBuffer();
+    // v1.5.3: expo-file-system on native, browser fetch with an ok-check on
+    // web — never upload an HTTP error body (the old Android "File not found").
+    bytes = await readPickedFileBytes(file.uri);
   } catch {
     throw new Error("Could not read the selected photo. Please try again.");
   }
-  if (bytes.byteLength === 0) throw new Error("The selected photo is empty.");
-  if (bytes.byteLength > 5 * 1024 * 1024) throw new Error("Choose a photo smaller than 5 MB.");
+  const bytesError = getUploadBytesError(bytes, {
+    maxBytes: AVATAR_MAX_BYTES,
+    emptyMessage: "The selected photo is empty.",
+    unreadableMessage: "Could not read the selected photo. Please try again.",
+    tooLargeMessage: "Choose a photo smaller than 5 MB.",
+  });
+  if (bytesError) throw new Error(bytesError);
 
   const normalizedMime = file.mimeType?.trim().toLowerCase();
   const contentType = normalizedMime === "image/jpg" ? "image/jpeg" : (normalizedMime || "image/jpeg");

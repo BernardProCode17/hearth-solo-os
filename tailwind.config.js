@@ -2,6 +2,11 @@
 module.exports = {
   content: ["./app/**/*.{js,jsx,ts,tsx}", "./src/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
+  // v1.5.3: emits `:root { --css-interop-darkMode: class dark }` on web and
+  // `@cssInterop set darkMode class dark` on native, so react-native-css-interop's
+  // web color-scheme module no longer throws "Cannot manually set color scheme,
+  // as dark mode is type 'media'". No `dark:` utilities are used in the app.
+  darkMode: "class",
   theme: {
     extend: {
       colors: {
@@ -13,7 +18,8 @@ module.exports = {
         primary: "#3B5F4E",
         "primary-soft": "#EBF1EE",
         success: "#2F6F4E",
-        warning: "#B4690E",
+        // v1.5.3: >= 4.5:1 for small text on warning-soft #F8EFE1 (4.97:1) and white (5.66:1)
+        warning: "#9A560A",
         error: "#B42318",
         "success-soft": "#EAF2EE",
         "warning-soft": "#F8EFE1",

@@ -9,11 +9,12 @@ import { cn } from "@/lib/cn";
 import { hearthTokens } from "@/theme/tokens";
 
 /**
- * Small sign-out icon shown on the left side of the More header (v1.4).
- * Tapping it opens a brief in-app confirmation (works on web + native) before
- * calling `signOut()` and routing to `/sign-in`; errors surface inline.
+ * Sign-out row shown at the bottom of the More -> App card (v1.5.3; previously
+ * a small icon in the More header). Tapping it opens a brief in-app
+ * confirmation (works on web + native) before calling `signOut()` and routing
+ * to `/sign-in`; errors surface inline. Hidden while signed out.
  */
-export function MoreSignOutButton() {
+export function MoreSignOutButton({ divider = true }: { divider?: boolean } = {}) {
   const { user, signOut } = useAuth();
   const [visible, setVisible] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -61,10 +62,20 @@ export function MoreSignOutButton() {
         onPress={openConfirm}
         accessibilityRole="button"
         accessibilityLabel="Sign out"
-        hitSlop={8}
-        className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:bg-surface-secondary"
+        className={cn(
+          "flex-row items-center px-4 py-3 active:bg-surface-secondary",
+          divider && "border-t border-border",
+        )}
       >
-        <Ionicons name="log-out-outline" size={18} color={hearthTokens.colors.textSecondary} />
+        <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-error-soft">
+          <Ionicons name="log-out-outline" size={16} color={hearthTokens.colors.error} />
+        </View>
+        <View className="flex-1">
+          <Text className="font-inter-medium text-sm text-error">Sign out</Text>
+          <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+            Sign out of this device
+          </Text>
+        </View>
       </Pressable>
 
       <Modal visible={visible} transparent animationType="fade" onRequestClose={closeConfirm}>

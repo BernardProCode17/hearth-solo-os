@@ -158,40 +158,34 @@ export function IdCardTile({ card, todayIso, onEdit, resetKey = 0 }: IdCardTileP
           <View className="mt-3">
             <View className="flex-row gap-3">
               {hasFront && card.front_photo_path ? (
-                <Pressable
-                  onPress={() => toggleExpanded("front")}
-                  accessibilityRole="button"
-                  accessibilityLabel="Preview front scan"
-                  className="active:opacity-80"
-                >
+                <View>
                   <IdPhotoThumb
                     filePath={card.front_photo_path}
                     sideLabel="front"
                     width={96}
                     height={64}
+                    onPress={() => toggleExpanded("front")}
+                    pressLabel="Preview front scan"
                   />
                   <Text className="mt-1 text-center font-inter-regular text-[10px] text-text-secondary">
                     {expandedSide === "front" ? "Hide front" : "Front"}
                   </Text>
-                </Pressable>
+                </View>
               ) : null}
               {hasBack && card.back_photo_path ? (
-                <Pressable
-                  onPress={() => toggleExpanded("back")}
-                  accessibilityRole="button"
-                  accessibilityLabel="Preview back scan"
-                  className="active:opacity-80"
-                >
+                <View>
                   <IdPhotoThumb
                     filePath={card.back_photo_path}
                     sideLabel="back"
                     width={96}
                     height={64}
+                    onPress={() => toggleExpanded("back")}
+                    pressLabel="Preview back scan"
                   />
                   <Text className="mt-1 text-center font-inter-regular text-[10px] text-text-secondary">
                     {expandedSide === "back" ? "Hide back" : "Back"}
                   </Text>
-                </Pressable>
+                </View>
               ) : null}
             </View>
             {expandedSide === "front" && card.front_photo_path ? (
