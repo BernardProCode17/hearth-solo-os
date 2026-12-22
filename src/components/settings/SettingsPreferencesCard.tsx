@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
-import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormControls";
-import { Badge, Card, InlineError, SegmentedControl } from "@/components/ui";
+import { QuickToggleRow } from "@/components/quick-create/FormControls";
+import { AccordionCard, Badge, InlineError, SegmentedControl, TimeField } from "@/components/ui";
 import { useDigest } from "@/context/DigestContext";
 import { formatDigestScheduleLabel } from "@/lib/digestRules";
 import {
@@ -26,7 +26,11 @@ export type SettingsPreferencesCardProps = {
   onUpdate: (patch: HomePreferencesPatch) => Promise<HomeProfileRow>;
 };
 
-/** Preferences card: quiet hours, daily digest, default energy, CAD, week start. */
+/**
+ * Preferences section (v1.5.1): collapsible AccordionCard wrapping quiet hours
+ * (native/TimeField pickers), daily digest, default energy, CAD, and week
+ * start. Expanded by default so key controls stay easy to find.
+ */
 export function SettingsPreferencesCard({
   homeProfile,
   signedIn,
@@ -54,6 +58,7 @@ export function SettingsPreferencesCard({
   }, [homeProfile?.quiet_hours_start, homeProfile?.quiet_hours_end]);
 
   const disabled = !signedIn || !homeProfile || savingKey !== null || savingQuiet;
+  const quietDisabled = !signedIn || !homeProfile || savingQuiet;
 
   const savePatch = async (key: string, patch: HomePreferencesPatch) => {
     if (disabled) return;
@@ -93,25 +98,25 @@ export function SettingsPreferencesCard({
   };
 
   const digestHelper = !digest.supported
-    ? "Daily digest notifications are available in the mobile app (iOS/Android)."
+    ? "Available in the Hearth mobile app."
     : digest.infoNote && digest.enabled
-      ? "Daily digest is on — preference saved."
+      ? "Daily digest is on - preference saved."
       : !digest.enabled
-        ? "One calm reminder a day, only when tasks or bills need attention. Skips quiet hours."
+        ? "One reminder a day, only when something needs attention."
         : digest.nextDigestAt
           ? `Next reminder: ${formatDigestScheduleLabel(digest.nextDigestAt)}.`
-          : "Nothing needs attention right now — no reminder scheduled.";
+          : "Nothing needs attention right now.";
 
   return (
-    <Card className="mt-4">
-      <View className="flex-row items-center justify-between">
-        <Text className="font-inter-semibold text-base text-text-primary">Preferences</Text>
-        {savingKey ? (
-          <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
-        ) : null}
-      </View>
-
-      <Text className="mt-4 font-inter-semibold text-sm text-text-primary">Quiet hours</Text>
+    <AccordionCard
+      title="Preferences"
+      icon="options-outline"
+      defaultExpanded
+      right={
+        savingKey ? <ActivityIndicator size="small" color={hearthTokens.colors.primary} /> : undefined
+      }
+    >
+      <Text className="mt-3 font-inter-semibold text-sm text-text-primary">Quiet hours</Text>
       <Text className="font-inter-regular text-xs text-text-secondary">
         {getQuietHoursSummary(homeProfile?.quiet_hours_start, homeProfile?.quiet_hours_end)}
       </Text>
@@ -124,26 +129,24 @@ export function SettingsPreferencesCard({
           setQuietNotice(null);
           setQuietError(null);
         }}
-        disabled={!signedIn || !homeProfile || savingQuiet}
+        disabled={quietDisabled}
       />
       {quietEnabled ? (
         <View className="flex-row gap-3">
           <View className="flex-1">
-            <QuickTextField
+            <TimeField
               label="Starts"
               value={quietStart}
-              onChangeText={setQuietStart}
-              placeholder="22:00"
-              autoCapitalize="none"
+              onChange={setQuietStart}
+              disabled={quietDisabled}
             />
           </View>
           <View className="flex-1">
-            <QuickTextField
+            <TimeField
               label="Ends"
               value={quietEnd}
-              onChangeText={setQuietEnd}
-              placeholder="07:00"
-              autoCapitalize="none"
+              onChange={setQuietEnd}
+              disabled={quietDisabled}
             />
           </View>
         </View>
@@ -198,7 +201,7 @@ export function SettingsPreferencesCard({
           className="mt-2"
         />
         <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-          Used as the starting energy level for new tasks.
+          Starting energy for new tasks.
         </Text>
       </View>
 
@@ -212,9 +215,6 @@ export function SettingsPreferencesCard({
           </View>
           <Badge label="Fixed" tone="neutral" />
         </View>
-        <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-          Hearth budgets and expenses are in CAD for v1.
-        </Text>
       </View>
 
       <View className="mt-5 border-t border-border pt-4">
@@ -225,14 +225,11 @@ export function SettingsPreferencesCard({
           onChange={(value) => void savePatch("week_starts_on", { week_starts_on: value })}
           className="mt-2"
         />
-        <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-          Applied to the Plan calendar immediately.
-        </Text>
       </View>
 
       {error ? (
         <InlineError message={error} className="mt-3" onDismiss={() => setError(null)} />
       ) : null}
-    </Card>
+    </AccordionCard>
   );
 }

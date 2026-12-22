@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 
-import { Card, InlineError } from "@/components/ui";
+import { AccordionCard, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { exportAllUserData, getDataExportErrorMessage } from "@/lib/dataExport";
 import { cn } from "@/lib/cn";
@@ -16,19 +16,22 @@ export type SettingsDataSafetyCardProps = {
 const SAFETY_LINKS: { label: string; description: string; href: Href; icon: "shield-checkmark-outline" | "folder-open-outline" }[] = [
   {
     label: "Safety & ICE Card",
-    description: "Medical info, contacts, pet care, and PDF export",
+    description: "Medical info, contacts, pet care, PDF export",
     href: "/safety",
     icon: "shield-checkmark-outline",
   },
   {
     label: "Vault",
-    description: "Private home documents and search",
+    description: "Private home documents",
     href: "/vault",
     icon: "folder-open-outline",
   },
 ];
 
-/** Data & Safety card: JSON export + quick links to Safety/Vault. */
+/**
+ * Data & Safety section (v1.5.1): collapsible AccordionCard (collapsed by
+ * default) with the JSON export plus quick links to Safety & ICE Card / Vault.
+ */
 export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardProps) {
   const { user } = useAuth();
   const [exporting, setExporting] = useState(false);
@@ -61,12 +64,9 @@ export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardP
   };
 
   return (
-    <Card className="mt-4">
-      <Text className="font-inter-semibold text-base text-text-primary">Data & Safety</Text>
-      <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-        Export everything in one JSON file (profile, home setup, tasks, calendar, budget, notes,
-        supplies, document metadata, and ICE card). Vault files and photos are listed as metadata
-        only.
+    <AccordionCard title="Data & Safety" icon="shield-checkmark-outline">
+      <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
+        Everything in one JSON file (Vault files listed as metadata only).
       </Text>
 
       <Pressable
@@ -121,6 +121,6 @@ export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardP
           </Pressable>
         ))}
       </View>
-    </Card>
+    </AccordionCard>
   );
 }

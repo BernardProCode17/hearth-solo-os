@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { router } from "expo-router";
 
-import { Card, InlineError } from "@/components/ui";
+import { AccordionCard, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useBudget } from "@/context/BudgetContext";
 import { useCalendarData } from "@/context/CalendarDataContext";
@@ -20,7 +20,10 @@ import { useWork } from "@/context/WorkContext";
 import { cn } from "@/lib/cn";
 import { hearthTokens } from "@/theme/tokens";
 
-/** Cloud Sync card: signed-in account, manual refresh of every data context. */
+/**
+ * Cloud Sync section (v1.5.1): collapsible AccordionCard (collapsed by default)
+ * showing the signed-in account and a manual refresh of every data context.
+ */
 export function SettingsCloudSyncCard() {
   const { user } = useAuth();
   const { refresh: refreshOnboarding } = useOnboarding();
@@ -75,11 +78,7 @@ export function SettingsCloudSyncCard() {
   };
 
   return (
-    <Card className="mt-4">
-      <Text className="font-inter-semibold text-base text-text-primary">Cloud Sync</Text>
-      <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-        Your data lives in your Supabase account and syncs when you are online.
-      </Text>
+    <AccordionCard title="Cloud Sync" icon="cloud-outline">
       <View className="mt-3">
         <Text className="font-inter-medium text-xs text-text-secondary">Signed in as</Text>
         <Text className="mt-0.5 font-inter-semibold text-sm text-text-primary" numberOfLines={1}>
@@ -106,11 +105,14 @@ export function SettingsCloudSyncCard() {
         <Text className="mt-2 font-inter-medium text-xs text-success">{notice}</Text>
       ) : null}
       {error ? <InlineError message={error} className="mt-2" onDismiss={() => setError(null)} /> : null}
-    </Card>
+    </AccordionCard>
   );
 }
 
-/** Sign Out card with inline two-step confirmation. */
+/**
+ * Sign Out body (v1.5.1): rendered inside the Settings "Account" accordion with
+ * inline two-step confirmation (no outer card of its own).
+ */
 export function SettingsSignOutCard() {
   const { user, signOut } = useAuth();
   const [confirming, setConfirming] = useState(false);
@@ -141,29 +143,23 @@ export function SettingsSignOutCard() {
   };
 
   return (
-    <Card className="mt-4">
-      <Text className="font-inter-semibold text-base text-text-primary">Sign Out</Text>
+    <View className="pt-3">
       {!user ? (
-        <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+        <Text className="font-inter-regular text-xs text-text-secondary">
           You are not signed in.
         </Text>
       ) : !confirming ? (
-        <>
-          <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-            Sign out of your Hearth account on this device. Your data stays safely in the cloud.
-          </Text>
-          <Pressable
-            onPress={() => setConfirming(true)}
-            accessibilityRole="button"
-            accessibilityLabel="Sign out"
-            className="mt-3 items-center justify-center rounded-xl border border-error bg-surface px-4 py-2.5 active:opacity-80"
-          >
-            <Text className="font-inter-semibold text-sm text-error">Sign Out</Text>
-          </Pressable>
-        </>
+        <Pressable
+          onPress={() => setConfirming(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+          className="items-center justify-center rounded-xl border border-error bg-surface px-4 py-2.5 active:opacity-80"
+        >
+          <Text className="font-inter-semibold text-sm text-error">Sign Out</Text>
+        </Pressable>
       ) : (
         <>
-          <Text className="mt-2 font-inter-medium text-sm text-text-primary">
+          <Text className="font-inter-medium text-sm text-text-primary">
             Sign out of Hearth?
           </Text>
           <View className="mt-3 flex-row gap-2">
@@ -196,6 +192,6 @@ export function SettingsSignOutCard() {
         </>
       )}
       {error ? <InlineError message={error} className="mt-2" onDismiss={() => setError(null)} /> : null}
-    </Card>
+    </View>
   );
 }

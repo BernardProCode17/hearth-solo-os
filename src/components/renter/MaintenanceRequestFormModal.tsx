@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -19,6 +21,17 @@ import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
+import {
+  getMaintenanceEmailErrorMessage,
+  sendMaintenanceEmail,
+  type MaintenanceEmailAttachment,
+} from "@/lib/maintenanceEmail";
+import {
+  buildMaintenanceEmail,
+  getMaintenanceEmailStatusNotice,
+  getMaintenanceEmailUnavailableMessage,
+  resolveMaintenanceRecipient,
+} from "@/lib/maintenanceEmailRules";
 import {
   buildMaintenanceDraft,
   MAINTENANCE_CATEGORY_OPTIONS,
@@ -46,6 +59,18 @@ type PickedPhoto = {
   size: number | null;
 };
 
+export type MaintenanceRequestLandlordInfo = {
+  email: string | null;
+  name: string | null;
+  propertyLabel: string | null;
+};
+
+export type MaintenanceRequestSenderInfo = {
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+};
+
 export type MaintenanceRequestFormModalProps = {
   visible: boolean;
   /** Existing request when editing; null to add a new one. */
@@ -54,6 +79,10 @@ export type MaintenanceRequestFormModalProps = {
   onClose: () => void;
   onSubmit: (payload: MaintenancePayload, requestId: string | null) => Promise<void>;
   onDelete?: (request: MaintenanceRequestRow) => Promise<void>;
+  /** Active lease landlord info used to pre-fill the email recipient. */
+  landlord?: MaintenanceRequestLandlordInfo | null;
+  /** Profile details appended to the email signature. */
+  sender?: MaintenanceRequestSenderInfo | null;
 };
 
 /**
@@ -70,6 +99,8 @@ export function MaintenanceRequestFormModal({
   onClose,
   onSubmit,
   onDelete,
+  landlord,
+  sender,
 }: MaintenanceRequestFormModalProps) {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -82,6 +113,8 @@ export function MaintenanceRequestFormModal({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [emailing, setEmailing] = useState(false);
+  const [emailNotice, setEmailNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!visible) return;
@@ -92,6 +125,8 @@ export function MaintenanceRequestFormModal({
     setSaving(false);
     setDeleting(false);
     setConfirmDelete(false);
+    setEmailing(false);
+    setEmailNotice(null);
   }, [visible, request?.id, request?.updated_at, todayIso]);
 
   const update = <K extends keyof MaintenanceDraftInput>(
@@ -100,11 +135,20 @@ export function MaintenanceRequestFormModal({
   ) => {
     setDraft((current) => ({ ...current, [key]: value }));
     setError(null);
+    setEmailNotice(null);
   };
 
   const busy = saving || deleting;
   const keptPaths = draft.photoPaths.filter((path) => !removedPaths.includes(path));
   const totalPhotos = keptPaths.length + pickedPhotos.length;
+
+  // Email readiness mirrors the required-field validation (title + valid dates/cost).
+  const emailValidation = validateMaintenanceDraft({ ...draft, photoPaths: keptPaths }, todayIso);
+  const emailReady = emailValidation.ok;
+  const emailRecipient = resolveMaintenanceRecipient({
+    leaseLandlordEmail: landlord?.email ?? null,
+    landlordContact: draft.landlordContact,
+  });
 
   const handlePickPhotos = async () => {
     if (busy) return;
@@ -214,6 +258,51 @@ export function MaintenanceRequestFormModal({
       );
     } finally {
       setSaving(false);
+    }
+  };
+
+  /**
+   * Hand the request to the device mail client. Reads the current form state
+   * only - the draft, picked photos, and removed paths stay exactly as they
+   * are after the composer opens, sends, or is cancelled (nothing is reset).
+   */
+  const handleSendEmail = async () => {
+    if (busy || emailing) return;
+    const validated = validateMaintenanceDraft({ ...draft, photoPaths: keptPaths }, todayIso);
+    if (!validated.ok) {
+      setError(validated.error);
+      return;
+    }
+    setError(null);
+    setEmailNotice(null);
+    setEmailing(true);
+    try {
+      const payload = validated.payload;
+      const attachments: MaintenanceEmailAttachment[] = [
+        ...keptPaths.map((path) => ({ kind: "vault" as const, path })),
+        ...pickedPhotos.map((photo) => ({ kind: "local" as const, uri: photo.uri })),
+      ];
+      const content = buildMaintenanceEmail(payload, {
+        leaseLandlordEmail: landlord?.email ?? null,
+        landlordContact: draft.landlordContact,
+        propertyLabel: landlord?.propertyLabel ?? null,
+        landlordName: landlord?.name ?? null,
+        senderName: sender?.name ?? null,
+        senderEmail: sender?.email ?? null,
+        senderPhone: sender?.phone ?? null,
+        photoCount: attachments.length,
+      });
+      const result = await sendMaintenanceEmail(content, attachments);
+      if (!result.ok) {
+        Alert.alert("No email app available", getMaintenanceEmailUnavailableMessage());
+        return;
+      }
+      const notice = getMaintenanceEmailStatusNotice(result.status);
+      setEmailNotice(result.warning ? `${notice} ${result.warning}` : notice);
+    } catch (emailError) {
+      setError(getMaintenanceEmailErrorMessage(emailError));
+    } finally {
+      setEmailing(false);
     }
   };
 
@@ -429,6 +518,46 @@ export function MaintenanceRequestFormModal({
               saving={saving}
               onPress={handleSubmit}
             />
+
+            <Pressable
+              onPress={() => void handleSendEmail()}
+              disabled={!emailReady || busy || emailing}
+              accessibilityRole="button"
+              accessibilityLabel="Send request by email"
+              accessibilityHint={
+                emailReady
+                  ? "Opens your mail app with this request filled in"
+                  : "Add a request title first"
+              }
+              accessibilityState={{ disabled: !emailReady || busy || emailing }}
+              className={cn(
+                "mt-3 flex-row items-center justify-center rounded-xl border border-primary bg-surface px-4 py-3 active:opacity-80",
+                (!emailReady || busy || emailing) && "opacity-60",
+              )}
+            >
+              {emailing ? (
+                <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+              ) : (
+                <>
+                  <Ionicons name="mail-outline" size={16} color={hearthTokens.colors.primary} />
+                  <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
+                    Send request by email
+                  </Text>
+                </>
+              )}
+            </Pressable>
+            <Text className="mt-1.5 text-center font-inter-regular text-xs text-text-secondary">
+              {!emailReady
+                ? "Add a request title to email this request."
+                : emailRecipient
+                  ? `To: ${emailRecipient}`
+                  : "No landlord email saved - add a recipient in your mail app."}
+            </Text>
+            {emailNotice ? (
+              <Text className="mt-1.5 text-center font-inter-medium text-xs text-success">
+                {emailNotice}
+              </Text>
+            ) : null}
 
             {request && onDelete ? (
               confirmDelete ? (

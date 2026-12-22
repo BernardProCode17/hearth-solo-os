@@ -6,7 +6,7 @@ import {
   QuickToggleRow,
   type QuickFormProps,
 } from "@/components/quick-create/FormControls";
-import { CalendarDateField, InlineError } from "@/components/ui";
+import { CalendarDateField, InlineError, TimeField } from "@/components/ui";
 import { useCalendarData } from "@/context/CalendarDataContext";
 import { validateEventDraft } from "@/lib/quickCreateRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
@@ -81,19 +81,13 @@ export function EventQuickForm({ onSaved }: QuickFormProps) {
 
       {!allDay ? (
         <>
-          <QuickTextField
-            label="Start time"
-            value={startTime}
-            onChangeText={setStartTime}
-            placeholder="HH:MM (24-hour)"
-            autoCapitalize="none"
-          />
-          <QuickTextField
+          <TimeField label="Start time" value={startTime} onChange={setStartTime} required />
+          <TimeField
             label="End time"
             value={endTime}
-            onChangeText={setEndTime}
-            placeholder="HH:MM (optional)"
-            autoCapitalize="none"
+            onChange={setEndTime}
+            placeholder="Optional"
+            allowClear
           />
         </>
       ) : null}

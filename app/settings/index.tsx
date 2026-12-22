@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 
@@ -11,7 +11,7 @@ import {
 import { SettingsDataSafetyCard } from "@/components/settings/SettingsDataSafetyCard";
 import { SettingsHomeSetupCard } from "@/components/settings/SettingsHomeSetupCard";
 import { SettingsPreferencesCard } from "@/components/settings/SettingsPreferencesCard";
-import { Card, InlineError, ScreenHeader } from "@/components/ui";
+import { AccordionCard, Card, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
@@ -19,9 +19,10 @@ import { goBackOr } from "@/lib/navigation";
 import { hearthTokens } from "@/theme/tokens";
 
 /**
- * Settings (#12). Lives on the root Stack so the bottom tab bar stays hidden,
- * matching Profile. The "< Back" link returns to whichever screen pushed it
- * (Today or More), falling back to Today when deep-linked.
+ * Settings (#12, v1.5.1): every subsection sits in a collapsible AccordionCard
+ * so key controls stay easy to find without endless scrolling. Home Setup and
+ * Preferences start expanded; Data & Safety, Cloud Sync, and Account start
+ * collapsed. Lives on the root Stack so the bottom tab bar stays hidden.
  */
 export default function SettingsScreen() {
   const { user } = useAuth();
@@ -95,9 +96,6 @@ export default function SettingsScreen() {
             <Text className="font-inter-regular text-sm text-text-secondary" numberOfLines={1}>
               {displayEmail}
             </Text>
-            <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-              Profile, photo, and emergency contact
-            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={hearthTokens.colors.textSecondary} />
         </Card>
@@ -107,28 +105,6 @@ export default function SettingsScreen() {
           signedIn={signedIn}
           onUpdate={updateHomeProfile}
         />
-
-        <Card
-          onPress={() =>
-            router.push({ pathname: "/onboarding", params: { replay: "1" } })
-          }
-          accessibilityLabel="Replay onboarding"
-          className="mt-4 flex-row items-center"
-        >
-          <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
-            <Ionicons name="refresh-outline" size={20} color={hearthTokens.colors.primary} />
-          </View>
-          <View className="flex-1">
-            <Text className="font-inter-semibold text-base text-text-primary">
-              Replay onboarding
-            </Text>
-            <Text className="font-inter-regular text-xs text-text-secondary">
-              Walk through Home Setup again to test the flow — your account and data stay as they
-              are.
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color={hearthTokens.colors.textSecondary} />
-        </Card>
 
         <SettingsPreferencesCard
           homeProfile={homeProfile}
@@ -140,7 +116,30 @@ export default function SettingsScreen() {
 
         <SettingsCloudSyncCard />
 
-        <SettingsSignOutCard />
+        <AccordionCard title="Account" icon="person-circle-outline">
+          <Pressable
+            onPress={() => router.push({ pathname: "/onboarding", params: { replay: "1" } })}
+            accessibilityRole="button"
+            accessibilityLabel="Replay onboarding"
+            className="flex-row items-center py-3 active:opacity-70"
+          >
+            <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
+              <Ionicons name="refresh-outline" size={18} color={hearthTokens.colors.primary} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-inter-semibold text-sm text-text-primary">
+                Replay onboarding
+              </Text>
+              <Text className="font-inter-regular text-xs text-text-secondary">
+                Walk through Home Setup again.
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textSecondary} />
+          </Pressable>
+          <View className="border-t border-border">
+            <SettingsSignOutCard />
+          </View>
+        </AccordionCard>
       </ScrollView>
     </View>
   );

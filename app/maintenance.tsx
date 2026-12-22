@@ -24,6 +24,7 @@ import {
   type StatusDotTone,
 } from "@/components/ui";
 import { useRenterCare } from "@/context/RenterCareContext";
+import { useSafety } from "@/context/SafetyContext";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { goBackOr } from "@/lib/navigation";
@@ -33,6 +34,7 @@ import {
   getMaintenanceCategoryLabel,
   getMaintenancePriorityLabel,
   getMaintenanceStatusLabel,
+  selectActiveLease,
   sortMaintenanceRequests,
   type MaintenancePayload,
   type MaintenanceStatusFilter,
@@ -130,6 +132,7 @@ function MaintenancePhotoViewer({
 export default function MaintenanceScreen() {
   const {
     requests,
+    leases,
     loading,
     refreshing,
     error,
@@ -147,6 +150,8 @@ export default function MaintenanceScreen() {
   const [viewerPath, setViewerPath] = useState<string | null>(null);
 
   const todayIso = getLocalTodayIso();
+  const activeLease = selectActiveLease(leases, todayIso);
+  const { profile } = useSafety();
   const counts = useMemo(() => countMaintenanceByStatus(requests), [requests]);
   const visibleRequests = useMemo(
     () => sortMaintenanceRequests(filterMaintenanceRequests(requests, statusFilter)),
@@ -456,6 +461,16 @@ export default function MaintenanceScreen() {
         }}
         onSubmit={handleSubmit}
         onDelete={handleDelete}
+        landlord={{
+          email: activeLease?.landlord_email ?? null,
+          name: activeLease?.landlord_name ?? null,
+          propertyLabel: activeLease?.property_label ?? null,
+        }}
+        sender={{
+          name: profile?.full_name ?? null,
+          email: profile?.email ?? null,
+          phone: profile?.phone ?? null,
+        }}
       />
     </View>
   );

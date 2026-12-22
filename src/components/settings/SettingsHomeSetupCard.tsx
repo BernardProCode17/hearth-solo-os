@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, Text } from "react-native";
 
 import { QuickToggleRow } from "@/components/quick-create/FormControls";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
-import { Card, InlineError } from "@/components/ui";
+import { AccordionCard, InlineError } from "@/components/ui";
 import {
   HOME_TYPE_OPTIONS,
   LAUNDRY_SETUP_OPTIONS,
@@ -18,7 +18,10 @@ export type SettingsHomeSetupCardProps = {
   onUpdate: (patch: HomePreferencesPatch) => Promise<HomeProfileRow>;
 };
 
-/** Home Setup card: home type, laundry setup, and pets toggle (persist immediately). */
+/**
+ * Home Setup section (v1.5.1): collapsible AccordionCard (expanded by default)
+ * for home type, laundry setup, and the pets toggle (each persists immediately).
+ */
 export function SettingsHomeSetupCard({
   homeProfile,
   signedIn,
@@ -46,18 +49,14 @@ export function SettingsHomeSetupCard({
   };
 
   return (
-    <Card className="mt-4">
-      <View className="flex-row items-center justify-between">
-        <Text className="font-inter-semibold text-base text-text-primary">Home Setup</Text>
-        {savingKey ? (
-          <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
-        ) : null}
-      </View>
-      <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-        Starter tasks and supplies were seeded during onboarding; updating these keeps your
-        preferences current without re-seeding.
-      </Text>
-
+    <AccordionCard
+      title="Home Setup"
+      icon="home-outline"
+      defaultExpanded
+      right={
+        savingKey ? <ActivityIndicator size="small" color={hearthTokens.colors.primary} /> : undefined
+      }
+    >
       {homeProfile ? (
         <>
           <OptionChipGroup
@@ -76,7 +75,7 @@ export function SettingsHomeSetupCard({
           />
           <QuickToggleRow
             label="I have pets"
-            description="Shows the Pet care section on your Safety & ICE Card and PDF export."
+            description="Shows Pet care on your Safety & ICE Card."
             value={homeProfile.has_pets}
             onChange={(value) => void savePatch("has_pets", { has_pets: value })}
             disabled={disabled}
@@ -89,11 +88,11 @@ export function SettingsHomeSetupCard({
         </>
       ) : (
         <Text className="mt-3 font-inter-regular text-sm text-text-secondary">
-          {signedIn ? "Loading your home setup…" : "Sign in to edit your home setup."}
+          {signedIn ? "Loading your home setup..." : "Sign in to edit your home setup."}
         </Text>
       )}
 
       {error ? <InlineError message={error} className="mt-3" onDismiss={() => setError(null)} /> : null}
-    </Card>
+    </AccordionCard>
   );
 }

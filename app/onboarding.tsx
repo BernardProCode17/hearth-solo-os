@@ -20,7 +20,7 @@ import {
   QuickToggleRow,
 } from "@/components/quick-create/FormControls";
 import { DropdownField } from "@/components/settings/DropdownField";
-import { EmptyState, ScreenHeader, SelectableCard } from "@/components/ui";
+import { EmptyState, ScreenHeader, SelectableCard, TimeField } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useBudget } from "@/context/BudgetContext";
 import { useDigest } from "@/context/DigestContext";
@@ -636,34 +636,29 @@ export default function OnboardingScreen() {
         {rhythm.quietHoursEnabled ? (
           <View className="flex-row gap-3">
             <View className="flex-1">
-              <QuickTextField
-                label="Start (HH:MM)"
+              <TimeField
+                label="Starts"
                 value={rhythm.quietHoursStart}
-                onChangeText={(value) => updateRhythm("quietHoursStart", value)}
-                placeholder="22:00"
-                autoCapitalize="none"
+                onChange={(value) => updateRhythm("quietHoursStart", value)}
               />
             </View>
             <View className="flex-1">
-              <QuickTextField
-                label="End (HH:MM)"
+              <TimeField
+                label="Ends"
                 value={rhythm.quietHoursEnd}
-                onChangeText={(value) => updateRhythm("quietHoursEnd", value)}
-                placeholder="07:00"
-                autoCapitalize="none"
+                onChange={(value) => updateRhythm("quietHoursEnd", value)}
               />
             </View>
           </View>
         ) : null}
-        <QuickTextField
-          label="Morning reminder time (HH:MM)"
+        <TimeField
+          label="Morning reminder"
           value={rhythm.reminderTime}
-          onChangeText={(value) => updateRhythm("reminderTime", value)}
-          placeholder={DEFAULT_REMINDER_TIME}
-          autoCapitalize="none"
+          onChange={(value) => updateRhythm("reminderTime", value)}
+          hourOnly
+          helperText="Hour only - sets the daily digest reminder on this device."
         />
         <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-          Used for the daily digest reminder on this device — change it anytime in Settings.
         </Text>
       </View>
       <Pressable

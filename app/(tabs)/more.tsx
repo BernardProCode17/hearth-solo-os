@@ -55,7 +55,7 @@ type MoreSection = {
 /**
  * More hub (#11, v1.5 UI 3): grouped white cards separated by hairline
  * dividers — Work & Supplies, Home & Care, Records & People, and App
- * (Settings + Profile at the bottom). Rows are flat `ListRow`s with muted
+ * (Settings, Profile, Docs & Help, and Feedback). Rows are flat `ListRow`s with muted
  * trailing counts and subtle status dots instead of loud badges. Vehicles only
  * appears when the profile owns transport (v1.3.1); Pet Care lives inside
  * Safety & ICE Card (gated by `home_profile.has_pets`). The header keeps the
@@ -89,7 +89,7 @@ export default function MoreScreen() {
     {
       key: "maintenance",
       label: "Maintenance",
-      description: "Repair requests, priority, and key dates",
+      description: "Repair requests",
       href: "/maintenance",
       icon: "construct-outline",
       count: openMaintenanceCount > 0 ? `${openMaintenanceCount} open` : undefined,
@@ -98,7 +98,7 @@ export default function MoreScreen() {
     {
       key: "lease",
       label: "Lease & Condition Log",
-      description: "Countdowns, notice deadline, and move-in/out log",
+      description: "Lease dates & move-out log",
       href: "/lease",
       icon: "home-outline",
       count:
@@ -117,7 +117,7 @@ export default function MoreScreen() {
           {
             key: "vehicles",
             label: "Vehicles",
-            description: "Insurance, registration, and service dates",
+            description: "Insurance & service dates",
             href: "/vehicles" as Href,
             icon: "car-outline" as IoniconName,
             count: dueVehicleCount > 0 ? `${dueVehicleCount} due` : undefined,
@@ -128,7 +128,7 @@ export default function MoreScreen() {
     {
       key: "safety",
       label: "Safety & ICE Card",
-      description: "Medical info, contacts, and pet care",
+      description: "Medical & emergency info",
       href: "/safety",
       icon: "shield-checkmark-outline",
     },
@@ -142,7 +142,7 @@ export default function MoreScreen() {
         {
           key: "work",
           label: "Work & Income",
-          description: "Jobs, shifts, and estimated take-home",
+          description: "Jobs & shifts",
           href: "/work",
           icon: "briefcase-outline",
           count: activeJobCount > 0 ? `${activeJobCount} active` : undefined,
@@ -150,7 +150,7 @@ export default function MoreScreen() {
         {
           key: "supplies",
           label: "Supplies",
-          description: "Restock household consumables",
+          description: "Restock list",
           href: "/supplies",
           icon: "cube-outline",
           count: lowSupplyCount > 0 ? `${lowSupplyCount} low` : undefined,
@@ -170,7 +170,7 @@ export default function MoreScreen() {
         {
           key: "notes",
           label: "Notes",
-          description: "Searchable reference notes",
+          description: "Reference notes",
           href: "/notes",
           icon: "document-text-outline",
           count: notes.length > 0 ? `${notes.length}` : undefined,
@@ -178,7 +178,7 @@ export default function MoreScreen() {
         {
           key: "vault",
           label: "Vault",
-          description: "Home documents in one place",
+          description: "Home documents",
           href: "/vault",
           icon: "folder-open-outline",
           count: documents.length > 0 ? `${documents.length}` : undefined,
@@ -186,7 +186,7 @@ export default function MoreScreen() {
         {
           key: "ids",
           label: "ID Cards",
-          description: "Private wallet for IDs and scans",
+          description: "Private IDs & scans",
           href: "/ids",
           icon: "id-card-outline",
           count: expiringIdCount > 0 ? `${expiringIdCount} expiring` : undefined,
@@ -195,7 +195,7 @@ export default function MoreScreen() {
         {
           key: "contacts",
           label: "Contacts",
-          description: "People, services, and emergency numbers",
+          description: "People & services",
           href: "/contacts",
           icon: "people-outline",
           count: contacts.length > 0 ? `${contacts.length}` : undefined,
@@ -209,16 +209,30 @@ export default function MoreScreen() {
         {
           key: "settings",
           label: "Settings",
-          description: "Home setup, preferences, and data",
+          description: "Home, preferences, data",
           href: "/settings",
           icon: "settings-outline",
         },
         {
           key: "profile",
           label: "Profile",
-          description: "Photo, contact details, and address",
+          description: "Photo & contact details",
           href: "/settings/profile",
           icon: "person-circle-outline",
+        },
+        {
+          key: "docs",
+          label: "Docs & Help",
+          description: "How Hearth works",
+          href: "/docs" as Href,
+          icon: "help-circle-outline",
+        },
+        {
+          key: "feedback",
+          label: "Feedback",
+          description: "Send a note or idea",
+          href: "/feedback" as Href,
+          icon: "chatbubble-ellipses-outline",
         },
       ],
     },

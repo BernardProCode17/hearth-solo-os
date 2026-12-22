@@ -13,10 +13,9 @@ import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
-import { ProfileFeedbackCard } from "@/components/profile/ProfileFeedbackCard";
 import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormControls";
 import { DropdownField } from "@/components/settings/DropdownField";
-import { Card, InlineError, ScreenHeader } from "@/components/ui";
+import { AccordionCard, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
@@ -350,8 +349,12 @@ export default function ProfileScreen() {
           </View>
         ) : (
           <>
-            <Card>
-              <View className="items-center">
+            <AccordionCard
+              title="Photo & contact details"
+              icon="person-circle-outline"
+              defaultExpanded
+            >
+              <View className="items-center pt-3">
                 <ProfileAvatar
                   avatarPath={avatarPath}
                   previewUri={avatarFile?.uri ?? null}
@@ -363,7 +366,7 @@ export default function ProfileScreen() {
                 />
                 {avatarLoadError && avatarPath && !avatarFile ? (
                   <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-                    Couldn&apos;t load your photo — showing initials.
+                    Couldn&apos;t load your photo - showing initials.
                   </Text>
                 ) : null}
                 <View className="mt-3 flex-row gap-2">
@@ -398,40 +401,34 @@ export default function ProfileScreen() {
                 </Text>
               </View>
 
-              <Text className="mt-5 font-inter-semibold text-base text-text-primary">
-                Contact details
-              </Text>
-              <QuickTextField
-                label="Full name"
-                value={draft.fullName}
-                onChangeText={(value) => updateField("fullName", value)}
-                placeholder="Your name"
-                editable={signedIn && !saving}
-              />
-              <QuickTextField
-                label="Email"
-                value={draft.email}
-                onChangeText={(value) => updateField("email", value)}
-                placeholder="you@example.com"
-                autoCapitalize="none"
-                editable={signedIn && !saving}
-              />
-              <QuickTextField
-                label="Phone"
-                value={draft.phone}
-                onChangeText={(value) => updateField("phone", value)}
-                placeholder="(555) 123-4567"
-                keyboardType="phone-pad"
-                editable={signedIn && !saving}
-              />
-            </Card>
+              <View className="mt-4 border-t border-border pt-1">
+                <QuickTextField
+                  label="Full name"
+                  value={draft.fullName}
+                  onChangeText={(value) => updateField("fullName", value)}
+                  placeholder="Your name"
+                  editable={signedIn && !saving}
+                />
+                <QuickTextField
+                  label="Email"
+                  value={draft.email}
+                  onChangeText={(value) => updateField("email", value)}
+                  placeholder="you@example.com"
+                  autoCapitalize="none"
+                  editable={signedIn && !saving}
+                />
+                <QuickTextField
+                  label="Phone"
+                  value={draft.phone}
+                  onChangeText={(value) => updateField("phone", value)}
+                  placeholder="(555) 123-4567"
+                  keyboardType="phone-pad"
+                  editable={signedIn && !saving}
+                />
+              </View>
+            </AccordionCard>
 
-            <Card className="mt-4">
-              <Text className="font-inter-semibold text-base text-text-primary">Address</Text>
-              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                Your province or territory sets the active tax preset automatically — basic
-                groceries stay tax-exempt.
-              </Text>
+            <AccordionCard title="Address" icon="location-outline">
               <QuickTextField
                 label="Street"
                 required
@@ -474,13 +471,10 @@ export default function ProfileScreen() {
                 <Text className="font-inter-medium text-sm text-text-secondary">Country</Text>
                 <Text className="font-inter-semibold text-sm text-text-primary">Canada</Text>
               </View>
-            </Card>
-
-            <Card className="mt-4">
-              <Text className="font-inter-semibold text-base text-text-primary">Tax</Text>
-              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                Detected from your Address — updates Purchases, ExIn, and upcoming Work
-                calculations automatically.
+            </AccordionCard>
+            <AccordionCard title="Tax" icon="receipt-outline">
+              <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
+                Detected from your province - updates Purchases, ExIn, and Work estimates.
               </Text>
               <View className="mt-3 rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
                 <Text className="font-inter-medium text-xs text-text-secondary">
@@ -488,7 +482,7 @@ export default function ProfileScreen() {
                 </Text>
                 <Text className="mt-1 font-inter-semibold text-sm text-text-primary">
                   {taxSummaryText}
-                  {draft.taxInclusive ? " · prices include tax" : ""}
+                  {draft.taxInclusive ? " \u00b7 prices include tax" : ""}
                 </Text>
               </View>
 
@@ -513,7 +507,7 @@ export default function ProfileScreen() {
                     label="Custom tax rate % (optional)"
                     value={draft.customTaxRate}
                     onChangeText={(value) => updateField("customTaxRate", value)}
-                    placeholder="e.g. 12 or 14.975 — blank uses preset"
+                    placeholder="e.g. 12 or 14.975 - blank uses preset"
                     keyboardType="decimal-pad"
                     autoCapitalize="none"
                     editable={signedIn && !saving}
@@ -527,15 +521,11 @@ export default function ProfileScreen() {
                   />
                 </View>
               ) : null}
-            </Card>
+            </AccordionCard>
 
-            <Card className="mt-4">
-              <Text className="font-inter-semibold text-base text-text-primary">
-                Emergency default contact
-              </Text>
-              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                Used on your Safety & ICE Card when the card has no saved emergency contacts.
-                Saving a primary contact on the card updates this default too.
+            <AccordionCard title="Emergency contact" icon="medkit-outline">
+              <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
+                Used when your Safety &amp; ICE Card has no saved emergency contacts.
               </Text>
               <QuickTextField
                 label="Contact name"
@@ -552,49 +542,42 @@ export default function ProfileScreen() {
                 keyboardType="phone-pad"
                 editable={signedIn && !saving}
               />
-            </Card>
+            </AccordionCard>
 
-            <Card className="mt-4">
-              <View className="flex-row items-center justify-between">
-                <Text className="font-inter-semibold text-base text-text-primary">Pet care</Text>
-                {savingPets ? (
+            <AccordionCard
+              title="Pet care"
+              icon="paw-outline"
+              right={
+                savingPets ? (
                   <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
-                ) : null}
-              </View>
-              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                Show a Pet care section on your Safety & ICE Card for feeding, medications, vet
-                contact, and hiding spots.
-              </Text>
+                ) : undefined
+              }
+            >
               <QuickToggleRow
                 label="I have pets"
-                description="Adds pet care notes to your Safety & ICE Card and PDF export."
+                description="Adds pet care notes to your Safety & ICE Card."
                 value={hasPets}
                 onChange={(next) => void handleTogglePets(next)}
                 disabled={savingPets || !user}
               />
-              <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-                {user
-                  ? "You can turn this on anytime — saved pet care notes stay stored if you switch it off."
-                  : "Sign in to change your pet care setting."}
-              </Text>
+              {!user ? (
+                <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+                  Sign in to change your pet care setting.
+                </Text>
+              ) : null}
               {petError ? (
                 <InlineError message={petError} className="mt-3" onDismiss={() => setPetError(null)} />
               ) : null}
-            </Card>
-
-            <Card className="mt-4">
-              <View className="flex-row items-center justify-between">
-                <Text className="font-inter-semibold text-base text-text-primary">
-                  Vehicles &amp; transport
-                </Text>
-                {savingTransport ? (
+            </AccordionCard>
+            <AccordionCard
+              title="Vehicles & transport"
+              icon="car-outline"
+              right={
+                savingTransport ? (
                   <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
-                ) : null}
-              </View>
-              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                Show a Vehicles tracker in More for insurance renewals, registration, and service
-                dates.
-              </Text>
+                ) : undefined
+              }
+            >
               <QuickToggleRow
                 label="I own a vehicle or transport"
                 description="Unlocks the Vehicles row in More."
@@ -641,11 +624,11 @@ export default function ProfileScreen() {
                   </View>
                 </View>
               ) : null}
-              <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-                {user
-                  ? "Turning this on adds Vehicles to More — saved vehicle details stay stored if you switch it off."
-                  : "Sign in to change your transport setting."}
-              </Text>
+              {!user ? (
+                <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+                  Sign in to change your transport setting.
+                </Text>
+              ) : null}
               {transportError ? (
                 <InlineError
                   message={transportError}
@@ -653,7 +636,7 @@ export default function ProfileScreen() {
                   onDismiss={() => setTransportError(null)}
                 />
               ) : null}
-            </Card>
+            </AccordionCard>
 
             <Pressable
               onPress={() => void handleSave()}
@@ -671,15 +654,9 @@ export default function ProfileScreen() {
                 <Text className="font-inter-semibold text-base text-white">Save Changes</Text>
               )}
             </Pressable>
-            <Text className="mt-2 text-center font-inter-regular text-xs text-text-secondary">
-              Profile changes sync to Settings and your Safety & ICE Card.
-            </Text>
-
-            <ProfileFeedbackCard />
           </>
         )}
       </ScrollView>
     </View>
   );
 }
-
