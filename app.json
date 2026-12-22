@@ -2,7 +2,7 @@
   "expo": {
     "name": "Hearth",
     "slug": "hearth-solo-os",
-    "version": "1.5.3",
+    "version": "1.6.0",
     "scheme": "hearth",
     "orientation": "portrait",
     "userInterfaceStyle": "light",

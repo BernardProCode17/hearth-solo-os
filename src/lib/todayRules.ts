@@ -60,6 +60,20 @@ export function getGreetingWithName(
 }
 
 /**
+ * Greeting name (v1.6.0): the onboarding `preferred_name` when set, else the
+ * first token of `full_name`. Returns null when neither is present. Keeps
+ * greetings from ever clobbering the full name used on emails and PDF exports.
+ */
+export function getGreetingName(
+  profile:
+    | { preferred_name?: string | null; full_name?: string | null }
+    | null
+    | undefined,
+): string | null {
+  return getDisplayName(profile?.preferred_name) ?? getDisplayName(profile?.full_name);
+}
+
+/**
  * Compact glance chips for Today: overdue → due today → done today → next bill
  * → low supplies. Zero-count chips are skipped; when nothing is open a single
  * calm "All clear for today" chip is returned.

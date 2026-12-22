@@ -142,7 +142,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "profile",
         title: "Profile",
         icon: "person-circle-outline",
-        body: "Photo, name, contact details, address and province (which sets your tax preset), emergency default contact, pet care, and transport. Sections use the same tap-to-open headers.",
+        body: "Photo, preferred name (what Hearth calls you in greetings - your full name stays on emails and PDF exports), full name, contact details, address and province (which sets your tax preset), emergency default contact, pet care, and transport. Sections use the same tap-to-open headers.",
       },
       {
         key: "feedback",

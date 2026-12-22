@@ -30,24 +30,24 @@ import { cn } from "@/lib/cn";
 import { goBackOr } from "@/lib/navigation";
 import { completeOnboarding, getOnboardingErrorMessage } from "@/lib/onboarding";
 import {
-  DEFAULT_REMINDER_TIME,
   ONBOARDING_TOTAL_STEPS,
   TRANSPORT_TYPE_OPTIONS,
-  buildOnboardingFundsDraft,
   buildOnboardingLocationDraft,
+  buildOnboardingMoneyDraft,
   buildOnboardingRhythmDraft,
   buildOnboardingTransportDraft,
   buildOnboardingYouHomeDraft,
+  buildSkippedOnboardingRhythmPayload,
   getOnboardingTaxPresetLabel,
   isOnboardingReplayParam,
   toggleTransportType,
-  validateOnboardingFundsDraft,
   validateOnboardingLocationDraft,
+  validateOnboardingMoneyDraft,
   validateOnboardingRhythmDraft,
   validateOnboardingTransportDraft,
   validateOnboardingYouHomeDraft,
-  type OnboardingFundsDraft,
   type OnboardingLocationDraft,
+  type OnboardingMoneyDraft,
   type OnboardingProfilePatch,
   type OnboardingRhythmDraft,
   type OnboardingTransportDraft,
@@ -67,6 +67,7 @@ type ChoiceOption<T> = {
 };
 
 type PetSpecies = "Cat" | "Dog" | "Other";
+type FinishTarget = "today" | "work" | "lease";
 
 const TOTAL_STEPS = ONBOARDING_TOTAL_STEPS;
 
@@ -119,21 +120,29 @@ const REGION_OPTIONS = getRegionOptions(DEFAULT_COUNTRY_CODE).map((option) => ({
 const PET_SPECIES: PetSpecies[] = ["Cat", "Dog", "Other"];
 
 /**
- * Onboarding (#1, v1.5 UI 3) — five-step Home Setup:
- * 1) You & Home (first name, home type, laundry) · 2) Location & Auto-Tax
- * (street, unit, city, province → Canada tax preset) · 3) Funds & Work
- * (Current Funds starting balance + optional primary job toggle) ·
- * 4) Pets & Transport (unlocks Pet Care + Vehicles) · 5) Daily Rhythm
- * (quiet hours + morning reminder time → "Enter Today").
- * Writes existing `home_profile` + `profiles` columns only; replay mode
- * (`/onboarding?replay=1`) prefills every step and skips re-seeding.
+ * Onboarding (#1, v1.6.0) — five-step Home Setup:
+ * 1) You (preferred name → `profiles.preferred_name`, province + city → auto-tax,
+ *    home type) · 2) Home, pets & transport (laundry, pets, transport) ·
+ * 3) Money basics (monthly take-home income, Current Funds, ONE recurring bill
+ *    → `budget_bills`) · 4) Rhythm & reminders (morning reminder ON by default +
+ *    quiet hours; the OS permission prompt fires when finishing) · 5) Almost
+ *    done (summary + optional deep-links to Work and Lease, then Enter Today).
+ * Writes existing `home_profile` / `profiles` / `budget_bills` columns plus
+ * `profiles.preferred_name` (migration 017); replay mode (`/onboarding?replay=1`)
+ * prefills every step, skips re-seeding, and never inserts a bill.
  */
 export default function OnboardingScreen() {
   const { user, initializing } = useAuth();
   const { markCompleted, profile: homeProfile } = useOnboarding();
   const { profile: accountProfile, refresh: refreshAccountProfile } = useSafety();
   const { refresh: refreshBudget } = useBudget();
-  const { digestHour, setDigestHour } = useDigest();
+  const {
+    digestHour,
+    enabled: digestEnabled,
+    supported: digestSupported,
+    setDigestHour,
+    setEnabled: setDigestEnabled,
+  } = useDigest();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ replay?: string }>();
   const replayParam = Array.isArray(params.replay) ? params.replay[0] : params.replay;
@@ -146,8 +155,8 @@ export default function OnboardingScreen() {
   const [location, setLocation] = useState<OnboardingLocationDraft>(() =>
     buildOnboardingLocationDraft(isReplay ? accountProfile : null),
   );
-  const [funds, setFunds] = useState<OnboardingFundsDraft>(() =>
-    buildOnboardingFundsDraft(isReplay ? accountProfile : null),
+  const [money, setMoney] = useState<OnboardingMoneyDraft>(() =>
+    buildOnboardingMoneyDraft(isReplay ? accountProfile : null, isReplay ? homeProfile : null),
   );
   const [hasPets, setHasPets] = useState(() =>
     isReplay && homeProfile ? homeProfile.has_pets : false,
@@ -161,10 +170,21 @@ export default function OnboardingScreen() {
     buildOnboardingTransportDraft(isReplay ? accountProfile : null),
   );
   const [rhythm, setRhythm] = useState<OnboardingRhythmDraft>(() =>
-    buildOnboardingRhythmDraft(isReplay ? homeProfile : null, isReplay ? digestHour : null),
+    buildOnboardingRhythmDraft(
+      isReplay ? homeProfile : null,
+      isReplay ? digestHour : null,
+      isReplay ? digestEnabled : true,
+    ),
   );
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const updateMoney = <K extends keyof OnboardingMoneyDraft>(
+    key: K,
+    value: OnboardingMoneyDraft[K],
+  ) => {
+    setMoney((current) => ({ ...current, [key]: value }));
+  };
 
   const updateRhythm = <K extends keyof OnboardingRhythmDraft>(
     key: K,
@@ -225,15 +245,26 @@ export default function OnboardingScreen() {
     setErrorMessage(null);
     setStep((current) => Math.max(1, current - 1));
   };
+  const routeToTarget = (target: FinishTarget) => {
+    if (target === "work") {
+      router.replace({ pathname: "/work", params: { log: "1" } });
+      return;
+    }
+    if (target === "lease") {
+      router.replace("/lease");
+      return;
+    }
+    router.replace("/today");
+  };
 
-  const finishOnboarding = async (skipOptional: boolean) => {
+  const finishOnboarding = async (target: FinishTarget, skipOptional: boolean) => {
     if (submitting) return;
     setErrorMessage(null);
 
     if (!user) {
       // Dev-only guest preview: the production path returns the sign-in state above.
       markCompleted();
-      router.replace("/today");
+      routeToTarget(target);
       return;
     }
 
@@ -247,9 +278,9 @@ export default function OnboardingScreen() {
       setErrorMessage(locationResult.error);
       return;
     }
-    const fundsResult = validateOnboardingFundsDraft(funds);
-    if (!fundsResult.ok) {
-      setErrorMessage(fundsResult.error);
+    const moneyResult = validateOnboardingMoneyDraft(money);
+    if (!moneyResult.ok) {
+      setErrorMessage(moneyResult.error);
       return;
     }
     const transportResult = validateOnboardingTransportDraft(transport);
@@ -259,14 +290,7 @@ export default function OnboardingScreen() {
     }
 
     const rhythmResult = skipOptional
-      ? {
-          ok: true as const,
-          payload: {
-            quiet_hours_start: null,
-            quiet_hours_end: null,
-            reminderHour: Number(DEFAULT_REMINDER_TIME.slice(0, 2)) || 9,
-          },
-        }
+      ? { ok: true as const, payload: buildSkippedOnboardingRhythmPayload(rhythm.reminderTime) }
       : validateOnboardingRhythmDraft(rhythm);
     if (!rhythmResult.ok) {
       setErrorMessage(rhythmResult.error);
@@ -275,11 +299,11 @@ export default function OnboardingScreen() {
 
     const profilePatch: OnboardingProfilePatch = {
       ...locationResult.payload,
-      current_funds: fundsResult.currentFunds,
+      current_funds: moneyResult.payload.currentFunds,
+      preferred_name: youHomeResult.preferredName,
     };
-    if (youHomeResult.firstName.length > 0) {
-      profilePatch.full_name = youHomeResult.firstName;
-    }
+    const reminderHour = rhythmResult.payload.reminderHour;
+    const wantsReminder = rhythmResult.payload.reminderEnabled && digestSupported;
 
     setSubmitting(true);
     try {
@@ -292,27 +316,32 @@ export default function OnboardingScreen() {
           pets: hasPets ? pets : [],
         },
         {
-          default_energy: homeProfile?.default_energy ?? "medium",
-          week_starts_on: homeProfile?.week_starts_on ?? "sunday",
-          monthly_income: homeProfile?.monthly_income ?? 0,
+          monthly_income: moneyResult.payload.monthlyIncome,
           quiet_hours_start: rhythmResult.payload.quiet_hours_start,
           quiet_hours_end: rhythmResult.payload.quiet_hours_end,
         },
-        { seed: !isReplay, transport: transportResult.payload, profilePatch },
+        {
+          seed: !isReplay,
+          transport: transportResult.payload,
+          profilePatch,
+          bill: isReplay ? null : moneyResult.payload.bill,
+        },
       );
-      if (rhythmResult.payload.reminderHour !== digestHour) {
-        await setDigestHour(rhythmResult.payload.reminderHour);
+      if (reminderHour !== digestHour) {
+        await setDigestHour(reminderHour);
+      }
+      if (digestSupported) {
+        // Reminder is ON by default: `setEnabled(true)` asks the OS notification
+        // permission on native (a denial never blocks onboarding). A fresh run
+        // with the toggle off never prompts; replay mirrors the toggle both ways.
+        if (wantsReminder && !digestEnabled) await setDigestEnabled(true);
+        if (!wantsReminder && digestEnabled) await setDigestEnabled(false);
       }
       // Refresh shared profile state so Today shows the new name/avatar/funds.
       void refreshAccountProfile();
       void refreshBudget();
       markCompleted();
-      if (funds.hasPrimaryJob) {
-        // Opens the Job form once (Work opens it for accounts with no jobs yet).
-        router.replace({ pathname: "/work", params: { log: "1" } });
-      } else {
-        router.replace("/today");
-      }
+      routeToTarget(target);
     } catch (error) {
       setErrorMessage(getOnboardingErrorMessage(error));
       setSubmitting(false);
@@ -320,30 +349,59 @@ export default function OnboardingScreen() {
   };
 
   const handleFinish = () => {
-    void finishOnboarding(false);
+    void finishOnboarding("today", false);
   };
 
   const handleSkipOptional = () => {
-    void finishOnboarding(true);
+    void finishOnboarding("today", true);
   };
 
-  const renderYouHomeStep = () => (
+  const handleAddJob = () => {
+    void finishOnboarding("work", false);
+  };
+
+  const handleAddLease = () => {
+    void finishOnboarding("lease", false);
+  };
+  const renderYouStep = () => (
     <View>
-      <Text className="font-inter-semibold text-xl text-text-primary">You &amp; home</Text>
+      <Text className="font-inter-semibold text-xl text-text-primary">You</Text>
       <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
-        A quick hello, then the basics about your place.
+        A quick hello, then the basics about your place and province.
       </Text>
       <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
         <QuickTextField
-          label="First name (optional)"
-          value={youHome.firstName}
-          onChangeText={(value) => setYouHome((current) => ({ ...current, firstName: value }))}
+          label="What should Hearth call you? (optional)"
+          value={youHome.preferredName}
+          onChangeText={(value) => setYouHome((current) => ({ ...current, preferredName: value }))}
           placeholder="e.g. Alex"
           autoCapitalize="words"
         />
         <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-          Used for your greeting on Today. Leave blank to keep your account name.
+          Used in your greeting on Today. Leave blank to use your account name — it never changes
+          the full name on emails and PDF exports.
         </Text>
+        <View className="mt-4">
+          <QuickTextField
+            label="City (optional)"
+            value={location.city}
+            onChangeText={(value) => setLocation((current) => ({ ...current, city: value }))}
+            placeholder="e.g. Vancouver"
+          />
+          <DropdownField
+            label="Province / territory"
+            value={location.regionCode}
+            options={REGION_OPTIONS}
+            onChange={(value) => setLocation((current) => ({ ...current, regionCode: value }))}
+            placeholder="Select a province or territory"
+          />
+          <View className="mt-3 flex-row items-start rounded-xl bg-primary-soft px-3 py-2.5">
+            <Ionicons name="pricetag-outline" size={14} color={hearthTokens.colors.primary} />
+            <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
+              Auto-tax preset: {getOnboardingTaxPresetLabel(location.regionCode)}
+            </Text>
+          </View>
+        </View>
       </View>
 
       <Text className="mt-5 font-inter-medium text-sm text-text-secondary">Home type</Text>
@@ -359,6 +417,14 @@ export default function OnboardingScreen() {
           />
         ))}
       </View>
+    </View>
+  );
+  const renderHomeStep = () => (
+    <View>
+      <Text className="font-inter-semibold text-xl text-text-primary">Home, pets &amp; transport</Text>
+      <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
+        These tailor your starter tasks and unlock Pet Care and Vehicles.
+      </Text>
 
       <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
         <QuickChoiceRow
@@ -368,85 +434,6 @@ export default function OnboardingScreen() {
           onChange={(value) => setYouHome((current) => ({ ...current, laundrySetup: value }))}
         />
       </View>
-    </View>
-  );
-
-  const renderLocationStep = () => (
-    <View>
-      <Text className="font-inter-semibold text-xl text-text-primary">Location &amp; auto-tax</Text>
-      <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
-        Your province sets the tax preset used by Budget → Purchases and ExIn. Everything here is
-        optional.
-      </Text>
-      <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
-        <QuickTextField
-          label="Street address (optional)"
-          value={location.street}
-          onChangeText={(value) => setLocation((current) => ({ ...current, street: value }))}
-          placeholder="e.g. 123 Main St"
-        />
-        <QuickTextField
-          label="Unit / apartment (optional)"
-          value={location.unit}
-          onChangeText={(value) => setLocation((current) => ({ ...current, unit: value }))}
-          placeholder="e.g. Unit 4B"
-        />
-        <QuickTextField
-          label="City (optional)"
-          value={location.city}
-          onChangeText={(value) => setLocation((current) => ({ ...current, city: value }))}
-          placeholder="e.g. Vancouver"
-        />
-        <DropdownField
-          label="Province / territory"
-          value={location.regionCode}
-          options={REGION_OPTIONS}
-          onChange={(value) => setLocation((current) => ({ ...current, regionCode: value }))}
-          placeholder="Select a province or territory"
-        />
-        <View className="mt-3 flex-row items-start rounded-xl bg-primary-soft px-3 py-2.5">
-          <Ionicons name="pricetag-outline" size={14} color={hearthTokens.colors.primary} />
-          <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
-            Auto-tax preset: {getOnboardingTaxPresetLabel(location.regionCode)}
-          </Text>
-        </View>
-      </View>
-    </View>
-  );
-
-  const renderFundsStep = () => (
-    <View>
-      <Text className="font-inter-semibold text-xl text-text-primary">Funds &amp; work</Text>
-      <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
-        Both are optional — you can change either anytime.
-      </Text>
-      <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
-        <QuickTextField
-          label="Current Funds starting balance (CAD)"
-          value={funds.currentFunds}
-          onChangeText={(value) => setFunds((current) => ({ ...current, currentFunds: value }))}
-          placeholder="e.g. 1200 (optional)"
-          keyboardType="decimal-pad"
-        />
-        <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-          The money you have on hand right now — used by Budget → Fund. Leave blank for 0.
-        </Text>
-        <QuickToggleRow
-          label="I have a primary job"
-          description="We'll open Work & Income next so you can add your job and start logging shifts."
-          value={funds.hasPrimaryJob}
-          onChange={(value) => setFunds((current) => ({ ...current, hasPrimaryJob: value }))}
-        />
-      </View>
-    </View>
-  );
-
-  const renderPetsTransportStep = () => (
-    <View>
-      <Text className="font-inter-semibold text-xl text-text-primary">Pets &amp; transport</Text>
-      <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
-        These unlock Pet Care (inside Safety &amp; ICE Card) and Vehicles in More.
-      </Text>
 
       <Text className="mt-5 font-inter-medium text-sm text-text-secondary">Do you have any pets?</Text>
       <View className="mt-2 gap-3">
@@ -475,11 +462,7 @@ export default function OnboardingScreen() {
                   key={`${pet.name}-${pet.species}-${index}`}
                   className="flex-row items-center rounded-2xl border border-border bg-surface px-4 py-3"
                 >
-                  <Ionicons
-                    name="paw-outline"
-                    size={18}
-                    color={hearthTokens.colors.textSecondary}
-                  />
+                  <Ionicons name="paw-outline" size={18} color={hearthTokens.colors.textSecondary} />
                   <Text className="ml-3 flex-1 font-inter-semibold text-base text-text-primary">
                     {pet.name === pet.species ? pet.species : `${pet.name} · ${pet.species}`}
                   </Text>
@@ -553,7 +536,6 @@ export default function OnboardingScreen() {
           </View>
         </View>
       ) : null}
-
       <Text className="mt-5 font-inter-medium text-sm text-text-secondary">
         Do you own a vehicle or transport?
       </Text>
@@ -618,15 +600,101 @@ export default function OnboardingScreen() {
       ) : null}
     </View>
   );
-
-  const renderRhythmStep = () => (
+  const renderMoneyStep = () => (
     <View>
-      <Text className="font-inter-semibold text-xl text-text-primary">Daily rhythm</Text>
+      <Text className="font-inter-semibold text-xl text-text-primary">Money basics</Text>
       <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
-        Optional — quiet hours keep notifications calm overnight, and the morning reminder sets your
-        daily digest time.
+        Optional — you can change any of this later in Budget.
       </Text>
       <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
+        <QuickTextField
+          label="Monthly take-home income (CAD)"
+          value={money.monthlyIncome}
+          onChangeText={(value) => updateMoney("monthlyIncome", value)}
+          placeholder="e.g. 3200 (optional)"
+          keyboardType="decimal-pad"
+        />
+        <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+          Powers Budget Income, Projected Leftover and what&apos;s left this month.
+        </Text>
+        <QuickTextField
+          label="Current Funds starting balance (CAD)"
+          value={money.currentFunds}
+          onChangeText={(value) => updateMoney("currentFunds", value)}
+          placeholder="e.g. 1200 (optional)"
+          keyboardType="decimal-pad"
+        />
+        <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+          The money you have on hand right now — used by Budget → Fund and Today. Leave blank for
+          0.
+        </Text>
+      </View>
+
+      <Text className="mt-5 font-inter-medium text-sm text-text-secondary">
+        Your biggest recurring bill (optional)
+      </Text>
+      <View className="mt-2 rounded-2xl border border-border bg-surface p-4">
+        <QuickTextField
+          label="Bill name"
+          value={money.billName}
+          onChangeText={(value) => updateMoney("billName", value)}
+          placeholder="e.g. Rent"
+        />
+        <QuickTextField
+          label="Amount (CAD)"
+          value={money.billAmount}
+          onChangeText={(value) => updateMoney("billAmount", value)}
+          placeholder="e.g. 1200"
+          keyboardType="decimal-pad"
+        />
+        <QuickTextField
+          label="Due day (1–31)"
+          value={money.billDueDay}
+          onChangeText={(value) => updateMoney("billDueDay", value)}
+          placeholder="e.g. 1"
+          keyboardType="number-pad"
+        />
+        <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+          Adds one monthly bill to Budget and Today&apos;s Up next. Leave all three blank to skip.
+        </Text>
+      </View>
+    </View>
+  );
+  const renderRhythmStep = () => (
+    <View>
+      <Text className="font-inter-semibold text-xl text-text-primary">Rhythm &amp; reminders</Text>
+      <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
+        Optional — you can change these anytime in Settings.
+      </Text>
+
+      <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
+        {digestSupported ? (
+          <>
+            <QuickToggleRow
+              label="Morning reminder"
+              description="We'll ask for notification permission when you finish. Turn it off anytime."
+              value={rhythm.reminderEnabled}
+              onChange={(value) => updateRhythm("reminderEnabled", value)}
+            />
+            <TimeField
+              label="Reminder time"
+              value={rhythm.reminderTime}
+              onChange={(value) => updateRhythm("reminderTime", value)}
+              hourOnly
+              helperText="Hour only — sets the daily digest reminder on this device."
+            />
+          </>
+        ) : (
+          <View className="flex-row items-start rounded-xl bg-primary-soft px-3 py-2.5">
+            <Ionicons name="notifications-outline" size={14} color={hearthTokens.colors.primary} />
+            <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
+              Morning reminders are available in the Hearth mobile app.
+            </Text>
+          </View>
+        )}
+      </View>
+
+      <View className="mt-4 rounded-2xl border border-border bg-surface p-4">
         <QuickToggleRow
           label="Quiet hours"
           description="Keeps the daily digest calm overnight (no notifications)."
@@ -651,21 +719,13 @@ export default function OnboardingScreen() {
             </View>
           </View>
         ) : null}
-        <TimeField
-          label="Morning reminder"
-          value={rhythm.reminderTime}
-          onChange={(value) => updateRhythm("reminderTime", value)}
-          hourOnly
-          helperText="Hour only - sets the daily digest reminder on this device."
-        />
-        <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-        </Text>
       </View>
+
       <Pressable
         onPress={handleSkipOptional}
         disabled={submitting}
         accessibilityRole="button"
-        accessibilityLabel="Skip optional daily rhythm settings"
+        accessibilityLabel="Skip optional rhythm settings"
         className="mt-4 items-center py-2 active:opacity-70"
       >
         <Text className="font-inter-medium text-sm text-text-secondary">
@@ -674,7 +734,125 @@ export default function OnboardingScreen() {
       </Pressable>
     </View>
   );
+  const finishSummaryLines: string[] = (() => {
+    const homeLabel =
+      HOME_TYPE_OPTIONS.find((option) => option.value === youHome.homeType)?.label ?? "Home";
+    const laundryLabel =
+      LAUNDRY_CHOICES.find((option) => option.value === youHome.laundrySetup)?.label ?? "Laundry";
+    const lines: string[] = [];
+    lines.push(
+      youHome.preferredName.trim().length > 0
+        ? `Greeting: ${youHome.preferredName.trim()}`
+        : "Greeting: from your account name",
+    );
+    lines.push(`Home: ${homeLabel} · ${laundryLabel}`);
+    if (hasPets) {
+      lines.push(
+        pets.length > 0 ? `Pets: ${pets.map((pet) => pet.name).join(", ")}` : "Pets: pet care on",
+      );
+    }
+    if (transport.hasTransport) lines.push("Transport: Vehicles unlocked in More");
+    lines.push(
+      money.monthlyIncome.trim().length > 0
+        ? `Monthly income: $${money.monthlyIncome.trim()}`
+        : "Monthly income: add it later in Budget",
+    );
+    lines.push(
+      money.billName.trim().length > 0
+        ? `Recurring bill: ${money.billName.trim()}`
+        : "Recurring bill: none yet",
+    );
+    lines.push(
+      digestSupported && rhythm.reminderEnabled
+        ? `Morning reminder: ${rhythm.reminderTime}`
+        : "Morning reminder: off",
+    );
+    lines.push(
+      rhythm.quietHoursEnabled
+        ? `Quiet hours: ${rhythm.quietHoursStart}–${rhythm.quietHoursEnd}`
+        : "Quiet hours: off",
+    );
+    return lines;
+  })();
 
+  const renderFinishStep = () => (
+    <View>
+      <Text className="font-inter-semibold text-xl text-text-primary">Almost done</Text>
+      <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
+        Here&apos;s what will be ready when you enter Today.
+      </Text>
+
+      <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
+        {finishSummaryLines.map((line, index) => (
+          <View
+            key={`${index}-${line}`}
+            className={index > 0 ? "mt-2 flex-row items-start" : "flex-row items-start"}
+          >
+            <Ionicons
+              name="checkmark-circle-outline"
+              size={15}
+              color={hearthTokens.colors.primary}
+            />
+            <Text className="ml-2 flex-1 font-inter-regular text-xs text-text-primary">{line}</Text>
+          </View>
+        ))}
+      </View>
+
+      {isReplay ? (
+        <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
+          Replay mode only updates Home Setup — starter tasks are not re-seeded and no bill is
+          added.
+        </Text>
+      ) : null}
+
+      <Text className="mt-5 font-inter-semibold text-base text-text-primary">
+        Add a bit more (optional)
+      </Text>
+      <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+        These open right after your setup is saved. You can also add them later in More.
+      </Text>
+
+      <View className="mt-3 gap-3">
+        <Pressable
+          onPress={handleAddJob}
+          disabled={submitting}
+          accessibilityRole="button"
+          accessibilityLabel="Add a job"
+          className="flex-row items-center rounded-2xl border border-border bg-surface px-4 py-3 active:bg-surface-secondary"
+        >
+          <View className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-primary-soft">
+            <Ionicons name="briefcase-outline" size={17} color={hearthTokens.colors.primary} />
+          </View>
+          <View className="flex-1 pr-2">
+            <Text className="font-inter-semibold text-sm text-text-primary">Add a job</Text>
+            <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+              Pay rate, payday and tax — powers Work and Today&apos;s Next Payday.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textSecondary} />
+        </Pressable>
+        <Pressable
+          onPress={handleAddLease}
+          disabled={submitting}
+          accessibilityRole="button"
+          accessibilityLabel="Add your lease"
+          className="flex-row items-center rounded-2xl border border-border bg-surface px-4 py-3 active:bg-surface-secondary"
+        >
+          <View className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-primary-soft">
+            <Ionicons name="key-outline" size={17} color={hearthTokens.colors.primary} />
+          </View>
+          <View className="flex-1 pr-2">
+            <Text className="font-inter-semibold text-sm text-text-primary">Add your lease</Text>
+            <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+              Lease end date and landlord — powers Lease &amp; Condition Log and Today&apos;s
+              countdown.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textSecondary} />
+        </Pressable>
+      </View>
+    </View>
+  );
   return (
     <View className="flex-1 bg-canvas">
       <ScreenHeader
@@ -723,11 +901,11 @@ export default function OnboardingScreen() {
               </Text>
             </View>
           ) : null}
-          {step === 1 ? renderYouHomeStep() : null}
-          {step === 2 ? renderLocationStep() : null}
-          {step === 3 ? renderFundsStep() : null}
-          {step === 4 ? renderPetsTransportStep() : null}
-          {step === 5 ? renderRhythmStep() : null}
+          {step === 1 ? renderYouStep() : null}
+          {step === 2 ? renderHomeStep() : null}
+          {step === 3 ? renderMoneyStep() : null}
+          {step === 4 ? renderRhythmStep() : null}
+          {step === 5 ? renderFinishStep() : null}
         </ScrollView>
 
         <View
@@ -737,9 +915,7 @@ export default function OnboardingScreen() {
           {errorMessage ? (
             <View className="mb-3 flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5">
               <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
-              <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">
-                {errorMessage}
-              </Text>
+              <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">{errorMessage}</Text>
             </View>
           ) : null}
 
@@ -779,4 +955,12 @@ export default function OnboardingScreen() {
     </View>
   );
 }
+
+
+
+
+
+
+
+
 

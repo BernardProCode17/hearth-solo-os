@@ -449,6 +449,17 @@ export default function ProfileScreen() {
                   editable={signedIn && !saving}
                 />
                 <QuickTextField
+                  label="Preferred name (optional)"
+                  value={draft.preferredName}
+                  onChangeText={(value) => updateField("preferredName", value)}
+                  placeholder="e.g. Alex"
+                  editable={signedIn && !saving}
+                />
+                <Text className="mb-2 font-inter-regular text-[11px] text-text-secondary">
+                  Shown in greetings on Today. Leave blank to greet you by your full name. Your full
+                  name stays on emails and PDF exports.
+                </Text>
+                <QuickTextField
                   label="Email"
                   value={draft.email}
                   onChangeText={(value) => updateField("email", value)}

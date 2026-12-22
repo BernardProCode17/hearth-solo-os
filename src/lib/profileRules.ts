@@ -23,6 +23,8 @@ export const ALLOWED_AVATAR_MIME_TYPES = ["image/jpeg", "image/png", "image/webp
 
 export interface ProfileDraftInput {
   fullName: string;
+  /** Greeting name (v1.6.0, `profiles.preferred_name`) — never overwrites fullName. */
+  preferredName: string;
   email: string;
   phone: string;
   /** Required Street address. */
@@ -41,6 +43,7 @@ export interface ProfileDraftInput {
 
 export interface ProfilePayload {
   full_name: string | null;
+  preferred_name: string | null;
   email: string | null;
   phone: string | null;
   address: string | null;
@@ -73,6 +76,10 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
   const email = trimmedOrNull(draft.email);
   if (email && !isLikelyEmail(email)) {
     return { ok: false, error: "Enter a valid email address, or leave it blank." };
+  }
+  const preferredName = trimmedOrNull(draft.preferredName);
+  if (preferredName && preferredName.length > 60) {
+    return { ok: false, error: "Keep your preferred name under 60 characters." };
   }
 
   const emergencyContactName = trimmedOrNull(draft.emergencyContactName);
@@ -107,6 +114,7 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
     ok: true,
     payload: {
       full_name: trimmedOrNull(draft.fullName),
+      preferred_name: preferredName,
       email,
       phone: trimmedOrNull(draft.phone),
       address: street,
@@ -126,6 +134,7 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
 
 export interface ProfileLikeForDraft {
   full_name: string | null;
+  preferred_name?: string | null;
   email: string | null;
   phone: string | null;
   address: string | null;
@@ -146,6 +155,7 @@ export function buildProfileDraft(
 ): ProfileDraftInput {
   return {
     fullName: row?.full_name ?? "",
+    preferredName: row?.preferred_name ?? "",
     email: row?.email ?? fallbackEmail ?? "",
     phone: row?.phone ?? "",
     address: row?.address ?? "",

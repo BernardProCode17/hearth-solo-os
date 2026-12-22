@@ -47,7 +47,7 @@ import {
   selectTodayTasks,
   type EnergyFilter,
 } from "@/lib/taskRules";
-import { getGreetingWithName, getTimeOfDayGreeting } from "@/lib/todayRules";
+import { getGreetingName, getGreetingWithName, getTimeOfDayGreeting } from "@/lib/todayRules";
 import { formatVehicleDaysLabel, getVehicleReminders } from "@/lib/vehicleRules";
 import { getNextPayday, getPaydayCountdownLabel } from "@/lib/workRules";
 import { hearthTokens } from "@/theme/tokens";
@@ -99,11 +99,13 @@ export default function TodayScreen() {
     }, []),
   );
 
-  const greeting = getGreetingWithName(
-    getTimeOfDayGreeting(),
-    safetyProfile?.full_name ?? null,
+  // v1.6.0: greeting prefers profiles.preferred_name (onboarding), then full_name.
+  const greetingName = getGreetingName(safetyProfile);
+  const greeting = getGreetingWithName(getTimeOfDayGreeting(), greetingName);
+  const initials = getProfileInitials(
+    safetyProfile?.full_name ?? safetyProfile?.preferred_name ?? null,
+    user?.email ?? null,
   );
-  const initials = getProfileInitials(safetyProfile?.full_name ?? null, user?.email ?? null);
   const dateMicroLabel = formatLongDate(todayIso).toUpperCase();
 
   // Money Snapshot — identical pure math to Budget -> Fund (no changes).
@@ -247,7 +249,7 @@ export default function TodayScreen() {
         greeting={greeting}
         initials={initials}
         avatarPath={safetyProfile?.avatar_url ?? null}
-        name={safetyProfile?.full_name ?? null}
+        name={greetingName}
         email={user?.email ?? null}
         avatarRefreshKey={avatarRefreshKey}
         onPressAvatar={() => router.push("/settings/profile")}

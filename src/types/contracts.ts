@@ -80,6 +80,8 @@ export interface PetInfo {
 
 export interface ProfileFields {
   full_name: string | null;
+  /** Greeting name from onboarding (migration 017) — never overwrites full_name. */
+  preferred_name: string | null;
   email: string | null;
   phone: string | null;
   address: string | null;

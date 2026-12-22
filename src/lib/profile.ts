@@ -27,6 +27,7 @@ export const AVATAR_SIGNED_URL_EXPIRES_IN = 3600;
 export type ProfileUpdateInput = Pick<
   ProfileUpdate,
   | "full_name"
+  | "preferred_name"
   | "email"
   | "phone"
   | "address"

@@ -1,3 +1,4 @@
+import { createBill, fetchBills } from "@/lib/bills";
 import { supabase } from "@/lib/supabase";
 import {
   buildStarterSeedPlan,
@@ -121,11 +122,35 @@ export interface CompleteOnboardingOptions {
    */
   transport?: OnboardingTransportPayload;
   /**
-   * v1.5 UI 3 — existing `profiles` columns from the five-step wizard
-   * (first name → full_name, address fields, region, current_funds). Written in
-   * the same row-verified `profiles` update as transport.
+   * v1.6.0 — existing `profiles` columns from the five-step wizard
+   * (preferred_name, city_label, region_code, country_code, current_funds).
+   * Written in the same row-verified `profiles` update as transport. Never
+   * writes `full_name` (emails / PDF exports keep the full name).
    */
   profilePatch?: OnboardingProfilePatch;
+  /**
+   * v1.6.0 — optional single recurring bill from the money step, inserted into
+   * `budget_bills` (monthly, unpaid). Skipped when a bill with the same name
+   * (case-insensitive) already exists, so a retried finish never duplicates.
+   */
+  bill?: { name: string; amount: number; due_day: number | null } | null;
+}
+
+/** Insert the onboarding bill once (no duplicate when the same name exists). */
+async function insertOnboardingBill(
+  userId: string,
+  bill: { name: string; amount: number; due_day: number | null },
+): Promise<void> {
+  const target = bill.name.trim().toLowerCase();
+  if (target.length === 0) return;
+  const existing = await fetchBills(userId);
+  if (existing.some((row) => row.name.trim().toLowerCase() === target)) return;
+  await createBill(userId, {
+    name: bill.name,
+    amount: bill.amount,
+    due_day: bill.due_day,
+    recurrence: "monthly",
+  });
 }
 
 /**
@@ -151,8 +176,6 @@ export async function completeOnboarding(
       pets: selection.hasPets ? selection.pets : [],
       ...(preferences
         ? {
-            default_energy: preferences.default_energy,
-            week_starts_on: preferences.week_starts_on,
             monthly_income: preferences.monthly_income,
             quiet_hours_start: preferences.quiet_hours_start,
             quiet_hours_end: preferences.quiet_hours_end,
@@ -172,9 +195,7 @@ export async function completeOnboarding(
   }
   if (options.profilePatch) {
     const patch = options.profilePatch;
-    if (patch.full_name !== undefined) profileUpdate.full_name = patch.full_name;
-    if (patch.address !== undefined) profileUpdate.address = patch.address;
-    if (patch.address_unit !== undefined) profileUpdate.address_unit = patch.address_unit;
+    if (patch.preferred_name !== undefined) profileUpdate.preferred_name = patch.preferred_name;
     if (patch.city_label !== undefined) profileUpdate.city_label = patch.city_label;
     if (patch.region_code !== undefined) profileUpdate.region_code = patch.region_code;
     if (patch.country_code !== undefined) profileUpdate.country_code = patch.country_code;
@@ -193,6 +214,10 @@ export async function completeOnboarding(
     if (!profileUpdated) {
       throw new Error("Your home setup was saved but your profile details could not be saved.");
     }
+  }
+
+  if (options.bill) {
+    await insertOnboardingBill(userId, options.bill);
   }
 
   if (options.seed !== false) {

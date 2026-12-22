@@ -39,7 +39,8 @@ export default function SettingsScreen() {
   );
 
   const signedIn = user !== null;
-  const displayName = profile?.full_name?.trim() || user?.email || "Your profile";
+  const displayName =
+    profile?.full_name?.trim() || profile?.preferred_name?.trim() || user?.email || "Your profile";
   const displayEmail = profile?.email ?? user?.email ?? "Add your contact details";
 
   const handleRefresh = async () => {
@@ -84,7 +85,7 @@ export default function SettingsScreen() {
         >
           <ProfileAvatar
             avatarPath={profile?.avatar_url}
-            name={profile?.full_name}
+            name={profile?.full_name ?? profile?.preferred_name}
             email={displayEmail}
             size={48}
             refreshKey={avatarRefreshKey}
