@@ -3,6 +3,7 @@
     "name": "Hearth",
     "slug": "hearth-solo-os",
     "version": "1.6.0",
+    "icon": "./assets/icon.png",
     "scheme": "hearth",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -12,25 +13,37 @@
     },
     "android": {
       "package": "com.hearth.soloos",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF"
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#3B5F4E"
       }
     },
     "plugins": [
       "expo-router",
       "expo-asset",
       "expo-sharing",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#3B5F4E"
+        }
+      ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow Hearth to choose a profile photo."
+          "photosPermission": "Allow Hearth to choose a profile photo.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F7F5F2"
+          "backgroundColor": "#F7F5F2",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180
         }
       ],
       "@react-native-community/datetimepicker",
