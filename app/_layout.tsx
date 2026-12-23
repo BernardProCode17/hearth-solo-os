@@ -24,6 +24,7 @@ import { IdCardsProvider } from "@/context/IdCardsContext";
 import { NotesProvider } from "@/context/NotesContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
 import { PurchasesProvider } from "@/context/PurchasesContext";
+import { RemindersProvider } from "@/context/RemindersContext";
 import { RenterCareProvider } from "@/context/RenterCareContext";
 import { SafetyProvider } from "@/context/SafetyContext";
 import { TasksProvider } from "@/context/TasksContext";
@@ -65,6 +66,7 @@ export default function RootLayout() {
                       <VehiclesProvider>
                       <RenterCareProvider>
                       <WorkProvider>
+                        <RemindersProvider>
                         <PurchasesProvider>
                         <DigestProvider>
                           <StatusBar style="dark" />
@@ -89,6 +91,7 @@ export default function RootLayout() {
                           </View>
                         </DigestProvider>
                         </PurchasesProvider>
+                        </RemindersProvider>
                       </WorkProvider>
                       </RenterCareProvider>
                       </VehiclesProvider>

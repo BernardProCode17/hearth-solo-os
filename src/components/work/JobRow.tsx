@@ -1,8 +1,11 @@
 import { Pressable, Text, View } from "react-native";
 
 import { StatusDot } from "@/components/ui";
+import { getTodayIso } from "@/lib/calendarPickerRules";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
+import { formatShortDate } from "@/lib/taskRules";
+import { getNextScheduleEntry, parseScheduleEntries } from "@/lib/workRules";
 import { tabularNums } from "@/theme/tokens";
 import type { JobRow as JobRowData } from "@/types/contracts";
 
@@ -32,6 +35,9 @@ export function JobRow({
   onToggleActive,
 }: JobRowProps) {
   const showNet = job.is_active && monthNet !== undefined;
+  const todayIso = getTodayIso();
+  const scheduleEntries = parseScheduleEntries(job.schedule_entries ?? []);
+  const nextEntry = job.is_active ? getNextScheduleEntry(scheduleEntries, todayIso) : null;
 
   return (
     <View className={cn("px-4 py-3", divider && "border-t border-border")}>
@@ -64,6 +70,19 @@ export function JobRow({
           </Text>
         </View>
       </Pressable>
+
+      {nextEntry ? (
+        <Text
+          className="mt-1 font-inter-regular text-xs text-text-secondary"
+          numberOfLines={1}
+        >
+          Next shift · {formatShortDate(nextEntry.date, todayIso)}
+          {nextEntry.start_time
+            ? ` · ${nextEntry.start_time}${nextEntry.end_time ? `–${nextEntry.end_time}` : ""}`
+            : ""}
+          {nextEntry.note ? ` · ${nextEntry.note}` : ""}
+        </Text>
+      ) : null}
 
       <View className="mt-2 flex-row items-center justify-end gap-5">
         <Pressable

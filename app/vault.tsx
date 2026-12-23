@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
 import { DocumentCard } from "@/components/vault/DocumentCard";
@@ -51,6 +51,18 @@ export default function VaultScreen() {
   const displayDocuments = selectDocuments(documents, query);
 
   const clearSearch = () => setQuery("");
+
+  /** v1.7.0: Global Search jumps here with `?q=<title>` (consumed once). */
+  const params = useLocalSearchParams<{ q?: string }>();
+  const qParam = Array.isArray(params.q) ? params.q[0] : params.q;
+  const handledQueryRef = useRef<string | null>(null);
+  useEffect(() => {
+    const q = (qParam ?? "").trim();
+    if (!q || handledQueryRef.current === q) return;
+    handledQueryRef.current = q;
+    router.setParams({ q: "" });
+    setQuery(q);
+  }, [qParam]);
 
   const openAddDocument = () => {
     // Vault is documents-only (v1.6.1): lock the quick-create form to

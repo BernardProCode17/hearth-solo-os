@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { TaskRow } from "@/components/tasks/TaskRow";
@@ -7,6 +7,7 @@ import type {
   CalendarBillItem,
   CalendarEventItem,
   CalendarItem,
+  CalendarReminderItem,
 } from "@/lib/calendarRules";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
@@ -21,6 +22,12 @@ export type CalendarAgendaProps = {
   tasksById: Map<string, TaskRowData>;
   pendingIds: string[];
   onToggleTask: (task: TaskRowData) => void;
+  /** v1.7.0: open the screen that owns a home/work reminder item. */
+  onOpenReminder?: (item: CalendarReminderItem) => void;
+  /** v1.7.0: reminder bell state for a reminder item (null = no bell). */
+  getReminderState?: (item: CalendarReminderItem) => "on" | "off" | null;
+  /** v1.7.0: toggle the device reminder for a reminder item. */
+  onToggleReminder?: (item: CalendarReminderItem) => void;
 };
 
 const BILL_RECURRENCE_LABELS: Record<BillRecurrence, string> = {
@@ -30,10 +37,31 @@ const BILL_RECURRENCE_LABELS: Record<BillRecurrence, string> = {
   yearly: "Yearly",
 };
 
+const REMINDER_META: Record<
+  CalendarReminderItem["type"],
+  { icon: "car-outline" | "home-outline" | "construct-outline" | "card-outline" | "briefcase-outline"; tone: string }
+> = {
+  vehicle: { icon: "car-outline", tone: "text-text-secondary" },
+  lease: { icon: "home-outline", tone: "text-text-secondary" },
+  maintenance: { icon: "construct-outline", tone: "text-error" },
+  id_card: { icon: "card-outline", tone: "text-error" },
+  work: { icon: "briefcase-outline", tone: "text-primary" },
+};
+
+const REMINDER_SOURCE_LABELS: Record<CalendarReminderItem["type"], string> = {
+  vehicle: "Vehicle",
+  lease: "Lease",
+  maintenance: "Maintenance",
+  id_card: "ID card",
+  work: "Work",
+};
+
 /**
- * Selected-day agenda (v1.5 UI 2): one grouped hairline card with flat rows —
- * tasks (shared TaskRow with checkbox + energy dot), events, and bills (subtle
- * status dot + middot meta, right-aligned tabular amount).
+ * Selected-day agenda (v1.5 UI 2, extended in v1.7.0): one grouped hairline
+ * card with flat rows — tasks (shared TaskRow with checkbox + energy dot),
+ * events, bills, and home/work reminders (vehicle, lease, maintenance, ID
+ * expiry, work shifts) that tap through to their screen and carry a reminder
+ * bell.
  */
 export function CalendarAgenda({
   selectedDate,
@@ -42,6 +70,9 @@ export function CalendarAgenda({
   tasksById,
   pendingIds,
   onToggleTask,
+  onOpenReminder,
+  getReminderState,
+  onToggleReminder,
 }: CalendarAgendaProps) {
   const isToday = selectedDate === todayIso;
 
@@ -63,7 +94,7 @@ export function CalendarAgenda({
         <EmptyState
           icon="calendar-clear-outline"
           title="Nothing scheduled"
-          description="No tasks, events, or bills on this day."
+          description="No tasks, events, bills, or home dates on this day."
           className="py-8"
         />
       ) : (
@@ -87,10 +118,100 @@ export function CalendarAgenda({
             if (item.type === "event") {
               return <CalendarEventRow key={item.id} item={item} divider={divider} />;
             }
-            return <CalendarBillRow key={item.id} item={item} divider={divider} />;
+            if (item.type === "bill") {
+              return <CalendarBillRow key={item.id} item={item} divider={divider} />;
+            }
+            return (
+              <CalendarReminderRow
+                key={item.id}
+                item={item}
+                divider={divider}
+                reminderState={getReminderState ? getReminderState(item) : null}
+                onOpen={onOpenReminder ? () => onOpenReminder(item) : undefined}
+                onToggleReminder={onToggleReminder ? () => onToggleReminder(item) : undefined}
+              />
+            );
           })}
         </GroupedCard>
       )}
+    </View>
+  );
+}
+
+function CalendarReminderRow({
+  item,
+  divider,
+  reminderState,
+  onOpen,
+  onToggleReminder,
+}: {
+  item: CalendarReminderItem;
+  divider: boolean;
+  reminderState: "on" | "off" | null;
+  onOpen?: () => void;
+  onToggleReminder?: () => void;
+}) {
+  const meta = REMINDER_META[item.type];
+  const detailParts = [
+    REMINDER_SOURCE_LABELS[item.type],
+    item.label,
+    item.timeLabel,
+    item.detail,
+  ].filter((part): part is string => Boolean(part));
+
+  return (
+    <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
+      <Pressable
+        onPress={onOpen}
+        disabled={!onOpen}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${REMINDER_SOURCE_LABELS[item.type]} ${item.title}`}
+        className="flex-1 flex-row items-center active:opacity-70"
+      >
+        <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-surface-secondary">
+          <Ionicons name={meta.icon} size={15} color={hearthTokens.colors.textSecondary} />
+        </View>
+        <View className="flex-1 pr-2">
+          <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text
+            className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+            numberOfLines={1}
+          >
+            {detailParts.join(" · ")}
+          </Text>
+        </View>
+      </Pressable>
+      {reminderState !== null && onToggleReminder ? (
+        <Pressable
+          onPress={onToggleReminder}
+          accessibilityRole="button"
+          accessibilityLabel={
+            reminderState === "on"
+              ? `Turn off reminder for ${item.title} ${item.label}`
+              : `Remind me about ${item.title} ${item.label}`
+          }
+          accessibilityState={{ selected: reminderState === "on" }}
+          hitSlop={8}
+          className={cn(
+            "h-8 w-8 items-center justify-center rounded-full border active:opacity-80",
+            reminderState === "on"
+              ? "border-primary bg-primary-soft"
+              : "border-border bg-surface",
+          )}
+        >
+          <Ionicons
+            name={reminderState === "on" ? "notifications" : "notifications-outline"}
+            size={16}
+            color={
+              reminderState === "on"
+                ? hearthTokens.colors.primary
+                : hearthTokens.colors.textSecondary
+            }
+          />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

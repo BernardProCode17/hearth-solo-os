@@ -17,12 +17,16 @@ import {
 } from "@/components/quick-create/FormControls";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
+import { SchedulePickerModal } from "@/components/work/SchedulePickerModal";
 import { cn } from "@/lib/cn";
+import { getTodayIso } from "@/lib/calendarPickerRules";
 import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
+import { formatShortDate } from "@/lib/taskRules";
 import {
   buildJobDraft,
   formatIncomeTaxEstimateHint,
   formatPercentValue,
+  formatScheduleEntryTime,
   getDefaultIncomeTaxPct,
   getPayRateLabel,
   JOB_TYPE_OPTIONS,
@@ -57,6 +61,8 @@ export function JobFormModal({
   const [draft, setDraft] = useState<JobDraftInput>(() => buildJobDraft(job, regionCode));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const todayIso = getTodayIso();
 
   useEffect(() => {
     if (!visible) return;
@@ -165,8 +171,70 @@ export function JobFormModal({
               editable={!saving}
             />
 
+            <View className="mt-3">
+              <Text className="font-inter-medium text-sm text-text-secondary">
+                Schedule dates (optional)
+              </Text>
+              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                Pick the days you work from the calendar — they show on the job card and in your
+                Plan Calendar.
+              </Text>
+              <Pressable
+                onPress={() => {
+                  if (saving) return;
+                  setPickerVisible(true);
+                }}
+                disabled={saving}
+                accessibilityRole="button"
+                accessibilityLabel="Pick schedule dates"
+                className={cn(
+                  "mt-2 flex-row items-center justify-center rounded-xl border border-primary bg-surface px-3 py-2.5 active:opacity-80",
+                  saving && "opacity-50",
+                )}
+              >
+                <Ionicons name="calendar-outline" size={16} color={hearthTokens.colors.primary} />
+                <Text className="ml-2 font-inter-semibold text-sm text-primary">
+                  {draft.scheduleEntries.length > 0
+                    ? `Add more dates (${draft.scheduleEntries.length} picked)`
+                    : "Pick dates"}
+                </Text>
+              </Pressable>
+              {draft.scheduleEntries.map((entry) => (
+                <View
+                  key={entry.id}
+                  className="mt-1.5 flex-row items-center justify-between rounded-xl border border-border bg-surface-secondary px-3 py-2"
+                >
+                  <View className="flex-1 pr-2">
+                    <Text className="font-inter-medium text-sm text-text-primary">
+                      {formatShortDate(entry.date, todayIso)} · {formatScheduleEntryTime(entry)}
+                    </Text>
+                    {entry.note ? (
+                      <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+                        {entry.note}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Pressable
+                    onPress={() => {
+                      if (saving) return;
+                      update(
+                        "scheduleEntries",
+                        draft.scheduleEntries.filter((item) => item.id !== entry.id),
+                      );
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove schedule date ${entry.date}`}
+                    hitSlop={8}
+                    className="h-7 w-7 items-center justify-center rounded-full bg-surface active:opacity-70"
+                  >
+                    <Ionicons name="close" size={14} color={hearthTokens.colors.textSecondary} />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+
             <QuickTextField
-              label="Schedule notes (optional)"
+              label="Schedule note (optional)"
               value={draft.scheduleNotes}
               onChangeText={(value) => update("scheduleNotes", value)}
               placeholder="e.g. Mon–Fri, 9–5"
@@ -206,15 +274,6 @@ export function JobFormModal({
               placeholder="Pick your next payday"
               disabled={saving}
               helperText="Hearth advances this date by your pay frequency to show your next payday."
-            />
-
-            <CalendarDateField
-              label="Next scheduled / reminder date (optional)"
-              value={draft.scheduleDate}
-              onChange={(iso) => update("scheduleDate", iso)}
-              placeholder="Pick a schedule or reminder date"
-              disabled={saving}
-              helperText="Shown on the job card, e.g. your next shift or a reminder to log hours."
             />
 
             <Text className="mt-5 font-inter-semibold text-base text-text-primary">
@@ -286,6 +345,14 @@ export function JobFormModal({
             />
           </ScrollView>
         </View>
+
+        <SchedulePickerModal
+          visible={pickerVisible}
+          initialDateIso={draft.scheduleEntries[0]?.date || todayIso}
+          entries={draft.scheduleEntries}
+          onClose={() => setPickerVisible(false)}
+          onApply={(entries) => update("scheduleEntries", entries)}
+        />
       </KeyboardAvoidingView>
     </Modal>
   );

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Linking,
@@ -9,7 +9,9 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { router, useLocalSearchParams } from "expo-router";
 
+import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
 import { ConditionLogFormModal } from "@/components/renter/ConditionLogFormModal";
 import { ConditionPhotoThumb } from "@/components/renter/ConditionPhotoThumb";
 import { LeaseFormModal } from "@/components/renter/LeaseFormModal";
@@ -147,6 +149,24 @@ export default function LeaseScreen() {
     setLogFormVisible(true);
   };
 
+  /** v1.7.0: Quick Create → "For this screen" redirect (`?add=lease|log`). */
+  const params = useLocalSearchParams<{ add?: string; t?: string }>();
+  const addParam = Array.isArray(params.add) ? params.add[0] : params.add;
+  const handledAddRef = useRef<string | null>(null);
+  useEffect(() => {
+    const add = (addParam ?? "").trim().toLowerCase();
+    if (add !== "lease" && add !== "log") return;
+    if (handledAddRef.current === add) return;
+    handledAddRef.current = add;
+    router.setParams({ add: "", t: "" });
+    if (add === "lease") {
+      openAddLease();
+    } else {
+      openAddLog();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [addParam]);
+
   const handleLogSubmit = async (payload: ConditionPayload, logId: string | null) => {
     if (logId) {
       await updateConditionLog(logId, payload);
@@ -224,7 +244,12 @@ export default function LeaseScreen() {
 
   return (
     <View className="flex-1 bg-canvas">
-      <ScreenHeader title="Lease & Condition Log" backLabel="More" onBack={() => goBackOr("/more")} />
+      <ScreenHeader
+        title="Lease & Condition Log"
+        backLabel="More"
+        onBack={() => goBackOr("/more")}
+        right={<QuickCreateHeaderButton />}
+      />
 
       <ScrollView
         className="flex-1"
@@ -259,21 +284,21 @@ export default function LeaseScreen() {
           <Text className="font-inter-semibold text-sm text-text-secondary">
             Lease &amp; key dates
           </Text>
-          <Pressable
-            onPress={activeLease ? () => openEditLease(activeLease) : openAddLease}
-            accessibilityRole="button"
-            accessibilityLabel={activeLease ? "Edit active lease" : "Add lease"}
-            className="flex-row items-center rounded-full border border-primary bg-surface px-3 py-1.5 active:opacity-80"
-          >
-            <Ionicons
-              name={activeLease ? "pencil-outline" : "add"}
-              size={14}
-              color={hearthTokens.colors.primary}
-            />
-            <Text className="ml-1 font-inter-semibold text-sm text-primary">
-              {activeLease ? "Edit lease" : "Add lease"}
-            </Text>
-          </Pressable>
+          {activeLease ? (
+            <Pressable
+              onPress={() => openEditLease(activeLease)}
+              accessibilityRole="button"
+              accessibilityLabel="Edit active lease"
+              className="flex-row items-center rounded-full border border-primary bg-surface px-3 py-1.5 active:opacity-80"
+            >
+              <Ionicons
+                name="pencil-outline"
+                size={14}
+                color={hearthTokens.colors.primary}
+              />
+              <Text className="ml-1 font-inter-semibold text-sm text-primary">Edit lease</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {loading && leases.length === 0 ? (
@@ -405,18 +430,10 @@ export default function LeaseScreen() {
           <Card className="mt-3">
             <Text className="font-inter-medium text-sm text-text-primary">No active lease</Text>
             <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-              Add your lease to see days left, the notice-to-vacate deadline, insurance renewal,
-              and deposit.
+              Add your lease with the + button (header or Quick Create) to see days left, the
+              notice-to-vacate deadline, insurance renewal, and deposit. Your Profile property
+              name and landlord contact prefill the form.
             </Text>
-            <Pressable
-              onPress={openAddLease}
-              accessibilityRole="button"
-              accessibilityLabel="Add lease"
-              className="mt-3 flex-row items-center justify-center rounded-xl bg-primary px-4 py-2.5 active:opacity-80"
-            >
-              <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
-              <Text className="ml-1.5 font-inter-semibold text-sm text-white">Add lease</Text>
-            </Pressable>
           </Card>
         )}
 
@@ -447,15 +464,6 @@ export default function LeaseScreen() {
 
         <View className="mt-6 flex-row items-center justify-between">
           <Text className="font-inter-semibold text-sm text-text-secondary">Condition log</Text>
-          <Pressable
-            onPress={openAddLog}
-            accessibilityRole="button"
-            accessibilityLabel="Add room condition"
-            className="flex-row items-center rounded-full bg-primary px-3.5 py-1.5 active:opacity-80"
-          >
-            <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
-            <Text className="ml-0.5 font-inter-semibold text-sm text-white">Add room</Text>
-          </Pressable>
         </View>
         <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
           Move-In / Move-Out Deposit Protector — room-by-room ratings, notes, and dated photos.
@@ -605,9 +613,7 @@ export default function LeaseScreen() {
           <EmptyState
             icon="camera-outline"
             title={`No ${activeLogType === "move_in" ? "Move-In" : "Move-Out"} entries yet`}
-            description="Add a room-by-room condition card — ratings, notes, and dated photos protect your deposit."
-            actionLabel="Add room"
-            onAction={openAddLog}
+            description="Add a room-by-room condition card with the + button (header or Quick Create) — ratings, notes, and dated photos protect your deposit."
             className="py-8"
           />
         )}

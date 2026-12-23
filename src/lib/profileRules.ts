@@ -31,6 +31,8 @@ export interface ProfileDraftInput {
   address: string;
   /** Optional Unit / apartment under the street address. */
   unit: string;
+  /** Optional property name (v1.7.0, `profiles.property_name`) — prefills new leases. */
+  propertyName: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
   regionCode: string;
@@ -48,6 +50,7 @@ export interface ProfilePayload {
   phone: string | null;
   address: string | null;
   address_unit: string | null;
+  property_name: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   country_code: string;
@@ -96,6 +99,11 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
     return { ok: false, error: "Street address is required." };
   }
 
+  const propertyName = trimmedOrNull(draft.propertyName);
+  if (propertyName && propertyName.length > 80) {
+    return { ok: false, error: "Keep the property name under 80 characters." };
+  }
+
   const regionCode = draft.regionCode.trim().toUpperCase() || DEFAULT_REGION_CODE;
   if (!isKnownRegion(DEFAULT_COUNTRY_CODE, regionCode)) {
     return { ok: false, error: "Choose a valid province or territory." };
@@ -119,6 +127,7 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
       phone: trimmedOrNull(draft.phone),
       address: street,
       address_unit: trimmedOrNull(draft.unit),
+      property_name: propertyName,
       emergency_contact_name: emergencyContactName,
       emergency_contact_phone: emergencyContactPhone,
       country_code: DEFAULT_COUNTRY_CODE,
@@ -139,6 +148,7 @@ export interface ProfileLikeForDraft {
   phone: string | null;
   address: string | null;
   address_unit?: string | null;
+  property_name?: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
   region_code?: string | null;
@@ -160,6 +170,7 @@ export function buildProfileDraft(
     phone: row?.phone ?? "",
     address: row?.address ?? "",
     unit: row?.address_unit ?? "",
+    propertyName: row?.property_name ?? "",
     emergencyContactName: row?.emergency_contact_name ?? "",
     emergencyContactPhone: row?.emergency_contact_phone ?? "",
     regionCode: row?.region_code ?? DEFAULT_REGION_CODE,

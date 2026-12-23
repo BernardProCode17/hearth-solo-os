@@ -21,6 +21,11 @@ const DOT_CLASS: Record<CalendarItemType, string> = {
   task: "bg-primary",
   event: "bg-success",
   bill: "bg-warning",
+  work: "bg-primary",
+  maintenance: "bg-error",
+  lease: "bg-success",
+  vehicle: "bg-text-secondary",
+  id_card: "bg-error",
 };
 
 const LEGEND: { label: string; dotClassName: string }[] = [
@@ -28,6 +33,9 @@ const LEGEND: { label: string; dotClassName: string }[] = [
   { label: "Events", dotClassName: "bg-success" },
   { label: "Bills due", dotClassName: "bg-warning" },
   { label: "Bills paid", dotClassName: "bg-success" },
+  { label: "Work", dotClassName: "bg-primary" },
+  { label: "Home & ID dates", dotClassName: "bg-error" },
+  { label: "Lease & vehicle", dotClassName: "bg-text-secondary" },
 ];
 
 /** Monthly calendar grid (5/6 weeks) with type-colored dot indicators. */

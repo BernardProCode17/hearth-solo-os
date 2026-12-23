@@ -1,13 +1,6 @@
-import { useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
 import { PurchaseListSection } from "@/components/supplies/PurchaseListSection";
@@ -69,8 +62,12 @@ export default function SuppliesScreen() {
   const [section, setSection] = useState<SuppliesSection>("inventory");
   const [itemFormVisible, setItemFormVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<ConsumableRow | null>(null);
-  /** Bumped by the + Add button on the Purchase List tab (opens New list / Add item). */
-  const [addSignal, setAddSignal] = useState(0);
+  /** v1.7.0: Quick Create → "For this screen" redirect (`?add=inventory|list|item`). */
+  const [autoAdd, setAutoAdd] = useState<"list" | "item" | null>(null);
+  const params = useLocalSearchParams<{ add?: string; tab?: string; t?: string }>();
+  const addParam = Array.isArray(params.add) ? params.add[0] : params.add;
+  const tabParam = Array.isArray(params.tab) ? params.tab[0] : params.tab;
+  const handledAddRef = useRef<string | null>(null);
 
   const todayIso = getLocalTodayIso();
   const sortedConsumables = sortConsumablesForSupplies(consumables);
@@ -94,13 +91,23 @@ export default function SuppliesScreen() {
     setItemFormVisible(true);
   };
 
-  const handleAddPress = () => {
-    if (section === "inventory") {
+  useEffect(() => {
+    const add = (addParam ?? "").trim().toLowerCase();
+    if (!add) return;
+    const key = `${add}:${tabParam ?? ""}`;
+    if (handledAddRef.current === key) return;
+    handledAddRef.current = key;
+    router.setParams({ add: "", tab: "", t: "" });
+    if (add === "inventory") {
+      setSection("inventory");
       openAddItem();
       return;
     }
-    setAddSignal((current) => current + 1);
-  };
+    if (add === "list" || add === "item") {
+      setSection("purchase_list");
+      setAutoAdd(add);
+    }
+  }, [addParam, tabParam]);
 
   const handleItemSubmit = async (payload: SupplyItemPayload, itemId: string | null) => {
     if (itemId) {
@@ -140,26 +147,7 @@ export default function SuppliesScreen() {
           />
         }
       >
-        <View className="flex-row items-center gap-2">
-          <SegmentedControl
-            className="flex-1"
-            options={SECTION_OPTIONS}
-            value={section}
-            onChange={setSection}
-          />
-          <Pressable
-            onPress={handleAddPress}
-            accessibilityRole="button"
-            accessibilityLabel={
-              section === "inventory" ? "Add inventory item" : "Add purchase list or item"
-            }
-            hitSlop={6}
-            className="h-10 flex-row items-center rounded-xl bg-primary px-3 active:opacity-80"
-          >
-            <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
-            <Text className="ml-0.5 font-inter-semibold text-sm text-white">Add</Text>
-          </Pressable>
-        </View>
+        <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
 
         {section === "inventory" ? (
           <>
@@ -205,16 +193,17 @@ export default function SuppliesScreen() {
               <EmptyState
                 icon="cube-outline"
                 title="No items yet"
-                description="Log items you already own — or turn on Add to Supplies inventory when marking a purchase bought."
-                actionLabel="Add item"
-                onAction={openAddItem}
+                description="Log items you already own — use the + button (header or Quick Create) to add one, or turn on Add to Supplies inventory when marking a purchase bought."
                 className="py-10"
               />
             )}
           </>
         ) : (
           <View className="mt-4">
-            <PurchaseListSection addSignal={addSignal} />
+            <PurchaseListSection
+              autoAdd={autoAdd}
+              onAutoAddHandled={() => setAutoAdd(null)}
+            />
           </View>
         )}
       </ScrollView>

@@ -52,6 +52,7 @@ export async function createJob(userId: string, input: JobCreateInput): Promise<
     job_type: input.job_type,
     location: input.location,
     schedule_notes: input.schedule_notes,
+    schedule_entries: input.schedule_entries,
     pay_type: input.pay_type,
     pay_rate: input.pay_rate,
     pay_frequency: input.pay_frequency,
@@ -85,6 +86,7 @@ export async function updateJob(
   if (patch.job_type !== undefined) update.job_type = patch.job_type;
   if (patch.location !== undefined) update.location = patch.location;
   if (patch.schedule_notes !== undefined) update.schedule_notes = patch.schedule_notes;
+  if (patch.schedule_entries !== undefined) update.schedule_entries = patch.schedule_entries;
   if (patch.pay_type !== undefined) update.pay_type = patch.pay_type;
   if (patch.pay_rate !== undefined) update.pay_rate = patch.pay_rate;
   if (patch.pay_frequency !== undefined) update.pay_frequency = patch.pay_frequency;

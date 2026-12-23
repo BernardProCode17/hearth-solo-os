@@ -1,6 +1,6 @@
 {
   "name": "hearth-solo-os",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {

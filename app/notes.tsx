@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
 import { NoteCard } from "@/components/notes/NoteCard";
@@ -125,11 +125,6 @@ export default function NotesScreen() {
       );
   };
 
-  const openNewNotebookModal = () => {
-    setEditingNotebook(null);
-    setNotebookModalVisible(true);
-  };
-
   const openEditNotebookModal = (notebook: NotebookRow) => {
     setEditingNotebook(notebook);
     setNotebookModalVisible(true);
@@ -148,6 +143,32 @@ export default function NotesScreen() {
     await deleteNotebook(notebook.id);
     setSelectedNotebookId((current) => (current === notebook.id ? null : current));
   };
+
+  /**
+   * v1.7.0: Global Search jumps here with `?q=<title>`; Quick Create's
+   * "For this screen" redirects with `?add=notebook`. Each param is consumed once.
+   */
+  const params = useLocalSearchParams<{ q?: string; add?: string; t?: string }>();
+  const qParam = Array.isArray(params.q) ? params.q[0] : params.q;
+  const addParam = Array.isArray(params.add) ? params.add[0] : params.add;
+  const handledParamRef = useRef<string | null>(null);
+  useEffect(() => {
+    const q = (qParam ?? "").trim();
+    const add = (addParam ?? "").trim().toLowerCase();
+    if (!q && add !== "notebook") return;
+    const key = `${q}:${add}`;
+    if (handledParamRef.current === key) return;
+    handledParamRef.current = key;
+    router.setParams({ q: "", add: "", t: "" });
+    if (q) {
+      setSelectedNotebookId(null);
+      setQuery(q);
+    }
+    if (add === "notebook") {
+      setEditingNotebook(null);
+      setNotebookModalVisible(true);
+    }
+  }, [qParam, addParam]);
 
   /** Opens Quick Create with this notebook preselected for the new note. */
   const openAddNoteToNotebook = (notebookId: string) => {
@@ -300,21 +321,7 @@ export default function NotesScreen() {
         ) : (
           <>
             <View className="mt-4">
-              <View className="flex-row items-center justify-between">
-                <Text className="font-inter-semibold text-base text-text-primary">
-                  Notebooks
-                </Text>
-                <Pressable
-                  onPress={openNewNotebookModal}
-                  accessibilityRole="button"
-                  accessibilityLabel="New notebook"
-                  hitSlop={8}
-                  className="flex-row items-center active:opacity-70"
-                >
-                  <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
-                  <Text className="font-inter-semibold text-sm text-primary">New notebook</Text>
-                </Pressable>
-              </View>
+              <Text className="font-inter-semibold text-base text-text-primary">Notebooks</Text>
 
               {grouping.groups.length > 0 ? (
                 <View className="mt-2 flex-row flex-wrap gap-2">
@@ -433,9 +440,7 @@ export default function NotesScreen() {
                   <EmptyState
                     icon="document-text-outline"
                     title="No notes in this notebook yet"
-                    description="Add a note and it will be filed in this notebook."
-                    actionLabel="Add note"
-                    onAction={() => openAddNoteToNotebook(selectedGroup.notebook.id)}
+                    description="Tap Add note above and it will be filed in this notebook."
                     className="py-10"
                   />
                 )}

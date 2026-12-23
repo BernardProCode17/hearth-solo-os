@@ -1,19 +1,34 @@
+import { getIdCardTypeLabel } from "@/lib/idCardRules";
+import { parseScheduleEntries } from "@/lib/workRules";
 import type {
   BillRecurrence,
   EnergyLevel,
+  IdCardType,
   IsoDate,
   IsoTime,
   IsoTimestamp,
+  JobScheduleEntry,
+  MaintenanceStatus,
   WeekStart,
 } from "@/types/contracts";
 
 /**
  * Pure calendar rules for Plan — Calendar View (#8): unified items from
- * tasks, calendar_events, and budget_bills, month grid building, and agenda
- * ordering. Zero runtime dependencies so it can be executed directly with Node.
+ * tasks, calendar_events, and budget_bills (v1.7.0: plus vehicle renewals,
+ * lease dates, maintenance, ID card expiry, and Work schedule dates), month
+ * grid building, and agenda ordering. Zero runtime side effects so it can be
+ * executed directly with Node.
  */
 
-export type CalendarItemType = "task" | "event" | "bill";
+export type CalendarItemType =
+  | "task"
+  | "event"
+  | "bill"
+  | "vehicle"
+  | "lease"
+  | "maintenance"
+  | "id_card"
+  | "work";
 
 export interface CalendarTaskSource {
   id: string;
@@ -42,10 +57,54 @@ export interface CalendarBillSource {
   is_paid: boolean;
 }
 
+export interface CalendarVehicleSource {
+  id: string;
+  name: string;
+  insurance_renewal_date: IsoDate | null;
+  registration_renewal_date: IsoDate | null;
+  next_service_date: IsoDate | null;
+}
+
+export interface CalendarLeaseSource {
+  id: string;
+  property_label: string | null;
+  lease_start: IsoDate | null;
+  lease_end: IsoDate | null;
+  notice_days_before: number;
+  insurance_renewal_date: IsoDate | null;
+}
+
+export interface CalendarMaintenanceSource {
+  id: string;
+  title: string;
+  scheduled_date: IsoDate | null;
+  status: MaintenanceStatus;
+}
+
+export interface CalendarIdCardSource {
+  id: string;
+  label: string;
+  card_type: IdCardType;
+  expiry_date: IsoDate | null;
+}
+
+export interface CalendarJobSource {
+  id: string;
+  name: string;
+  is_active: boolean;
+  schedule_entries: JobScheduleEntry[];
+}
+
 export interface CalendarSources {
   tasks: CalendarTaskSource[];
   events: CalendarEventSource[];
   bills: CalendarBillSource[];
+  /** v1.7.0 sources — optional so older callers keep working. */
+  vehicles?: CalendarVehicleSource[];
+  leases?: CalendarLeaseSource[];
+  maintenance?: CalendarMaintenanceSource[];
+  idCards?: CalendarIdCardSource[];
+  jobs?: CalendarJobSource[];
 }
 
 export interface CalendarTaskItem {
@@ -86,7 +145,30 @@ export interface CalendarBillItem {
   recurrence: BillRecurrence;
 }
 
-export type CalendarItem = CalendarTaskItem | CalendarEventItem | CalendarBillItem;
+/**
+ * One dated reminder from a home/work record (v1.7.0): vehicle renewal,
+ * lease date / notice deadline, maintenance visit, ID card expiry, or a Work
+ * job's picked schedule date. Never carries sensitive numbers — only the
+ * record label, a short event label, and optional detail text.
+ */
+export interface CalendarReminderItem {
+  type: "vehicle" | "lease" | "maintenance" | "id_card" | "work";
+  /** Unique key inside the visible range (source id + suffix). */
+  id: string;
+  sourceId: string;
+  date: IsoDate;
+  title: string;
+  /** Short label, e.g. "Insurance renewal", "Lease ends", "Notice deadline". */
+  label: string;
+  detail: string | null;
+  timeLabel: string | null;
+}
+
+export type CalendarItem =
+  | CalendarTaskItem
+  | CalendarEventItem
+  | CalendarBillItem
+  | CalendarReminderItem;
 
 export interface CalendarDayCell {
   date: IsoDate;
@@ -131,7 +213,17 @@ const MONTHS_LONG = [
 
 const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
-const DOT_TYPE_ORDER: CalendarItemType[] = ["task", "event", "bill"];
+const DOT_TYPE_ORDER: CalendarItemType[] = [
+  "task",
+  "event",
+  "bill",
+  "work",
+  "maintenance",
+  "lease",
+  "vehicle",
+  "id_card",
+];
+const MAX_DOTS_PER_DAY = 4;
 
 interface IsoDateParts {
   year: number;
@@ -324,10 +416,132 @@ export function collectCalendarItems(
     }
   }
 
+  for (const vehicle of sources.vehicles ?? []) {
+    const milestones: { suffix: string; label: string; date: IsoDate | null }[] = [
+      { suffix: "insurance", label: "Insurance renewal", date: vehicle.insurance_renewal_date },
+      { suffix: "registration", label: "Registration renewal", date: vehicle.registration_renewal_date },
+      { suffix: "service", label: "Service due", date: vehicle.next_service_date },
+    ];
+    for (const milestone of milestones) {
+      if (!milestone.date || !isWithinRange(milestone.date, startDate, endDate)) continue;
+      items.push({
+        type: "vehicle",
+        id: `${vehicle.id}:${milestone.suffix}`,
+        sourceId: vehicle.id,
+        date: milestone.date,
+        title: vehicle.name,
+        label: milestone.label,
+        detail: null,
+        timeLabel: null,
+      });
+    }
+  }
+
+  for (const lease of sources.leases ?? []) {
+    const title = lease.property_label?.trim() || "Lease";
+    const milestones: { suffix: string; label: string; date: IsoDate | null; detail: string | null }[] = [
+      { suffix: "start", label: "Lease starts", date: lease.lease_start, detail: null },
+      { suffix: "end", label: "Lease ends", date: lease.lease_end, detail: null },
+      {
+        suffix: "notice",
+        label: "Notice deadline",
+        date: lease.lease_end
+          ? addDaysIso(lease.lease_end, -Math.max(0, lease.notice_days_before))
+          : null,
+        detail:
+          lease.notice_days_before > 0
+            ? `${lease.notice_days_before} days before lease end`
+            : null,
+      },
+      {
+        suffix: "insurance",
+        label: "Insurance renewal",
+        date: lease.insurance_renewal_date,
+        detail: null,
+      },
+    ];
+    for (const milestone of milestones) {
+      if (!milestone.date || !isWithinRange(milestone.date, startDate, endDate)) continue;
+      items.push({
+        type: "lease",
+        id: `${lease.id}:${milestone.suffix}`,
+        sourceId: lease.id,
+        date: milestone.date,
+        title,
+        label: milestone.label,
+        detail: milestone.detail,
+        timeLabel: null,
+      });
+    }
+  }
+
+  for (const request of sources.maintenance ?? []) {
+    if (!request.scheduled_date || !isWithinRange(request.scheduled_date, startDate, endDate)) {
+      continue;
+    }
+    items.push({
+      type: "maintenance",
+      id: `${request.id}:scheduled`,
+      sourceId: request.id,
+      date: request.scheduled_date,
+      title: request.title,
+      label: "Scheduled maintenance",
+      detail: null,
+      timeLabel: null,
+    });
+  }
+
+  for (const card of sources.idCards ?? []) {
+    if (!card.expiry_date || !isWithinRange(card.expiry_date, startDate, endDate)) continue;
+    items.push({
+      type: "id_card",
+      id: `${card.id}:expiry`,
+      sourceId: card.id,
+      date: card.expiry_date,
+      title: card.label,
+      label: "ID expires",
+      detail: getIdCardTypeLabel(card.card_type),
+      timeLabel: null,
+    });
+  }
+
+  for (const job of sources.jobs ?? []) {
+    if (!job.is_active) continue;
+    for (const entry of parseScheduleEntries(job.schedule_entries ?? [])) {
+      if (!isWithinRange(entry.date, startDate, endDate)) continue;
+      const startLabel = formatTimeLabel(entry.start_time);
+      const endLabel = formatTimeLabel(entry.end_time);
+      const timeLabel = startLabel
+        ? endLabel
+          ? `${startLabel} – ${endLabel}`
+          : startLabel
+        : null;
+      items.push({
+        type: "work",
+        id: `${job.id}:${entry.date}`,
+        sourceId: job.id,
+        date: entry.date,
+        title: job.name,
+        label: "Work shift",
+        detail: entry.note,
+        timeLabel,
+      });
+    }
+  }
+
   return items;
 }
 
-const TYPE_ORDER: Record<CalendarItemType, number> = { task: 0, event: 1, bill: 2 };
+const TYPE_ORDER: Record<CalendarItemType, number> = {
+  task: 0,
+  event: 1,
+  bill: 2,
+  work: 3,
+  maintenance: 4,
+  lease: 5,
+  vehicle: 6,
+  id_card: 7,
+};
 
 function compareNullableAsc(a: string | null, b: string | null): number {
   if (a === b) return 0;
@@ -377,10 +591,10 @@ export function groupItemsByDate(items: CalendarItem[]): Record<IsoDate, Calenda
   return grouped;
 }
 
-/** Unique dot indicator types for a day, in fixed task → event → bill order. */
+/** Unique dot indicator types for a day (tasks first, max 4 dots). */
 export function getDotsForTypes(items: CalendarItem[]): CalendarItemType[] {
   const present = new Set(items.map((item) => item.type));
-  return DOT_TYPE_ORDER.filter((type) => present.has(type));
+  return DOT_TYPE_ORDER.filter((type) => present.has(type)).slice(0, MAX_DOTS_PER_DAY);
 }
 
 export type BillDotState = "paid" | "due";

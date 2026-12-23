@@ -106,6 +106,8 @@ export interface ProfileFields {
   has_transport: boolean;
   /** Transport types on file, e.g. car / bike / scooter / transit / other (migration 014). */
   transport_types: string[];
+  /** Optional property name saved in Profile (migration 019) — prefills new leases. */
+  property_name: string | null;
 }
 export interface ProfileRow extends BaseRow, ProfileFields {}
 export type ProfileInsert = BaseInsert & Partial<ProfileFields>;
@@ -364,12 +366,23 @@ export type WorkJobType = "full_time" | "part_time" | "gig" | "other";
 export type WorkPayType = "hourly" | "salary" | "per_shift";
 export type WorkPayFrequency = "weekly" | "biweekly" | "semi_monthly" | "monthly";
 
+/** One picked schedule date for a job (v1.7.0, migration 019 `jobs.schedule_entries`). */
+export interface JobScheduleEntry {
+  id: string;
+  date: IsoDate;
+  start_time: IsoTime | null;
+  end_time: IsoTime | null;
+  note: string | null;
+}
+
 export interface JobFields {
   name: string;
   job_type: WorkJobType;
   location: string | null;
-  /** Days / typical hours, free text. */
+  /** Days / typical hours, free text (legacy — kept alongside schedule_entries). */
   schedule_notes: string | null;
+  /** Multi-date/time schedule picked from the calendar (migration 019). */
+  schedule_entries: JobScheduleEntry[];
   pay_type: WorkPayType;
   /** Hourly rate, annual salary (pay_type 'salary'), or amount per shift (CAD). */
   pay_rate: number;

@@ -126,13 +126,6 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
   const unfilteredCount = items.filter((item) => item.status === statusTab).length;
   const hasActiveFilters = categoryFilter !== "all" || effectiveListFilter !== "all";
 
-  const openAddForm = () => {
-    if (!user) return;
-    setEditingItem(null);
-    setFormError(null);
-    setFormVisible(true);
-  };
-
   const openEditForm = (item: PurchaseItemRowData) => {
     setEditingItem(item);
     setFormError(null);
@@ -226,22 +219,10 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
         <View className="flex-1">
           <Text className="font-inter-semibold text-base text-text-primary">Purchases</Text>
           <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-            Plan purchases and record what you paid — add bought items to Supplies when you choose.
+            Plan purchases and record what you paid — use the + button (Quick Create → Planned
+            Purchase) to add an item.
           </Text>
         </View>
-        <Pressable
-          onPress={openAddForm}
-          disabled={!user}
-          accessibilityRole="button"
-          accessibilityLabel="Add planned purchase"
-          className={cn(
-            "ml-3 flex-row items-center rounded-full bg-primary-soft px-3 py-1.5 active:opacity-80",
-            !user && "opacity-60",
-          )}
-        >
-          <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
-          <Text className="ml-0.5 font-inter-semibold text-sm text-primary">Add item</Text>
-        </Pressable>
       </View>
 
       {!user ? (
@@ -341,9 +322,7 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
         <EmptyState
           icon="cart-outline"
           title="No planned purchases"
-          description="Add groceries or household items you plan to buy."
-          actionLabel={user ? "Add item" : undefined}
-          onAction={user ? openAddForm : undefined}
+          description="Add groceries or household items you plan to buy with the + button (Quick Create → Planned Purchase)."
           className="py-8"
         />
       ) : (

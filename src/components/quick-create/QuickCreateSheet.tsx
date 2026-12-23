@@ -12,6 +12,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EventQuickForm } from "@/components/quick-create/EventQuickForm";
+import { GlobalSearchPanel } from "@/components/quick-create/GlobalSearchPanel";
 import { MoneyQuickForm } from "@/components/quick-create/MoneyQuickForm";
 import { NoteQuickForm } from "@/components/quick-create/NoteQuickForm";
 import { SupplyDocumentQuickForm } from "@/components/quick-create/SupplyDocumentQuickForm";
@@ -21,11 +22,15 @@ import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import {
+  getContextQuickActions,
   getOrderedQuickActions,
+  getQuickContextLabel,
   resolveLockedSupplyDocumentModeParam,
   resolveOptionalQuickActionParam,
   resolveQuickActionParam,
+  resolveQuickContextParam,
   resolveSupplyDocumentModeParam,
+  type QuickContextAction,
   type QuickCreateActionKey,
 } from "@/lib/quickCreateRules";
 import { hearthTokens } from "@/theme/tokens";
@@ -92,6 +97,7 @@ export function QuickCreateSheet() {
     action?: string;
     notebook?: string;
     lock?: string;
+    ctx?: string;
   }>();
 
   const suggestedAction = resolveQuickActionParam(firstParam(params.suggest));
@@ -101,6 +107,10 @@ export function QuickCreateSheet() {
   const directAction = resolveOptionalQuickActionParam(firstParam(params.action));
   const initialNotebookId = firstParam(params.notebook) ?? null;
   const orderedActions = getOrderedQuickActions(suggestedAction);
+  /** v1.7.0: screen context ("For this screen" quick actions + Global Search). */
+  const context = resolveQuickContextParam(firstParam(params.ctx));
+  const contextActions = getContextQuickActions(context);
+  const contextLabel = context ? getQuickContextLabel(context) : null;
 
   const [activeAction, setActiveAction] = useState<QuickCreateActionKey | null>(
     lockedMode ? "supply_document" : directAction,
@@ -124,6 +134,24 @@ export function QuickCreateSheet() {
       return;
     }
     setActiveAction(key);
+  };
+
+  /**
+   * "For this screen" action: opens the inline quick form, or redirects to the
+   * owning screen with `?add=<key>&t=<ts>` so that screen's own modal opens.
+   */
+  const handleContextAction = (contextAction: QuickContextAction) => {
+    if (contextAction.action) {
+      setActiveAction(contextAction.action);
+      return;
+    }
+    if (!contextAction.pathname || !contextAction.add) return;
+    const nextParams: Record<string, string> = {
+      add: contextAction.add,
+      t: String(Date.now()),
+    };
+    if (contextAction.tab) nextParams.tab = contextAction.tab;
+    router.replace({ pathname: contextAction.pathname, params: nextParams } as never);
   };
 
   const renderForm = () => {
@@ -221,6 +249,47 @@ export function QuickCreateSheet() {
             contentContainerStyle={{ paddingBottom: 8 }}
             showsVerticalScrollIndicator={false}
           >
+            <GlobalSearchPanel />
+
+            {contextActions.length > 0 && contextLabel ? (
+              <View className="mb-4">
+                <Text className="mb-2 font-inter-semibold text-sm text-text-secondary">
+                  For this screen · {contextLabel}
+                </Text>
+                <View className="overflow-hidden rounded-2xl border border-primary bg-primary-soft">
+                  {contextActions.map((contextAction, index) => (
+                    <Pressable
+                      key={contextAction.key}
+                      onPress={() => handleContextAction(contextAction)}
+                      accessibilityRole="button"
+                      accessibilityLabel={contextAction.label}
+                      className={cn(
+                        "flex-row items-center px-3 py-2.5 active:opacity-70",
+                        index > 0 && "border-t border-border",
+                      )}
+                    >
+                      <View className="flex-1 pr-2">
+                        <Text className="font-inter-semibold text-sm text-text-primary">
+                          {contextAction.label}
+                        </Text>
+                        <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+                          {contextAction.description}
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name="arrow-forward"
+                        size={16}
+                        color={hearthTokens.colors.primary}
+                      />
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            <Text className="mb-2 font-inter-semibold text-sm text-text-secondary">
+              Everything
+            </Text>
             <Text className="mb-3 font-inter-regular text-sm text-text-secondary">
               Pick an action — the suggested one matches your current screen.
             </Text>

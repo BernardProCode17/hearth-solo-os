@@ -20,6 +20,8 @@ export type QuickTextFieldProps = {
   autoCapitalize?: "none" | "sentences" | "words";
   accessibilityLabel?: string;
   editable?: boolean;
+  /** Optional calm caption rendered under the input. */
+  helperText?: string;
 };
 
 export function QuickTextField({
@@ -33,6 +35,7 @@ export function QuickTextField({
   autoCapitalize = "sentences",
   accessibilityLabel,
   editable = true,
+  helperText,
 }: QuickTextFieldProps) {
   return (
     <View className="mt-3">
@@ -59,6 +62,9 @@ export function QuickTextField({
           !editable && "opacity-60",
         )}
       />
+      {helperText ? (
+        <Text className="mt-1 font-inter-regular text-xs text-text-secondary">{helperText}</Text>
+      ) : null}
     </View>
   );
 }

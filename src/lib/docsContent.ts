@@ -37,13 +37,13 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "quick-create",
         title: "Quick Create (+)",
         icon: "add-circle-outline",
-        body: "The center + button opens a short form for the thing you add most: Task, Event, Expense or Bill, Note, Supply or Document, or Purchase item. Hearth suggests the best action for the screen you are on. On Vault, + adds a private document only — supplies are created from Supplies.",
+        body: "The center + button opens a short form for the thing you add most: Task, Event, Expense or Bill, Note, Supply or Document, or Purchase item. Hearth suggests the best action for the screen you are on. Search everything right at the top (tasks, events, bills, purchases, supplies, jobs, notes, contacts, documents, ID card labels), and use For this screen quick actions on Supplies, Maintenance, Lease & Condition Log, and Notes. On Vault, + adds a private document only — supplies are created from Supplies.",
       },
       {
         key: "plan",
         title: "Plan",
         icon: "calendar-outline",
-        body: "Two views behind one switcher. Tasks shows Today, Upcoming, and Recurring tasks with energy dots and due dates. Calendar shows a month grid plus an agenda for the selected day.",
+        body: "Two views behind one switcher. Tasks shows Today, Upcoming, and Recurring tasks with energy dots and due dates. Calendar shows a month grid plus an agenda for the selected day — tasks, events, bills, vehicle renewals, lease dates (start, end, notice deadline, insurance), maintenance visits, ID card expiries, and Work schedule dates. Tap the month title to jump to any month or year, and tap through an agenda row to its screen.",
       },
       {
         key: "budget",
@@ -55,7 +55,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "work",
         title: "Work & Income",
         icon: "briefcase-outline",
-        body: "Track jobs, log shifts, and see estimated take-home after tax and deductions. Next payday and this month's hours, gross, deductions, and net sit at the top.",
+        body: "Track jobs, log shifts, and see estimated take-home after tax and deductions. Next payday and this month's hours, gross, deductions, and net sit at the top. Each job can hold up to 20 picked schedule dates (with optional start/end time and note) that show on the job card and in Plan Calendar.",
       },
       {
         key: "more",
@@ -80,7 +80,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "lease",
         title: "Lease & Condition Log",
         icon: "key-outline",
-        body: "Lease countdowns (lease end, notice-to-vacate deadline, insurance renewal), deposit, and landlord contact - plus a room-by-room move-in / move-out condition log with photos that exports as a PDF report.",
+        body: "Lease countdowns (lease end, notice-to-vacate deadline, insurance renewal), deposit, and landlord contact - plus a room-by-room move-in / move-out condition log with photos that exports as a PDF report. New leases prefill the property label from your Profile property name (or address) and the landlord name, phone, and email from your landlord Contact; use Choose from Contacts to switch landlords. Editing an existing lease never overwrites saved values.",
       },
       {
         key: "vehicles",
@@ -136,13 +136,13 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "settings",
         title: "Settings",
         icon: "settings-outline",
-        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), Data & Safety (JSON, PDF, and CSV exports plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it.",
+        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), Date reminders (on/off plus 1 hour, 1 day, or 1 week before), Data & Safety (JSON, PDF, and CSV exports plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it.",
       },
       {
         key: "profile",
         title: "Profile",
         icon: "person-circle-outline",
-        body: "Photo, preferred name (what Hearth calls you in greetings - your full name stays on emails and PDF exports), full name, contact details, address and province (which sets your tax preset), the Tax section (the only place the active preset, custom rate, and prices-include-tax are shown), emergency default contact, pet care, and transport. Sections use the same tap-to-open headers.",
+        body: "Photo, preferred name (what Hearth calls you in greetings - your full name stays on emails and PDF exports), full name, contact details, property name (optional, used to prefill new leases), address and province (which sets your tax preset), the Tax section (the only place the active preset, custom rate, and prices-include-tax are shown), emergency default contact, pet care, and transport. Sections use the same tap-to-open headers.",
       },
       {
         key: "feedback",
@@ -173,6 +173,28 @@ export const DOCS_SECTIONS: DocsSection[] = [
           "Fill in at least the title, then add room, description, dates, cost estimate, landlord contact, and up to 6 photos.",
           "Tap Send request by email. Use Choose from Contacts (or type a landlord contact) to set the recipient; your Lease landlord email is the fallback.",
           "Review the draft in your mail app and send it. Your form stays exactly as you left it - tap Add request or Save changes to keep it in Hearth too.",
+        ],
+      },
+      {
+        key: "date-reminders",
+        title: "Turn on reminders for key dates",
+        icon: "notifications-outline",
+        body: "Date reminders are local notifications for vehicle renewals, lease dates, maintenance visits, ID card expiries, and Work schedule dates. Choose which dates remind you with the bell in the Plan Calendar agenda, and set how early they fire in Settings.",
+        steps: [
+          "Open Settings and expand Date reminders, then turn Date reminders on and pick 1 hour, 1 day, or 1 week before.",
+          "Open Plan, switch to Calendar, tap a day, then tap the bell on a vehicle, lease, maintenance, ID card, or work row.",
+          "Reminders fire at 9:00 AM local time for all-day dates (one hour earlier for dates that day). Web shows the bells but does not schedule notifications.",
+        ],
+      },
+      {
+        key: "calendar-jump",
+        title: "Jump to a month or pick work schedule dates",
+        icon: "calendar-number-outline",
+        body: "The Plan Calendar title opens a month and year jump sheet. Jobs can hold multiple picked schedule dates that land on the calendar too.",
+        steps: [
+          "Open Plan, switch to Calendar, and tap the month title (for example December 2026).",
+          "Pick a year from the paged year grid, then tap a month to jump straight there.",
+          "On Work, edit or add a job and tap Pick dates — tap any number of days, optionally set one shared start/end time and note, then save the job.",
         ],
       },
       {

@@ -485,6 +485,14 @@ export default function ProfileScreen() {
 
             <AccordionCard title="Address" icon="location-outline">
               <QuickTextField
+                label="Property name (optional)"
+                value={draft.propertyName}
+                onChangeText={(value) => updateField("propertyName", value)}
+                placeholder="e.g. Maple Court Apartments"
+                helperText="Used to prefill new leases (Lease & Condition Log)."
+                editable={signedIn && !saving}
+              />
+              <QuickTextField
                 label="Street"
                 required
                 value={draft.address}

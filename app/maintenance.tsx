@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -9,7 +9,9 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { router, useLocalSearchParams } from "expo-router";
 
+import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
 import { MaintenancePhotoThumb } from "@/components/renter/MaintenancePhotoThumb";
 import { MaintenanceRequestFormModal } from "@/components/renter/MaintenanceRequestFormModal";
 import {
@@ -128,15 +130,24 @@ export default function MaintenanceScreen() {
     [requests, statusFilter],
   );
 
-  const openAddForm = () => {
-    setEditingRequest(null);
-    setFormVisible(true);
-  };
-
   const openEditForm = (request: MaintenanceRequestRow) => {
     setEditingRequest(request);
     setFormVisible(true);
   };
+
+  /** v1.7.0: Quick Create → "For this screen" redirect (`?add=request`). */
+  const params = useLocalSearchParams<{ add?: string; t?: string }>();
+  const addParam = Array.isArray(params.add) ? params.add[0] : params.add;
+  const handledAddRef = useRef<string | null>(null);
+  useEffect(() => {
+    const add = (addParam ?? "").trim().toLowerCase();
+    if (add !== "request") return;
+    if (handledAddRef.current === add) return;
+    handledAddRef.current = add;
+    router.setParams({ add: "", t: "" });
+    setEditingRequest(null);
+    setFormVisible(true);
+  }, [addParam]);
 
   const handleSubmit = async (payload: MaintenancePayload, requestId: string | null) => {
     if (requestId) {
@@ -159,6 +170,7 @@ export default function MaintenanceScreen() {
         title="Maintenance"
         backLabel="More"
         onBack={() => goBackOr("/more")}
+        right={<QuickCreateHeaderButton />}
       />
 
       <ScrollView
@@ -246,15 +258,6 @@ export default function MaintenanceScreen() {
 
         <View className="mt-5 flex-row items-center justify-between">
           <Text className="font-inter-semibold text-sm text-text-secondary">Requests</Text>
-          <Pressable
-            onPress={openAddForm}
-            accessibilityRole="button"
-            accessibilityLabel="New maintenance request"
-            className="flex-row items-center rounded-full bg-primary px-3.5 py-1.5 active:opacity-80"
-          >
-            <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
-            <Text className="ml-0.5 font-inter-semibold text-sm text-white">New request</Text>
-          </Pressable>
         </View>
 
         {loading && requests.length === 0 ? (
@@ -384,9 +387,7 @@ export default function MaintenanceScreen() {
           <EmptyState
             icon="construct-outline"
             title="No maintenance requests yet"
-            description="Log a repair request — category, priority, key dates, photos, landlord contact, and cost estimate stay in one place."
-            actionLabel="New request"
-            onAction={openAddForm}
+            description="Log a repair request with the + button (header or Quick Create) — category, priority, key dates, photos, landlord contact, and cost estimate stay in one place."
             className="py-8"
           />
         )}

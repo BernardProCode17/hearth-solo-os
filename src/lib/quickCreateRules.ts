@@ -80,25 +80,191 @@ export function getSuggestedSupplyDocumentMode(pathname: string): SupplyDocument
 /**
  * Today's blue + opens the full Quick Create menu (all categories to choose
  * from); every other route keeps the direct form for its suggested action.
+ * v1.7.0: Budget's + opens the full grid too (Planned Purchase tile).
  */
 export function shouldOpenQuickCreateMenu(pathname: string): boolean {
-  return normalizePathname(pathname) === "/today";
+  const route = normalizePathname(pathname);
+  return route === "/today" || route === "/budget";
+}
+
+// ------------------------------------------------------------------
+// Screen context (v1.7.0, QA batch 2) — "For this screen" quick actions
+// ------------------------------------------------------------------
+
+export type QuickContextKey = "supplies" | "maintenance" | "lease" | "notes";
+
+/**
+ * Actions pinned under "For this screen" in the Quick Create sheet. Each one
+ * redirects to the matching screen with `?add=<key>` so that screen's own
+ * richer form modal opens (single source of truth per screen).
+ */
+export type QuickContextActionKey =
+  | "supply_item"
+  | "purchase_list"
+  | "purchase_item"
+  | "maintenance_request"
+  | "lease"
+  | "lease_log"
+  | "notebook"
+  | "note";
+
+export interface QuickContextAction {
+  key: QuickContextActionKey;
+  label: string;
+  description: string;
+  /** Screen to redirect to with an `add` param (null → inline quick-create form). */
+  pathname: string | null;
+  add: string | null;
+  /** Optional section/tab param for the destination screen. */
+  tab: string | null;
+  /** Inline Quick Create form for actions handled inside the sheet. */
+  action: QuickCreateActionKey | null;
+}
+
+export function getQuickContextKey(pathname: string): QuickContextKey | null {
+  const route = normalizePathname(pathname);
+  if (route === "/supplies") return "supplies";
+  if (route === "/maintenance") return "maintenance";
+  if (route === "/lease") return "lease";
+  if (route === "/notes") return "notes";
+  return null;
+}
+
+export function getQuickContextLabel(context: QuickContextKey): string {
+  switch (context) {
+    case "supplies":
+      return "Supplies";
+    case "maintenance":
+      return "Maintenance";
+    case "lease":
+      return "Lease & Condition Log";
+    case "notes":
+      return "Notes";
+  }
+}
+
+/** Ordered "For this screen" actions for a context (empty when null). */
+export function getContextQuickActions(context: QuickContextKey | null): QuickContextAction[] {
+  if (!context) return [];
+  switch (context) {
+    case "supplies":
+      return [
+        {
+          key: "supply_item",
+          label: "Inventory item",
+          description: "Add an item you own",
+          pathname: "/supplies",
+          add: "inventory",
+          tab: "inventory",
+          action: null,
+        },
+        {
+          key: "purchase_list",
+          label: "Purchase list",
+          description: "Create a list",
+          pathname: "/supplies",
+          add: "list",
+          tab: "purchase_list",
+          action: null,
+        },
+        {
+          key: "purchase_item",
+          label: "Purchase item",
+          description: "Add to a list",
+          pathname: "/supplies",
+          add: "item",
+          tab: "purchase_list",
+          action: null,
+        },
+      ];
+    case "maintenance":
+      return [
+        {
+          key: "maintenance_request",
+          label: "Maintenance request",
+          description: "Log a repair or issue",
+          pathname: "/maintenance",
+          add: "request",
+          tab: null,
+          action: null,
+        },
+      ];
+    case "lease":
+      return [
+        {
+          key: "lease",
+          label: "New lease",
+          description: "Add a lease & condition log",
+          pathname: "/lease",
+          add: "lease",
+          tab: null,
+          action: null,
+        },
+        {
+          key: "lease_log",
+          label: "Log entry",
+          description: "Add a condition note",
+          pathname: "/lease",
+          add: "log",
+          tab: null,
+          action: null,
+        },
+      ];
+    case "notes":
+      return [
+        {
+          key: "note",
+          label: "Quick note",
+          description: "Write a note right here",
+          pathname: null,
+          add: null,
+          tab: null,
+          action: "note",
+        },
+        {
+          key: "notebook",
+          label: "New notebook",
+          description: "Group related notes",
+          pathname: "/notes",
+          add: "notebook",
+          tab: null,
+          action: null,
+        },
+      ];
+  }
+}
+
+/** Validate the `ctx` route param of `/quick-create`. */
+export function resolveQuickContextParam(value: string | null | undefined): QuickContextKey | null {
+  const normalized = (value ?? "").trim().toLowerCase();
+  if (
+    normalized === "supplies" ||
+    normalized === "maintenance" ||
+    normalized === "lease" ||
+    normalized === "notes"
+  ) {
+    return normalized;
+  }
+  return null;
 }
 
 /** Route params for `/quick-create` derived from the current path + Plan subview. */
 export function buildQuickCreateParams(
   pathname: string,
   planView: QuickActionPlanView = "tasks",
-): { suggest: QuickCreateActionKey; mode: SupplyDocumentMode } {
+): { suggest: QuickCreateActionKey; mode: SupplyDocumentMode; ctx: string } {
   return {
     suggest: getSuggestedQuickAction(pathname, planView),
     mode: getSuggestedSupplyDocumentMode(pathname),
+    ctx: getQuickContextKey(pathname) ?? "",
   };
 }
 
 export type QuickCreateTargetParams = {
   suggest: QuickCreateActionKey;
   mode: SupplyDocumentMode;
+  /** Screen context key (v1.7.0) — "" when the screen has no context actions. */
+  ctx: string;
   /** Form to open immediately (page-level add buttons skip the action list). */
   action: QuickCreateActionKey;
   /**

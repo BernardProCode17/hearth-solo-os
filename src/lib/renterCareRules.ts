@@ -1,4 +1,5 @@
 import { parseIsoDateValue } from "@/lib/calendarPickerRules";
+import type { ContactLike } from "@/lib/contactRules";
 import { isLikelyEmail } from "@/lib/profileRules";
 import { parseCurrencyInput, parseIsoDateInput, parseWholeNumberInput } from "@/lib/quickCreateRules";
 import { escapeHtml } from "@/lib/safetyRules";
@@ -851,4 +852,61 @@ export function buildConditionReportHtml({
   <p class="footer">Keep a copy with your lease for the deposit walkthrough. Photos are stored privately in your Hearth Vault.</p>
 </body>
 </html>`;
+}
+
+// ------------------------------------------------------------------
+// Lease form prefill (v1.7.0, QA batch 2)
+// ------------------------------------------------------------------
+
+export interface LandlordContactDefaults {
+  landlordName: string;
+  landlordPhone: string;
+  landlordEmail: string;
+}
+
+/**
+ * First landlord contact (favorites first, then alphabetical) used to prefill
+ * a NEW lease's landlord fields. Returns null when no landlord contact exists.
+ */
+export function getLandlordContactDefaults(
+  contacts: ContactLike[],
+): LandlordContactDefaults | null {
+  const landlords = contacts.filter(
+    (contact) =>
+      (contact.relationship ?? "") === "landlord" &&
+      (contact.full_name ?? "").trim().length > 0,
+  );
+  if (landlords.length === 0) return null;
+  const sorted = [...landlords].sort((a, b) => {
+    const aFav = Boolean(a.is_favorite);
+    const bFav = Boolean(b.is_favorite);
+    if (aFav !== bFav) return aFav ? -1 : 1;
+    return (a.full_name ?? "").localeCompare(b.full_name ?? "", "en", { sensitivity: "base" });
+  });
+  const pick = sorted[0];
+  if (!pick) return null;
+  return {
+    landlordName: (pick.full_name ?? "").trim(),
+    landlordPhone: (pick.phone ?? "").trim(),
+    landlordEmail: (pick.email ?? "").trim(),
+  };
+}
+
+/**
+ * Property label prefill for a NEW lease: Profile property name, else the
+ * Profile street address (+ unit when set). Empty string when neither is saved.
+ */
+export function buildLeasePropertyPrefill(
+  profile:
+    | { property_name?: string | null; address?: string | null; address_unit?: string | null }
+    | null
+    | undefined,
+): string {
+  if (!profile) return "";
+  const name = (profile.property_name ?? "").trim();
+  if (name.length > 0) return name;
+  const address = (profile.address ?? "").trim();
+  const unit = (profile.address_unit ?? "").trim();
+  if (address.length === 0) return "";
+  return unit.length > 0 ? `${address}, ${unit}` : address;
 }

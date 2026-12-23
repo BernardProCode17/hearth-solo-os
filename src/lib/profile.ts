@@ -44,6 +44,7 @@ export type ProfileUpdateInput = Pick<
   | "postal_code"
   | "has_transport"
   | "transport_types"
+  | "property_name"
 >;
 
 export interface AvatarFileInput {

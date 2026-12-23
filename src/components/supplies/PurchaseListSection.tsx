@@ -11,7 +11,6 @@ import { useAuth } from "@/context/AuthContext";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { getTaxSettingsFromProfile, usePurchases } from "@/context/PurchasesContext";
 import { useSafety } from "@/context/SafetyContext";
-import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import {
   calculatePurchaseLineTotals,
@@ -33,8 +32,13 @@ import type {
 } from "@/types/contracts";
 
 export type PurchaseListSectionProps = {
-  /** Incremented by the Supplies screen's + Add button to open New list / Add item. */
-  addSignal?: number;
+  /**
+   * v1.7.0: set by the Supplies screen when it consumes `?add=list|item`
+   * (Quick Create → "For this screen"); opens New list / Add item once, then
+   * calls `onAutoAddHandled` to clear it.
+   */
+  autoAdd?: "list" | "item" | null;
+  onAutoAddHandled?: () => void;
 };
 
 /**
@@ -44,7 +48,10 @@ export type PurchaseListSectionProps = {
  * item · $3.25`); opening a list shows a compact summary strip and sleek flat
  * item rows (circular check → Mark Bought sheet; tap the row to edit/delete).
  */
-export function PurchaseListSection({ addSignal = 0 }: PurchaseListSectionProps) {
+export function PurchaseListSection({
+  autoAdd = null,
+  onAutoAddHandled,
+}: PurchaseListSectionProps) {
   const { user } = useAuth();
   const {
     items,
@@ -139,14 +146,15 @@ export function PurchaseListSection({ addSignal = 0 }: PurchaseListSectionProps)
     setItemFormVisible(true);
   };
 
-  const lastAddSignal = useRef(addSignal);
+  const selectedListRef = useRef<PurchaseListRow | null>(null);
+  selectedListRef.current = selectedList;
   useEffect(() => {
-    if (addSignal === lastAddSignal.current) return;
-    lastAddSignal.current = addSignal;
-    if (addSignal <= 0) return;
-    if (selectedList) openAddItem();
+    if (!autoAdd) return;
+    if (autoAdd === "item" && selectedListRef.current) openAddItem();
     else openNewList();
-  }, [addSignal, selectedList]);
+    onAutoAddHandled?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoAdd]);
 
   const handleListSubmit = async (payload: PurchaseListPayload, listId: string | null) => {
     if (listId) {
@@ -278,9 +286,7 @@ export function PurchaseListSection({ addSignal = 0 }: PurchaseListSectionProps)
             <EmptyState
               icon="list-outline"
               title="No purchase lists yet"
-              description="Tap + Add to create a list, pick its type, then add items right inside it. Single items can still be added without a list in Budget → Purchases."
-              actionLabel={user ? "New list" : undefined}
-              onAction={user ? openNewList : undefined}
+              description="Use the + button (header or Quick Create) to create a list, pick its type, then add items right inside it. Single items can still be added without a list in Budget → Purchases."
               className="py-8"
             />
           ) : (
@@ -390,21 +396,10 @@ export function PurchaseListSection({ addSignal = 0 }: PurchaseListSectionProps)
             </Text>
           </View>
 
-          <View className="mt-3 flex-row items-center">
-            <Pressable
-              onPress={openAddItem}
-              disabled={!user}
-              accessibilityRole="button"
-              accessibilityLabel="Add item to this list"
-              className={cn(
-                "flex-row items-center rounded-full bg-primary px-3.5 py-1.5 active:opacity-80",
-                !user && "opacity-60",
-              )}
-            >
-              <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
-              <Text className="ml-0.5 font-inter-semibold text-sm text-white">Add item</Text>
-            </Pressable>
-          </View>
+          <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
+            Add items with the + button (header or Quick Create) — new items default to this
+            list and its category.
+          </Text>
 
           {confirmDeleteList ? (
             <View className="mt-3 flex-row items-center gap-2 rounded-xl border border-error bg-error-soft px-3 py-2">

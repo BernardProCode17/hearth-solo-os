@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -12,10 +12,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { QuickSaveButton, QuickTextField } from "@/components/quick-create/FormControls";
 import { CalendarDateField, InlineError } from "@/components/ui";
+import { useContacts } from "@/context/ContactsContext";
+import { useSafety } from "@/context/SafetyContext";
 import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import {
+  formatMaintenanceContactMeta,
+  pickMaintenanceContacts,
+  type MaintenanceContactOption,
+} from "@/lib/maintenanceContactRules";
+import {
   buildLeaseDraft,
+  buildLeasePropertyPrefill,
+  getLandlordContactDefaults,
   validateLeaseDraft,
   type LeaseDraftInput,
   type LeasePayload,
@@ -35,20 +44,52 @@ export type LeaseFormModalProps = {
 /** Add / Edit lease profile bottom-sheet modal (More → Lease & Condition Log). */
 export function LeaseFormModal({ visible, lease, onClose, onSubmit, onDelete }: LeaseFormModalProps) {
   const insets = useSafeAreaInsets();
+  const { contacts } = useContacts();
+  const { profile } = useSafety();
+  const contactOptions = useMemo(() => pickMaintenanceContacts(contacts), [contacts]);
   const [draft, setDraft] = useState<LeaseDraftInput>(() => buildLeaseDraft(lease));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [contactPickerOpen, setContactPickerOpen] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
-    setDraft(buildLeaseDraft(lease));
+    const next = buildLeaseDraft(lease);
+    if (!lease) {
+      // v1.7.0: prefill a NEW lease from Profile (property name / address) and
+      // the first landlord Contact. Editing an existing lease never overwrites.
+      const propertyPrefill = buildLeasePropertyPrefill(profile);
+      if (next.propertyLabel.trim().length === 0 && propertyPrefill.length > 0) {
+        next.propertyLabel = propertyPrefill;
+      }
+      const landlordDefaults = getLandlordContactDefaults(contacts);
+      if (landlordDefaults) {
+        if (next.landlordName.trim().length === 0) next.landlordName = landlordDefaults.landlordName;
+        if (next.landlordPhone.trim().length === 0) next.landlordPhone = landlordDefaults.landlordPhone;
+        if (next.landlordEmail.trim().length === 0) next.landlordEmail = landlordDefaults.landlordEmail;
+      }
+    }
+    setDraft(next);
     setError(null);
     setSaving(false);
     setDeleting(false);
     setConfirmDelete(false);
+    setContactPickerOpen(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, lease?.id, lease?.updated_at]);
+
+  const handlePickContact = (option: MaintenanceContactOption) => {
+    setDraft((current) => ({
+      ...current,
+      landlordName: option.fullName,
+      landlordPhone: option.phone ?? "",
+      landlordEmail: option.email ?? "",
+    }));
+    setError(null);
+    setContactPickerOpen(false);
+  };
 
   const update = <K extends keyof LeaseDraftInput>(key: K, value: LeaseDraftInput[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
@@ -156,6 +197,28 @@ export function LeaseFormModal({ visible, lease, onClose, onSubmit, onDelete }: 
               placeholder="e.g. Jordan Smith"
               editable={!busy}
             />
+            <View className="mt-2 flex-row flex-wrap items-center gap-2">
+              <Pressable
+                onPress={() => setContactPickerOpen(true)}
+                disabled={busy || contactOptions.length === 0}
+                accessibilityRole="button"
+                accessibilityLabel="Choose a landlord contact"
+                className={cn(
+                  "flex-row items-center rounded-full border border-primary bg-surface px-3.5 py-1.5 active:opacity-80",
+                  (busy || contactOptions.length === 0) && "opacity-50",
+                )}
+              >
+                <Ionicons name="people-outline" size={14} color={hearthTokens.colors.primary} />
+                <Text className="ml-1.5 font-inter-semibold text-xs text-primary">
+                  Choose from Contacts
+                </Text>
+              </Pressable>
+            </View>
+            {contactOptions.length === 0 ? (
+              <Text className="mt-1 font-inter-regular text-[11px] text-text-secondary">
+                Save your landlord in More &gt; Contacts to pick them here.
+              </Text>
+            ) : null}
             <QuickTextField
               label="Landlord phone (optional)"
               value={draft.landlordPhone}
@@ -275,6 +338,95 @@ export function LeaseFormModal({ visible, lease, onClose, onSubmit, onDelete }: 
             ) : null}
           </ScrollView>
         </View>
+
+        {contactPickerOpen ? (
+          <View
+            className="absolute inset-0 justify-end"
+            style={{ backgroundColor: "rgba(15, 23, 42, 0.45)" }}
+          >
+            <Pressable
+              onPress={() => setContactPickerOpen(false)}
+              accessibilityRole="button"
+              accessibilityLabel="Close contact picker"
+              className="absolute inset-0"
+            />
+            <View
+              className="max-h-[75%] overflow-hidden rounded-t-3xl bg-surface"
+              style={{ paddingBottom: insets.bottom + 12 }}
+            >
+              <View className="items-center pt-2.5">
+                <View className="h-1.5 w-10 rounded-full bg-border-strong" />
+              </View>
+              <View className="flex-row items-center px-4 pb-2 pt-3">
+                <Text className="flex-1 font-inter-bold text-lg text-text-primary">
+                  Choose a landlord
+                </Text>
+                <Pressable
+                  onPress={() => setContactPickerOpen(false)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close contact picker"
+                  hitSlop={8}
+                  className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
+                >
+                  <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+                </Pressable>
+              </View>
+              <ScrollView
+                className="px-4"
+                style={{ flexShrink: 1 }}
+                showsVerticalScrollIndicator={false}
+              >
+                {contactOptions.map((option, index) => (
+                  <Pressable
+                    key={option.id}
+                    onPress={() => handlePickContact(option)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Use ${option.fullName}`}
+                    className={cn(
+                      "flex-row items-center py-3 active:opacity-70",
+                      index > 0 && "border-t border-border",
+                    )}
+                  >
+                    <View className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-primary-soft">
+                      <Text className="font-inter-semibold text-xs text-primary">
+                        {option.initials}
+                      </Text>
+                    </View>
+                    <View className="flex-1 pr-2">
+                      <View className="flex-row items-center">
+                        <Text
+                          className="font-inter-semibold text-sm text-text-primary"
+                          numberOfLines={1}
+                        >
+                          {option.fullName}
+                        </Text>
+                        {option.isFavorite ? (
+                          <Ionicons
+                            name="star"
+                            size={12}
+                            color={hearthTokens.colors.primary}
+                            style={{ marginLeft: 6 }}
+                          />
+                        ) : null}
+                      </View>
+                      <Text
+                        className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+                        numberOfLines={1}
+                      >
+                        {formatMaintenanceContactMeta(option)}
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name="chevron-forward"
+                      size={16}
+                      color={hearthTokens.colors.textSecondary}
+                    />
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          </View>
+        ) : null}
       </KeyboardAvoidingView>
     </Modal>
   );

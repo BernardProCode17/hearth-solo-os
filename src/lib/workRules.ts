@@ -1,10 +1,17 @@
 import { getMonthKeyFromIso, shiftMonthKey } from "@/lib/budgetRules";
 import { formatCAD } from "@/lib/formatCAD";
-import { parseCurrencyInput, parseDecimalInput, parseIsoDateInput } from "@/lib/quickCreateRules";
+import {
+  parseCurrencyInput,
+  parseDecimalInput,
+  parseIsoDateInput,
+  parseTimeInput,
+} from "@/lib/quickCreateRules";
 import { formatShortDate } from "@/lib/taskRules";
 import type {
   IsoDate,
+  IsoTime,
   IsoTimestamp,
+  JobScheduleEntry,
   WorkJobType,
   WorkPayFrequency,
   WorkPayType,
@@ -520,6 +527,116 @@ export function getWorkErrorMessage(error: unknown): string {
 }
 
 // ------------------------------------------------------------------
+// Job schedule entries (v1.7.0, migration 019 — calendar multi-date picker)
+// ------------------------------------------------------------------
+
+export const MAX_JOB_SCHEDULE_ENTRIES = 20;
+
+export type ScheduleEntriesResult =
+  | { ok: true; entries: JobScheduleEntry[] }
+  | { ok: false; error: string };
+
+/** Validate + normalize picked schedule entries (dates, HH:MM times, one per date, sorted). */
+export function validateScheduleEntries(entries: JobScheduleEntry[]): ScheduleEntriesResult {
+  if (!Array.isArray(entries)) return { ok: true, entries: [] };
+  if (entries.length > MAX_JOB_SCHEDULE_ENTRIES) {
+    return { ok: false, error: `Keep up to ${MAX_JOB_SCHEDULE_ENTRIES} schedule dates per job.` };
+  }
+  const seenDates = new Set<string>();
+  const cleaned: JobScheduleEntry[] = [];
+  for (const entry of entries) {
+    const dateResult = parseIsoDateInput(entry.date ?? "");
+    if (dateResult.error !== null || dateResult.value === null) {
+      return { ok: false, error: "Each schedule date needs a valid date." };
+    }
+    let startTime: IsoTime | null = null;
+    let endTime: IsoTime | null = null;
+    if (entry.start_time && entry.start_time.trim().length > 0) {
+      const startResult = parseTimeInput(entry.start_time);
+      if (startResult.error !== null || startResult.value === null) {
+        return { ok: false, error: "Enter schedule times as HH:MM." };
+      }
+      startTime = startResult.value;
+    }
+    if (entry.end_time && entry.end_time.trim().length > 0) {
+      const endResult = parseTimeInput(entry.end_time);
+      if (endResult.error !== null || endResult.value === null) {
+        return { ok: false, error: "Enter schedule times as HH:MM." };
+      }
+      endTime = endResult.value;
+    }
+    if (startTime && endTime && endTime <= startTime) {
+      return { ok: false, error: "End time must be after the start time." };
+    }
+    if (seenDates.has(dateResult.value)) {
+      return { ok: false, error: "Each schedule date can only be added once." };
+    }
+    seenDates.add(dateResult.value);
+    cleaned.push({
+      id: entry.id && entry.id.trim().length > 0 ? entry.id : `sched_${dateResult.value}`,
+      date: dateResult.value,
+      start_time: startTime,
+      end_time: endTime,
+      note: entry.note && entry.note.trim().length > 0 ? entry.note.trim() : null,
+    });
+  }
+  cleaned.sort((a, b) => a.date.localeCompare(b.date));
+  return { ok: true, entries: cleaned };
+}
+
+/** Sanitize a stored `schedule_entries` JSON value into typed entries. */
+export function parseScheduleEntries(value: unknown): JobScheduleEntry[] {
+  if (!Array.isArray(value)) return [];
+  const entries: JobScheduleEntry[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Partial<JobScheduleEntry>;
+    const dateResult = parseIsoDateInput(typeof item.date === "string" ? item.date : "");
+    if (dateResult.error !== null || dateResult.value === null) continue;
+    entries.push({
+      id: typeof item.id === "string" && item.id.length > 0 ? item.id : `sched_${dateResult.value}`,
+      date: dateResult.value,
+      start_time: typeof item.start_time === "string" && item.start_time.length > 0 ? item.start_time : null,
+      end_time: typeof item.end_time === "string" && item.end_time.length > 0 ? item.end_time : null,
+      note: typeof item.note === "string" && item.note.trim().length > 0 ? item.note.trim() : null,
+    });
+  }
+  entries.sort((a, b) => a.date.localeCompare(b.date));
+  return entries;
+}
+
+/** `"09:00 – 17:00"`, `"09:00"`, or `"Time TBD"` for a schedule entry. */
+export function formatScheduleEntryTime(entry: Pick<JobScheduleEntry, "start_time" | "end_time">): string {
+  if (entry.start_time && entry.end_time) return `${entry.start_time} – ${entry.end_time}`;
+  if (entry.start_time) return entry.start_time;
+  if (entry.end_time) return `Until ${entry.end_time}`;
+  return "Time TBD";
+}
+
+/** `"Mon, Jun 3 · 09:00 – 17:00"` for an entry (falls back to the raw date). */
+export function formatScheduleEntryLabel(entry: JobScheduleEntry, todayIso: IsoDate): string {
+  return `${formatShortDate(entry.date, todayIso)} · ${formatScheduleEntryTime(entry)}`;
+}
+
+/** Entries on or after today, soonest first. */
+export function getUpcomingScheduleEntries(
+  entries: JobScheduleEntry[] | null | undefined,
+  todayIso: IsoDate,
+): JobScheduleEntry[] {
+  return parseScheduleEntries(entries ?? [])
+    .filter((entry) => entry.date >= todayIso)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Soonest upcoming schedule entry (or null). */
+export function getNextScheduleEntry(
+  entries: JobScheduleEntry[] | null | undefined,
+  todayIso: IsoDate,
+): JobScheduleEntry | null {
+  return getUpcomingScheduleEntries(entries, todayIso)[0] ?? null;
+}
+
+// ------------------------------------------------------------------
 // Drafts + validation
 // ------------------------------------------------------------------
 
@@ -528,6 +645,8 @@ export interface JobDraftInput {
   jobType: WorkJobType;
   location: string;
   scheduleNotes: string;
+  /** Multi-date/time schedule picked from the calendar (v1.7.0, migration 019). */
+  scheduleEntries: JobScheduleEntry[];
   payType: WorkPayType;
   /** Pay rate input (hourly rate / annual salary / per shift). */
   payRate: string;
@@ -547,6 +666,7 @@ export interface JobPayload {
   job_type: WorkJobType;
   location: string | null;
   schedule_notes: string | null;
+  schedule_entries: JobScheduleEntry[];
   pay_type: WorkPayType;
   pay_rate: number;
   pay_frequency: WorkPayFrequency;
@@ -607,6 +727,7 @@ export function buildNewJobDraft(regionCode: string | null | undefined): JobDraf
     jobType: "part_time",
     location: "",
     scheduleNotes: "",
+    scheduleEntries: [],
     payType: "hourly",
     payRate: "",
     payFrequency: "biweekly",
@@ -625,6 +746,7 @@ export interface JobDraftSource {
   job_type: WorkJobType;
   location?: string | null;
   schedule_notes?: string | null;
+  schedule_entries?: JobScheduleEntry[] | null;
   pay_type: WorkPayType;
   pay_rate: number;
   pay_frequency: WorkPayFrequency;
@@ -647,6 +769,7 @@ export function buildJobDraft(
     jobType: row.job_type,
     location: row.location ?? "",
     scheduleNotes: row.schedule_notes ?? "",
+    scheduleEntries: parseScheduleEntries(row.schedule_entries ?? []),
     payType: row.pay_type,
     payRate: String(row.pay_rate),
     payFrequency: row.pay_frequency,
@@ -700,6 +823,11 @@ export function validateJobDraft(draft: JobDraftInput): WorkDraftResult<JobPaylo
     scheduleDate = scheduleResult.value;
   }
 
+  const scheduleEntriesResult = validateScheduleEntries(draft.scheduleEntries ?? []);
+  if (!scheduleEntriesResult.ok) {
+    return { ok: false, error: scheduleEntriesResult.error };
+  }
+
   const incomeTax = parsePercentValue(draft.incomeTaxPct);
   if (incomeTax.error !== null || incomeTax.value === null) {
     return { ok: false, error: incomeTax.error ?? "Enter a percentage between 0 and 100." };
@@ -725,6 +853,7 @@ export function validateJobDraft(draft: JobDraftInput): WorkDraftResult<JobPaylo
       job_type: draft.jobType,
       location: trimmedOrNull(draft.location),
       schedule_notes: trimmedOrNull(draft.scheduleNotes),
+      schedule_entries: scheduleEntriesResult.entries,
       pay_type: draft.payType,
       pay_rate: rateResult.value,
       pay_frequency: draft.payFrequency,
@@ -868,6 +997,7 @@ export function getJobRateFieldLabel(payType: WorkPayType): string {
 export interface JobDetailLike extends JobLike {
   location?: string | null;
   schedule_notes?: string | null;
+  schedule_entries?: JobScheduleEntry[] | null;
   schedule_date?: IsoDate | null;
 }
 
@@ -899,6 +1029,16 @@ export function buildJobDetailRows(job: JobDetailLike, todayIso: IsoDate): JobDe
 
   rows.push({ label: "Address", value: job.location?.trim() || "Not set" });
   rows.push({ label: "Shift schedule", value: job.schedule_notes?.trim() || "Not set" });
+  const scheduleEntries = parseScheduleEntries(job.schedule_entries ?? []);
+  if (scheduleEntries.length > 0) {
+    const upcoming = getUpcomingScheduleEntries(scheduleEntries, todayIso);
+    const shown = (upcoming.length > 0 ? upcoming : scheduleEntries).slice(0, 3);
+    const more = scheduleEntries.length - shown.length;
+    rows.push({
+      label: "Scheduled dates",
+      value: `${shown.map((entry) => formatScheduleEntryLabel(entry, todayIso)).join(" · ")}${more > 0 ? ` · +${more} more` : ""}`,
+    });
+  }
   if (job.schedule_date) {
     rows.push({ label: "Next scheduled", value: formatShortDate(job.schedule_date, todayIso) });
   }

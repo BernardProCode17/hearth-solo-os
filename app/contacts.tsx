@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { ContactCard } from "@/components/contacts/ContactCard";
 import { ContactFormModal } from "@/components/contacts/ContactFormModal";
@@ -56,6 +57,19 @@ export default function ContactsScreen() {
   const counts = countContactsByRelationship(contacts);
   const displayContacts = selectContacts(contacts, query, relationshipFilter);
   const filtersActive = trimmedQuery.length > 0 || relationshipFilter !== "all";
+
+  /** v1.7.0: Global Search jumps here with `?q=<name>` (consumed once). */
+  const params = useLocalSearchParams<{ q?: string }>();
+  const qParam = Array.isArray(params.q) ? params.q[0] : params.q;
+  const handledQueryRef = useRef<string | null>(null);
+  useEffect(() => {
+    const q = (qParam ?? "").trim();
+    if (!q || handledQueryRef.current === q) return;
+    handledQueryRef.current = q;
+    router.setParams({ q: "" });
+    setRelationshipFilter("all");
+    setQuery(q);
+  }, [qParam]);
 
   const allPills: { value: ContactRelationshipFilter; label: string; count: number }[] = [
     { value: "all", label: "All", count: counts.all },
