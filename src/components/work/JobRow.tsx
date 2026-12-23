@@ -5,7 +5,7 @@ import { getTodayIso } from "@/lib/calendarPickerRules";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { formatShortDate } from "@/lib/taskRules";
-import { getNextScheduleEntry, parseScheduleEntries } from "@/lib/workRules";
+import { formatScheduleEntryTime, getNextScheduleEntry, parseScheduleEntries } from "@/lib/workRules";
 import { tabularNums } from "@/theme/tokens";
 import type { JobRow as JobRowData } from "@/types/contracts";
 
@@ -77,8 +77,8 @@ export function JobRow({
           numberOfLines={1}
         >
           Next shift · {formatShortDate(nextEntry.date, todayIso)}
-          {nextEntry.start_time
-            ? ` · ${nextEntry.start_time}${nextEntry.end_time ? `–${nextEntry.end_time}` : ""}`
+          {nextEntry.start_time || nextEntry.end_time
+            ? ` · ${formatScheduleEntryTime(nextEntry)}`
             : ""}
           {nextEntry.note ? ` · ${nextEntry.note}` : ""}
         </Text>

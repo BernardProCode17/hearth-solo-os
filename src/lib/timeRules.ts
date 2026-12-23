@@ -67,6 +67,15 @@ export function formatTimeValueDisplay(value: string | null | undefined): string
   return `${hour12}:${pad2(minute)} ${period}`;
 }
 
+/**
+ * 12-hour clock label for a stored HH:MM time ("09:00" -> "9:00 AM",
+ * "15:00" -> "3:00 PM"); null when unset or invalid (v1.7.1).
+ */
+export function formatClockLabel(value: string | null | undefined): string | null {
+  const display = formatTimeValueDisplay(value);
+  return display.length > 0 ? display : null;
+}
+
 /** Split HH:MM into 12-hour picker parts (null when empty/invalid). */
 export function splitTimeValue(value: string | null | undefined): TimeValueParts | null {
   const minutes = parseTimeValue(value);

@@ -248,6 +248,17 @@ export function resolveQuickContextParam(value: string | null | undefined): Quic
   return null;
 }
 
+/**
+ * Primary "For this screen" action highlighted in the Quick Create sheet
+ * (v1.7.1): Maintenance → Maintenance request, Lease → New lease, Notes →
+ * Quick note. Supplies returns null because its FAB opens the locked New
+ * Supply form directly.
+ */
+export function getContextPrimaryAction(context: QuickContextKey | null): QuickContextAction | null {
+  if (!context || context === "supplies") return null;
+  return getContextQuickActions(context)[0] ?? null;
+}
+
 /** Route params for `/quick-create` derived from the current path + Plan subview. */
 export function buildQuickCreateParams(
   pathname: string,
@@ -265,32 +276,47 @@ export type QuickCreateTargetParams = {
   mode: SupplyDocumentMode;
   /** Screen context key (v1.7.0) — "" when the screen has no context actions. */
   ctx: string;
-  /** Form to open immediately (page-level add buttons skip the action list). */
-  action: QuickCreateActionKey;
   /**
-   * v1.6.1 (QA batch 1): when set, the Supply/Document form is locked to this
-   * mode (Vault is documents-only — supplies creation lives on the Supplies
-   * screen). `null` = no lock.
+   * Form to open immediately (page-level add buttons skip the action list).
+   * `null` = open the action list (v1.7.1: Maintenance / Lease / Notes show
+   * their "For this screen" block first instead of auto-opening a Task form).
+   */
+  action: QuickCreateActionKey | null;
+  /**
+   * v1.6.1: when set, the Supply/Document form is locked to this mode. Vault
+   * (`/vault`) is documents-only; Supplies (`/supplies`, v1.7.1) is
+   * supplies-only. `null` = no lock.
    */
   lock: SupplyDocumentMode | null;
 };
 
+/** Sheet title when the Supply/Document form is locked to one mode. */
+export function getLockedQuickCreateTitle(mode: SupplyDocumentMode): string {
+  return mode === "document" ? "New Document" : "New Supply";
+}
+
 /**
- * Route params for page-level add buttons: opens the matching create form
- * directly via `action` while keeping `suggest` so the in-sheet action list
- * (reachable with the back chevron) still pins the same action first.
- * Vault (`/vault`) locks the form to Document mode so supplies cannot be
- * created from the Vault flow.
+ * Route params for page-level add buttons (tab `+`, screen FABs, header `+`):
+ * - Vault locks the Supply/Document form to Document mode; Supplies locks it
+ *   to Supply mode (v1.7.1 — no document creation from Supplies).
+ * - Screens with a primary "For this screen" action (Maintenance, Lease,
+ *   Notes) open the action list with `action: null` so the sheet highlights
+ *   the screen's own action instead of auto-opening a Task form.
+ * - Other routes open the suggested create form directly via `action`.
  */
 export function buildQuickCreateTargetParams(
   pathname: string,
   planView: QuickActionPlanView = "tasks",
 ): QuickCreateTargetParams {
   const base = buildQuickCreateParams(pathname, planView);
+  const route = normalizePathname(pathname);
+  const lock: SupplyDocumentMode | null =
+    route === "/vault" ? "document" : route === "/supplies" ? "supply" : null;
+  const primary = getContextPrimaryAction(getQuickContextKey(pathname));
   return {
     ...base,
-    action: base.suggest,
-    lock: normalizePathname(pathname) === "/vault" ? "document" : null,
+    action: primary ? null : base.suggest,
+    lock,
   };
 }
 

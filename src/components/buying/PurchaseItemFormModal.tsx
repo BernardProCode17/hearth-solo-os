@@ -14,6 +14,7 @@ import {
   QuickChoiceRow,
   QuickSaveButton,
   QuickTextField,
+  QuickToggleRow,
 } from "@/components/quick-create/FormControls";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
@@ -82,6 +83,8 @@ export function PurchaseItemFormModal({
   const [estimatedPrice, setEstimatedPrice] = useState("");
   const [notes, setNotes] = useState("");
   const [linkedSupplyId, setLinkedSupplyId] = useState<string | null>(null);
+  /** v1.7.1: create-mode "Also create a Supply" toggle (default OFF). */
+  const [createSupply, setCreateSupply] = useState(false);
   const [plannedDate, setPlannedDate] = useState("");
   const [listId, setListId] = useState<string | null>(null);
   const [newListName, setNewListName] = useState("");
@@ -118,6 +121,7 @@ export function PurchaseItemFormModal({
       setPlannedDate(item.planned_date ?? "");
       setListId(item.list_id);
       setNewListName("");
+      setCreateSupply(false);
     } else {
       const initialCategory = defaultCategory ?? "grocery";
       setName("");
@@ -131,6 +135,7 @@ export function PurchaseItemFormModal({
       setPlannedDate("");
       setListId(defaultListId);
       setNewListName("");
+      setCreateSupply(false);
     }
   }, [visible, item?.id, defaultListId, defaultCategory]);
 
@@ -151,6 +156,7 @@ export function PurchaseItemFormModal({
       plannedDate,
       listId,
       newListName,
+      createSupply,
     });
   };
 
@@ -442,6 +448,16 @@ export function PurchaseItemFormModal({
                 );
               })}
             </View>
+
+            {item === null ? (
+              <QuickToggleRow
+                label="Also create a Supply"
+                description="Adds this item to Supplies inventory and links the two — existing supplies with the same name are linked instead of duplicated."
+                value={createSupply}
+                onChange={setCreateSupply}
+                disabled={saving}
+              />
+            ) : null}
 
             <QuickSaveButton
               label={item ? "Save changes" : "Add to Buying list"}

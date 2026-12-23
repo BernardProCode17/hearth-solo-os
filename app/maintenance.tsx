@@ -11,7 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
+import { QuickCreateFab } from "@/components/navigation/QuickCreateFab";
 import { MaintenancePhotoThumb } from "@/components/renter/MaintenancePhotoThumb";
 import { MaintenanceRequestFormModal } from "@/components/renter/MaintenanceRequestFormModal";
 import {
@@ -170,12 +170,11 @@ export default function MaintenanceScreen() {
         title="Maintenance"
         backLabel="More"
         onBack={() => goBackOr("/more")}
-        right={<QuickCreateHeaderButton />}
       />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 112 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -387,11 +386,13 @@ export default function MaintenanceScreen() {
           <EmptyState
             icon="construct-outline"
             title="No maintenance requests yet"
-            description="Log a repair request with the + button (header or Quick Create) — category, priority, key dates, photos, landlord contact, and cost estimate stay in one place."
+            description="Log a repair request with the green + button — category, priority, key dates, photos, landlord contact, and cost estimate stay in one place."
             className="py-8"
           />
         )}
       </ScrollView>
+
+      <QuickCreateFab />
 
       <MaintenancePhotoViewer photoPath={viewerPath} onClose={() => setViewerPath(null)} />
 

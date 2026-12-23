@@ -35,6 +35,7 @@ import {
   getDefaultListTypeForCategory,
   getPurchaseCategoryLabel,
   getPurchaseErrorMessage,
+  planSupplyForNewPurchase,
   planSupplySync,
   validateBoughtDraft,
   type BoughtDraftInput,
@@ -64,11 +65,14 @@ export interface PurchasesContextValue {
   /**
    * Create a planned purchase. When `newListName` is non-empty, a Purchase
    * List with that name is found or created (type defaults from the item's
-   * category) and the item is attached to it.
+   * category) and the item is attached to it. With `options.createSupply`
+   * (v1.7.1 "Also create a Supply" toggle) a Supply is created — or an
+   * existing same-name Supply linked — and stored as `linked_supply_id`.
    */
   createItem: (
     input: PurchaseItemCreateInput,
     newListName?: string | null,
+    options?: { createSupply?: boolean },
   ) => Promise<PurchaseItemRow>;
   updateItem: (
     itemId: string,
@@ -236,6 +240,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
     async (
       input: PurchaseItemCreateInput,
       newListName?: string | null,
+      options?: { createSupply?: boolean },
     ): Promise<PurchaseItemRow> => {
       if (!user) throw new Error("Sign in to manage your Buying list.");
       setActionError(null);
@@ -245,7 +250,51 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
           newListName,
           input.category,
         );
-        const created = await createPurchaseItemRequest(user.id, { ...input, ...listFields });
+
+        // v1.7.1: optional "Also create a Supply" — link an existing same-name
+        // supply or create one, then store it as the item's linked_supply_id.
+        let linkedSupplyId = input.linked_supply_id;
+        let createdSupplyId: string | null = null;
+        if (options?.createSupply) {
+          const plan = planSupplyForNewPurchase({
+            consumables: consumables.map((row) => ({
+              id: row.id,
+              name: row.name,
+              quantity: row.quantity,
+            })),
+            itemName: input.name,
+            categoryLabel: getPurchaseCategoryLabel(input.category),
+            quantity: input.quantity,
+            unit: input.unit,
+          });
+          if (plan.mode === "link") {
+            linkedSupplyId = plan.consumableId;
+          } else {
+            const supply = await createConsumable({
+              name: plan.name,
+              category: plan.category,
+              quantity: plan.quantity,
+              unit: plan.unit,
+              restock_threshold: plan.restockThreshold,
+              last_restocked_at: null,
+              last_price: null,
+            });
+            createdSupplyId = supply.id;
+            linkedSupplyId = supply.id;
+          }
+        }
+
+        let created: PurchaseItemRow;
+        try {
+          created = await createPurchaseItemRequest(user.id, {
+            ...input,
+            ...listFields,
+            linked_supply_id: linkedSupplyId,
+          });
+        } catch (itemError) {
+          if (createdSupplyId) await deleteConsumable(createdSupplyId).catch(() => undefined);
+          throw itemError;
+        }
         setItems((current) => [created, ...current]);
         return created;
       } catch (mutationError) {
@@ -254,7 +303,7 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
         throw new Error(message);
       }
     },
-    [user, resolveListFields],
+    [user, resolveListFields, consumables, createConsumable, deleteConsumable],
   );
 
   const updateItem = useCallback(

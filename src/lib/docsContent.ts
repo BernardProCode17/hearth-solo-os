@@ -37,7 +37,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "quick-create",
         title: "Quick Create (+)",
         icon: "add-circle-outline",
-        body: "The center + button opens a short form for the thing you add most: Task, Event, Expense or Bill, Note, Supply or Document, or Purchase item. Hearth suggests the best action for the screen you are on. Search everything right at the top (tasks, events, bills, purchases, supplies, jobs, notes, contacts, documents, ID card labels), and use For this screen quick actions on Supplies, Maintenance, Lease & Condition Log, and Notes. On Vault, + adds a private document only — supplies are created from Supplies.",
+        body: "The center + button (and the green floating + on Supplies, Maintenance, Lease & Condition Log, and Notes) opens a short form for the thing you add most: Task, Event, Expense or Bill, Note, Supply or Document, or Purchase item. Hearth highlights the best action for the screen you are on: Maintenance highlights Maintenance request, Lease & Condition Log highlights New lease, Notes highlights Quick note. Supplies opens New Supply only, and Vault opens New Document only. Search everything right at the top (tasks, events, bills, purchases, supplies, jobs, notes, contacts, documents, ID card labels), and use the For this screen quick actions to reach each screen's own form.",
       },
       {
         key: "plan",
@@ -49,7 +49,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "budget",
         title: "Budget",
         icon: "wallet-outline",
-        body: "Three views: Fund (Current Funds minus Planned Spend equals Projected Leftover, plus upcoming bills), ExIn (income and recent expenses), and Purchases (your shopping list; the tax rate comes from your Profile). Marking an item bought can log an expense and, if you turn on Add to Supplies inventory, restock a supply too.",
+        body: "Three views: Fund (Current Funds minus Planned Spend equals Projected Leftover, plus upcoming bills), ExIn (income and recent expenses), and Purchases (your shopping list; the tax rate comes from your Profile). Marking an item bought can log an expense and, if you turn on Add to Supplies inventory, restock a supply too. When adding a planned item, turn on Also create a Supply to add it to Supplies inventory right away (existing supplies with the same name are linked instead of duplicated).",
       },
       {
         key: "work",
@@ -169,7 +169,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         icon: "mail-outline",
         body: "Once the required fields are filled in, the form builds an email with every detail and your photos attached, then hands it to your mail app so you can review and send.",
         steps: [
-          "Open More, then Maintenance, and tap New request (or tap a request to edit it).",
+          "Open More, then Maintenance, tap the green + button and choose Maintenance request (or tap a request to edit it).",
           "Fill in at least the title, then add room, description, dates, cost estimate, landlord contact, and up to 6 photos.",
           "Tap Send request by email. Use Choose from Contacts (or type a landlord contact) to set the recipient; your Lease landlord email is the fallback.",
           "Review the draft in your mail app and send it. Your form stays exactly as you left it - tap Add request or Save changes to keep it in Hearth too.",
@@ -194,7 +194,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         steps: [
           "Open Plan, switch to Calendar, and tap the month title (for example December 2026).",
           "Pick a year from the paged year grid, then tap a month to jump straight there.",
-          "On Work, edit or add a job and tap Pick dates — tap any number of days, optionally set one shared start/end time and note, then save the job.",
+          "On Work, edit or add a job and tap Pick dates — tap any number of days, pick one shared start/end time with the AM/PM time picker (time, not raw hours), add a note, then save the job.",
         ],
       },
       {

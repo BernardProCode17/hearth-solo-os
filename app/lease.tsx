@@ -11,7 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
+import { QuickCreateFab } from "@/components/navigation/QuickCreateFab";
 import { ConditionLogFormModal } from "@/components/renter/ConditionLogFormModal";
 import { ConditionPhotoThumb } from "@/components/renter/ConditionPhotoThumb";
 import { LeaseFormModal } from "@/components/renter/LeaseFormModal";
@@ -248,12 +248,11 @@ export default function LeaseScreen() {
         title="Lease & Condition Log"
         backLabel="More"
         onBack={() => goBackOr("/more")}
-        right={<QuickCreateHeaderButton />}
       />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 112 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -430,9 +429,9 @@ export default function LeaseScreen() {
           <Card className="mt-3">
             <Text className="font-inter-medium text-sm text-text-primary">No active lease</Text>
             <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-              Add your lease with the + button (header or Quick Create) to see days left, the
-              notice-to-vacate deadline, insurance renewal, and deposit. Your Profile property
-              name and landlord contact prefill the form.
+              Add your lease with the green + button to see days left, the notice-to-vacate
+              deadline, insurance renewal, and deposit. Your Profile property name and landlord
+              contact prefill the form.
             </Text>
           </Card>
         )}
@@ -613,7 +612,7 @@ export default function LeaseScreen() {
           <EmptyState
             icon="camera-outline"
             title={`No ${activeLogType === "move_in" ? "Move-In" : "Move-Out"} entries yet`}
-            description="Add a room-by-room condition card with the + button (header or Quick Create) — ratings, notes, and dated photos protect your deposit."
+            description="Add a room-by-room condition card with the green + button — ratings, notes, and dated photos protect your deposit."
             className="py-8"
           />
         )}
@@ -623,6 +622,8 @@ export default function LeaseScreen() {
           file” note.
         </Text>
       </ScrollView>
+
+      <QuickCreateFab />
 
       <LeaseFormModal
         visible={leaseFormVisible}

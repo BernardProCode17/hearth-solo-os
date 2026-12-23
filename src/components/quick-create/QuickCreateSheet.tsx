@@ -22,7 +22,9 @@ import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import {
+  getContextPrimaryAction,
   getContextQuickActions,
+  getLockedQuickCreateTitle,
   getOrderedQuickActions,
   getQuickContextLabel,
   resolveLockedSupplyDocumentModeParam,
@@ -111,6 +113,11 @@ export function QuickCreateSheet() {
   const context = resolveQuickContextParam(firstParam(params.ctx));
   const contextActions = getContextQuickActions(context);
   const contextLabel = context ? getQuickContextLabel(context) : null;
+  /**
+   * v1.7.1: the screen's own primary action (Maintenance request / New lease /
+   * Quick note) is highlighted instead of the generic grid "Suggested" match.
+   */
+  const contextPrimary = getContextPrimaryAction(context);
 
   const [activeAction, setActiveAction] = useState<QuickCreateActionKey | null>(
     lockedMode ? "supply_document" : directAction,
@@ -180,7 +187,7 @@ export function QuickCreateSheet() {
   };
 
   const headerTitle = lockedMode
-    ? "New Document"
+    ? getLockedQuickCreateTitle(lockedMode)
     : activeAction
       ? ACTION_META[activeAction].label
       : "Quick Create";
@@ -257,32 +264,45 @@ export function QuickCreateSheet() {
                   For this screen · {contextLabel}
                 </Text>
                 <View className="overflow-hidden rounded-2xl border border-primary bg-primary-soft">
-                  {contextActions.map((contextAction, index) => (
-                    <Pressable
-                      key={contextAction.key}
-                      onPress={() => handleContextAction(contextAction)}
-                      accessibilityRole="button"
-                      accessibilityLabel={contextAction.label}
-                      className={cn(
-                        "flex-row items-center px-3 py-2.5 active:opacity-70",
-                        index > 0 && "border-t border-border",
-                      )}
-                    >
-                      <View className="flex-1 pr-2">
-                        <Text className="font-inter-semibold text-sm text-text-primary">
-                          {contextAction.label}
-                        </Text>
-                        <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                          {contextAction.description}
-                        </Text>
-                      </View>
-                      <Ionicons
-                        name="arrow-forward"
-                        size={16}
-                        color={hearthTokens.colors.primary}
-                      />
-                    </Pressable>
-                  ))}
+                  {contextActions.map((contextAction, index) => {
+                    const isPrimary = contextPrimary?.key === contextAction.key;
+                    return (
+                      <Pressable
+                        key={contextAction.key}
+                        onPress={() => handleContextAction(contextAction)}
+                        accessibilityRole="button"
+                        accessibilityLabel={contextAction.label}
+                        className={cn(
+                          "flex-row items-center px-3 py-2.5 active:opacity-70",
+                          index > 0 && "border-t border-border",
+                          isPrimary && "bg-surface",
+                        )}
+                      >
+                        <View className="flex-1 pr-2">
+                          <Text className="font-inter-semibold text-sm text-text-primary">
+                            {contextAction.label}
+                          </Text>
+                          {isPrimary ? (
+                            <View className="mt-0.5 flex-row items-center">
+                              <StatusDot tone="sage" size={6} />
+                              <Text className="ml-1.5 font-inter-medium text-[11px] text-primary">
+                                Suggested · {contextAction.description}
+                              </Text>
+                            </View>
+                          ) : (
+                            <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+                              {contextAction.description}
+                            </Text>
+                          )}
+                        </View>
+                        <Ionicons
+                          name="arrow-forward"
+                          size={16}
+                          color={hearthTokens.colors.primary}
+                        />
+                      </Pressable>
+                    );
+                  })}
                 </View>
               </View>
             ) : null}
@@ -291,12 +311,12 @@ export function QuickCreateSheet() {
               Everything
             </Text>
             <Text className="mb-3 font-inter-regular text-sm text-text-secondary">
-              Pick an action — the suggested one matches your current screen.
+              Pick an action — the highlighted one matches your current screen.
             </Text>
             <View className="flex-row flex-wrap justify-between">
               {orderedActions.map((key) => {
                 const meta = ACTION_META[key];
-                const isSuggested = key === suggestedAction;
+                const isSuggested = key === suggestedAction && !contextPrimary;
                 return (
                   <Pressable
                     key={key}

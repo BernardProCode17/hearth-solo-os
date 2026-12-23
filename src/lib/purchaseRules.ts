@@ -137,6 +137,11 @@ export interface PurchaseDraftInput {
   listId: string | null;
   /** Optional new list name typed inline (creates/attaches a list when non-empty). */
   newListName: string;
+  /**
+   * v1.7.1: UI-only "Also create a Supply" toggle (create mode only). Not part
+   * of the payload — the caller turns it into a consumable + linked_supply_id.
+   */
+  createSupply?: boolean;
 }
 
 export interface PurchasePayload {
@@ -567,6 +572,45 @@ export function planSupplySync(input: {
     quantity,
     unit: input.unit,
     lastPrice,
+  };
+}
+
+export type NewPurchaseSupplyPlan =
+  | { mode: "link"; consumableId: string }
+  | {
+      mode: "create";
+      name: string;
+      category: string;
+      quantity: number;
+      unit: string | null;
+      restockThreshold: number;
+    };
+
+/**
+ * Decide how a NEW planned purchase optionally adds a Supply (v1.7.1): link an
+ * existing supply with the same name (case-insensitive), else create a new one
+ * with the item's quantity (no price yet — Mark bought records the price).
+ */
+export function planSupplyForNewPurchase(input: {
+  consumables: SupplySyncSource[];
+  itemName: string;
+  categoryLabel: string;
+  quantity: number;
+  unit: string | null;
+}): NewPurchaseSupplyPlan {
+  const normalizedName = input.itemName.trim().toLowerCase();
+  const matched =
+    input.consumables.find((item) => item.name.trim().toLowerCase() === normalizedName) ?? null;
+  if (matched) {
+    return { mode: "link", consumableId: matched.id };
+  }
+  return {
+    mode: "create",
+    name: input.itemName.trim(),
+    category: input.categoryLabel,
+    quantity: roundMoney(Math.max(0, input.quantity)),
+    unit: input.unit,
+    restockThreshold: 1,
   };
 }
 

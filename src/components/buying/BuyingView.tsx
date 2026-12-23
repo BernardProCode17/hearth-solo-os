@@ -155,7 +155,9 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
       if (editingItem) {
         await updateItem(editingItem.id, validation.payload, draft.newListName);
       } else {
-        await createItem(validation.payload, draft.newListName);
+        await createItem(validation.payload, draft.newListName, {
+          createSupply: draft.createSupply === true,
+        });
       }
       setFormVisible(false);
       setEditingItem(null);

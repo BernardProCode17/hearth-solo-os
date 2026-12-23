@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { QuickSaveButton, QuickTextField } from "@/components/quick-create/FormControls";
-import { InlineError } from "@/components/ui";
+import { InlineError, TimeField } from "@/components/ui";
 import {
   buildCalendarMonthCells,
   chunkCalendarWeeks,
@@ -17,6 +17,7 @@ import {
 import { cn } from "@/lib/cn";
 import { parseTimeInput } from "@/lib/quickCreateRules";
 import { formatShortDate } from "@/lib/taskRules";
+import { getScheduleTimeHint } from "@/lib/workRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { IsoTime, JobScheduleEntry } from "@/types/contracts";
 
@@ -100,7 +101,7 @@ export function SchedulePickerModal({
       end = endResult.value;
     }
     if (start && end && end <= start) {
-      setError("End time must be after the start time.");
+      setError(getScheduleTimeHint(start, end) ?? "End time must be after the start time.");
       return;
     }
     const trimmedNote = note.trim().length > 0 ? note.trim() : null;
@@ -128,6 +129,7 @@ export function SchedulePickerModal({
     .sort((a, b) => a.localeCompare(b))
     .map((iso) => formatShortDate(iso, todayIso))
     .join(", ");
+  const timeHint = getScheduleTimeHint(startTime, endTime);
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -258,32 +260,39 @@ export function SchedulePickerModal({
 
             <View className="flex-row gap-3">
               <View className="flex-1">
-                <QuickTextField
+                <TimeField
                   label="Start time (optional)"
                   value={startTime}
-                  onChangeText={(value) => {
+                  onChange={(value) => {
                     setStartTime(value);
                     setError(null);
                   }}
-                  placeholder="09:00"
-                  autoCapitalize="none"
-                  editable
+                  placeholder="Pick start"
+                  allowClear
+                  accessibilityLabel="Start time"
                 />
               </View>
               <View className="flex-1">
-                <QuickTextField
+                <TimeField
                   label="End time (optional)"
                   value={endTime}
-                  onChangeText={(value) => {
+                  onChange={(value) => {
                     setEndTime(value);
                     setError(null);
                   }}
-                  placeholder="17:00"
-                  autoCapitalize="none"
-                  editable
+                  placeholder="Pick end"
+                  allowClear
+                  accessibilityLabel="End time"
                 />
               </View>
             </View>
+            {timeHint ? (
+              <Text className="mt-1 font-inter-regular text-xs text-warning">{timeHint}</Text>
+            ) : (
+              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                Leave both blank for an all-day shift.
+              </Text>
+            )}
 
             <QuickTextField
               label="Note (optional)"

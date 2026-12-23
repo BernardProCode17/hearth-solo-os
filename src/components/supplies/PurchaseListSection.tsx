@@ -189,7 +189,9 @@ export function PurchaseListSection({
       if (editingItem) {
         await updateItem(editingItem.id, validation.payload, draft.newListName);
       } else {
-        await createItem(validation.payload, draft.newListName);
+        await createItem(validation.payload, draft.newListName, {
+          createSupply: draft.createSupply === true,
+        });
       }
       setItemFormVisible(false);
       setEditingItem(null);
@@ -286,7 +288,7 @@ export function PurchaseListSection({
             <EmptyState
               icon="list-outline"
               title="No purchase lists yet"
-              description="Use the + button (header or Quick Create) to create a list, pick its type, then add items right inside it. Single items can still be added without a list in Budget → Purchases."
+              description="Create a list from Budget → Purchases → Add item (type a new list name) — items stay in sync with Budget → Purchases."
               className="py-8"
             />
           ) : (
@@ -397,8 +399,8 @@ export function PurchaseListSection({
           </View>
 
           <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
-            Add items with the + button (header or Quick Create) — new items default to this
-            list and its category.
+            Add items from Budget → Purchases → Add item — new items default to this list and its
+            category.
           </Text>
 
           {confirmDeleteList ? (

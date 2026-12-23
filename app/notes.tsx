@@ -12,7 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
+import { QuickCreateFab } from "@/components/navigation/QuickCreateFab";
 import { NoteCard } from "@/components/notes/NoteCard";
 import { NoteEditorCard } from "@/components/notes/NoteEditorCard";
 import { NotebookFormModal } from "@/components/notes/NotebookFormModal";
@@ -211,12 +211,11 @@ export default function NotesScreen() {
         title="Notes"
         backLabel="More"
         onBack={() => goBackOr("/more")}
-        right={<QuickCreateHeaderButton label="New" />}
       />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 112 }}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode={KEYBOARD_DISMISS_MODE}
@@ -315,7 +314,7 @@ export default function NotesScreen() {
           <EmptyState
             icon="document-text-outline"
             title="No notes yet"
-            description="Tap + New or the + button to save a reference note."
+            description="Tap the green + button to save a reference note."
             className="py-10"
           />
         ) : (
@@ -471,6 +470,8 @@ export default function NotesScreen() {
           </>
         )}
       </ScrollView>
+
+      <QuickCreateFab />
 
       <NotePhotoViewer photoPath={viewerPath} onClose={() => setViewerPath(null)} />
 

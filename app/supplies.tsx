@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
+import { QuickCreateFab } from "@/components/navigation/QuickCreateFab";
 import { PurchaseListSection } from "@/components/supplies/PurchaseListSection";
 import { SupplyItemFormModal } from "@/components/supplies/SupplyItemFormModal";
 import { SupplyRow } from "@/components/supplies/SupplyRow";
@@ -131,12 +131,11 @@ export default function SuppliesScreen() {
         title="Supplies"
         backLabel="More"
         onBack={() => goBackOr("/more")}
-        right={<QuickCreateHeaderButton />}
       />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 112 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -193,7 +192,7 @@ export default function SuppliesScreen() {
               <EmptyState
                 icon="cube-outline"
                 title="No items yet"
-                description="Log items you already own — use the + button (header or Quick Create) to add one, or turn on Add to Supplies inventory when marking a purchase bought."
+                description="Log items you already own — tap the green + button to add one, or turn on Add to Supplies inventory when marking a purchase bought."
                 className="py-10"
               />
             )}
@@ -207,6 +206,8 @@ export default function SuppliesScreen() {
           </View>
         )}
       </ScrollView>
+
+      <QuickCreateFab />
 
       <SupplyItemFormModal
         visible={itemFormVisible}

@@ -7,6 +7,7 @@ import {
   parseTimeInput,
 } from "@/lib/quickCreateRules";
 import { formatShortDate } from "@/lib/taskRules";
+import { formatClockLabel } from "@/lib/timeRules";
 import type {
   IsoDate,
   IsoTime,
@@ -605,15 +606,35 @@ export function parseScheduleEntries(value: unknown): JobScheduleEntry[] {
   return entries;
 }
 
-/** `"09:00 – 17:00"`, `"09:00"`, or `"Time TBD"` for a schedule entry. */
+/** `"9:00 AM – 5:00 PM"`, `"9:00 AM"`, or `"Time TBD"` for a schedule entry (12-hour, v1.7.1). */
 export function formatScheduleEntryTime(entry: Pick<JobScheduleEntry, "start_time" | "end_time">): string {
-  if (entry.start_time && entry.end_time) return `${entry.start_time} – ${entry.end_time}`;
-  if (entry.start_time) return entry.start_time;
-  if (entry.end_time) return `Until ${entry.end_time}`;
+  const start = formatClockLabel(entry.start_time);
+  const end = formatClockLabel(entry.end_time);
+  if (start && end) return `${start} – ${end}`;
+  if (start) return start;
+  if (end) return `Until ${end}`;
   return "Time TBD";
 }
 
-/** `"Mon, Jun 3 · 09:00 – 17:00"` for an entry (falls back to the raw date). */
+/**
+ * Live helper for the schedule picker when the picked end time is not after
+ * the start time (v1.7.1). Returns null while the pair is fine or incomplete.
+ */
+export function getScheduleTimeHint(
+  startTime: string | null | undefined,
+  endTime: string | null | undefined,
+): string | null {
+  const startText = (startTime ?? "").trim();
+  const endText = (endTime ?? "").trim();
+  if (startText.length === 0 || endText.length === 0) return null;
+  const start = parseTimeInput(startText);
+  const end = parseTimeInput(endText);
+  if (start.value === null || end.value === null) return null;
+  if (end.value > start.value) return null;
+  return "End time is before the start time. For an overnight shift, end at 11:55 PM and add a note like “overnight”.";
+}
+
+/** `"Mon, Jun 3 · 9:00 AM – 5:00 PM"` for an entry (falls back to the raw date). */
 export function formatScheduleEntryLabel(entry: JobScheduleEntry, todayIso: IsoDate): string {
   return `${formatShortDate(entry.date, todayIso)} · ${formatScheduleEntryTime(entry)}`;
 }
