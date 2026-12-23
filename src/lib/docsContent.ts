@@ -111,7 +111,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "notes",
         title: "Notes",
         icon: "document-text-outline",
-        body: "Searchable reference notes organised into notebooks. Pin the ones you check often.",
+        body: "Searchable reference notes organised into notebooks. Pin the ones you check often. Attach up to 6 photos to a note when you create or edit it — photos stay private in your Vault and open full-size through short-lived signed links.",
       },
       {
         key: "vault",

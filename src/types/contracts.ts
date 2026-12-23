@@ -235,6 +235,11 @@ export interface NoteFields {
   pinned: boolean;
   /** Optional notebook (migration 014); null = standalone single note. */
   notebook_id: string | null;
+  /**
+   * Private `vault` Storage object paths for attached photos (migration 018,
+   * v1.6.1): `<uid>/notes/<timestamp>-<file>`; empty array when no photos.
+   */
+  photo_paths: string[];
 }
 export interface NoteRow extends BaseRow, NoteFields {}
 export type NoteInsert = BaseInsert & Partial<Omit<NoteFields, "title">> & { title: string };

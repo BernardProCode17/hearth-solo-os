@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -15,7 +16,7 @@ import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHead
 import { NoteCard } from "@/components/notes/NoteCard";
 import { NoteEditorCard } from "@/components/notes/NoteEditorCard";
 import { NotebookFormModal } from "@/components/notes/NotebookFormModal";
-import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
+import { EmptyState, GroupedCard, InlineError, PrivateImage, ScreenHeader } from "@/components/ui";
 import { useNotes } from "@/context/NotesContext";
 import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
@@ -31,10 +32,51 @@ import { getLocalTodayIso } from "@/lib/taskRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { NoteRow, NotebookRow } from "@/types/contracts";
 
+/** Full-size private photo viewer for a note attachment (v1.6.1, migration 018). */
+function NotePhotoViewer({
+  photoPath,
+  onClose,
+}: {
+  photoPath: string | null;
+  onClose: () => void;
+}) {
+  return (
+    <Modal visible={photoPath !== null} transparent animationType="fade" onRequestClose={onClose}>
+      <View className="flex-1 items-center justify-center bg-black/80 px-4">
+        <Pressable
+          onPress={onClose}
+          accessibilityRole="button"
+          accessibilityLabel="Close photo preview"
+          className="absolute inset-0"
+        />
+        {photoPath ? (
+          <View className="w-full items-center">
+            <PrivateImage
+              storagePath={photoPath}
+              accessibilityLabel="Note photo"
+              contentFit="contain"
+              style={{ width: "100%", height: 320 }}
+            />
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              accessibilityLabel="Close photo preview"
+              className="mt-4 rounded-xl bg-surface px-5 py-2.5 active:opacity-80"
+            >
+              <Text className="font-inter-semibold text-sm text-text-primary">Close</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
+    </Modal>
+  );
+}
+
 /**
  * Notes (#10): searchable reference notes organised into Single Notes +
  * user notebooks (v1.3.1). Notebook chips filter the list; notes move between
  * notebooks in the inline editor / Quick Create. Pin toggle, pull-to-refresh.
+ * v1.6.1: note photo thumbnails open a full-size private viewer.
  */
 export default function NotesScreen() {
   const {
@@ -58,6 +100,7 @@ export default function NotesScreen() {
   const [selectedNotebookId, setSelectedNotebookId] = useState<string | null>(null);
   const [notebookModalVisible, setNotebookModalVisible] = useState(false);
   const [editingNotebook, setEditingNotebook] = useState<NotebookRow | null>(null);
+  const [viewerPath, setViewerPath] = useState<string | null>(null);
 
   const todayIso = getLocalTodayIso();
   const trimmedQuery = query.trim();
@@ -134,6 +177,7 @@ export default function NotesScreen() {
         pending={pinPendingIds.includes(note.id)}
         notebook={notebook ? { title: notebook.title, color: notebook.color } : null}
         divider={divider}
+        onOpenPhoto={(path) => setViewerPath(path)}
         onEdit={() => setEditingId(note.id)}
         onTogglePin={() => handleTogglePin(note)}
       />
@@ -422,6 +466,8 @@ export default function NotesScreen() {
           </>
         )}
       </ScrollView>
+
+      <NotePhotoViewer photoPath={viewerPath} onClose={() => setViewerPath(null)} />
 
       <NotebookFormModal
         visible={notebookModalVisible}

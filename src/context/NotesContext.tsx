@@ -27,6 +27,8 @@ import {
   type NoteCreateInput,
   type NoteUpdateInput,
 } from "@/lib/notes";
+import { invalidateSignedUrl } from "@/lib/signedUrlCache";
+import { removeVaultFile } from "@/lib/vaultStorage";
 import type { NoteRow, NotebookRow } from "@/types/contracts";
 
 export interface NotesContextValue {
@@ -163,8 +165,14 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       if (!user) throw new Error("Sign in to manage notes.");
       setActionError(null);
       try {
-        await deleteNoteRequest(user.id, noteId);
+        const deleted = await deleteNoteRequest(user.id, noteId);
         setNotes((current) => current.filter((note) => note.id !== noteId));
+        // Row-first cleanup: remove the note's private vault photos best-effort
+        // (same pattern as RenterCareContext maintenance requests, v1.6.1).
+        for (const path of deleted.photo_paths) {
+          invalidateSignedUrl(path);
+          void removeVaultFile(path).catch(() => undefined);
+        }
       } catch (mutationError) {
         const message = getNoteErrorMessage(mutationError);
         setActionError(message);

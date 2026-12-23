@@ -102,6 +102,29 @@ export function buildMaintenanceStoragePath(
   return `${owner}/${MAINTENANCE_PHOTO_FOLDER}/${now}-${sanitizeFileName(fileName)}`;
 }
 
+/** Sub-folder inside the private `vault` bucket used by note photos (v1.6.1). */
+export const NOTES_PHOTO_FOLDER = "notes";
+
+/** Maximum number of photos kept on a single note (v1.6.1). */
+export const MAX_NOTE_PHOTOS = 6;
+
+/**
+ * Note photo object path: `<userId>/notes/<timestamp>-<safeFileName>`.
+ * The first folder is still the user id, so the `vault` bucket RLS
+ * (`(storage.foldername(name))[1] = auth.uid()::text`) allows it unchanged.
+ */
+export function buildNoteStoragePath(
+  userId: string,
+  fileName: string,
+  now: number = Date.now(),
+): string {
+  const owner = userId.trim();
+  if (owner.length === 0) {
+    throw new Error("A signed-in user is required to store files.");
+  }
+  return `${owner}/${NOTES_PHOTO_FOLDER}/${now}-${sanitizeFileName(fileName)}`;
+}
+
 /** Metadata-only rows created by Quick Create use a `pending/...` placeholder path. */
 export function isPendingStoragePath(storagePath: string): boolean {
   return storagePath.startsWith("pending/");

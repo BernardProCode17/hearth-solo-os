@@ -9,6 +9,7 @@ import { getUploadBytesError } from "@/lib/uploadRules";
 import {
   VAULT_MAX_BYTES,
   buildMaintenanceStoragePath,
+  buildNoteStoragePath,
   buildVaultStoragePath,
   isPendingStoragePath,
   validateVaultFile,
@@ -38,7 +39,7 @@ export interface UploadedVaultFile {
 export async function uploadVaultFile(
   userId: string,
   file: VaultFileInput,
-  options: { folder?: "maintenance" } = {},
+  options: { folder?: "maintenance" | "notes" } = {},
 ): Promise<UploadedVaultFile> {
   const validation = validateVaultFile({ mimeType: file.mimeType, size: file.size });
   if (!validation.ok) {
@@ -48,7 +49,9 @@ export async function uploadVaultFile(
   const storagePath =
     options.folder === "maintenance"
       ? buildMaintenanceStoragePath(userId, file.name)
-      : buildVaultStoragePath(userId, file.name);
+      : options.folder === "notes"
+        ? buildNoteStoragePath(userId, file.name)
+        : buildVaultStoragePath(userId, file.name);
   const contentType = validation.mimeType;
 
   let bytes: ArrayBuffer;

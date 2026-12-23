@@ -12,6 +12,8 @@ export interface NoteCreateInput {
   pinned?: boolean;
   /** Optional notebook (v1.3.1); null/undefined = standalone single note. */
   notebook_id?: string | null;
+  /** Private vault Storage paths for attached photos (v1.6.1; migration 018). */
+  photo_paths?: string[];
 }
 
 export type NoteUpdateInput = Partial<NoteCreateInput>;
@@ -46,6 +48,7 @@ export async function createNote(userId: string, input: NoteCreateInput): Promis
       body: input.body ?? "",
       pinned: input.pinned ?? false,
       notebook_id: input.notebook_id ?? null,
+      photo_paths: input.photo_paths ?? [],
     })
     .select("*")
     .maybeSingle();
@@ -66,6 +69,7 @@ export async function updateNote(
   if (patch.body !== undefined) update.body = patch.body;
   if (patch.pinned !== undefined) update.pinned = patch.pinned;
   if (patch.notebook_id !== undefined) update.notebook_id = patch.notebook_id;
+  if (patch.photo_paths !== undefined) update.photo_paths = patch.photo_paths;
 
   const { data, error } = await supabase
     .from("notes")
@@ -80,17 +84,23 @@ export async function updateNote(
   return data;
 }
 
-export async function deleteNote(userId: string, noteId: string): Promise<void> {
+/** Returns the deleted row's photo paths so callers can remove Vault objects best-effort. */
+export async function deleteNote(
+  userId: string,
+  noteId: string,
+): Promise<{ photo_paths: string[] }> {
   const { data, error } = await supabase
     .from("notes")
     .delete()
     .eq("id", noteId)
     .eq("user_id", userId)
-    .select("id")
+    .select("id, photo_paths")
     .maybeSingle();
 
   if (error) throw error;
   if (!data) throw new Error("Note not found or already deleted.");
+  const paths = (data as { photo_paths?: string[] | null }).photo_paths ?? [];
+  return { photo_paths: paths.filter((path) => path.trim().length > 0) };
 }
 
 export function getNoteErrorMessage(error: unknown): string {

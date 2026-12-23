@@ -12,8 +12,15 @@ export interface NoteLike {
   pinned: boolean;
   /** Optional notebook (v1.3.1); null = standalone single note. */
   notebook_id?: string | null;
+  /** Private vault Storage paths for attached photos (v1.6.1, migration 018). */
+  photo_paths?: string[] | null;
   updated_at: IsoTimestamp;
   created_at?: IsoTimestamp;
+}
+
+/** Non-empty private vault photo paths for a note (v1.6.1; migration 018). */
+export function getNotePhotoPaths(note: { photo_paths?: string[] | null }): string[] {
+  return (note.photo_paths ?? []).map((path) => path.trim()).filter((path) => path.length > 0);
 }
 
 const MONTHS_SHORT = [
