@@ -16,6 +16,7 @@ import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHead
 import { DocumentCard } from "@/components/vault/DocumentCard";
 import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
 import { useDocuments } from "@/context/DocumentsContext";
+import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import { getLocalTodayIso } from "@/lib/taskRules";
 import { selectDocuments } from "@/lib/vaultRules";
@@ -24,7 +25,8 @@ import type { DocumentRow } from "@/types/contracts";
 
 /**
  * Vault (#5): private Storage documents with search, upload/add (header + opens
- * Quick Create in Document mode with a file picker), signed-URL open, delete.
+ * Quick Create in a Document-only, locked form with a file picker), signed-URL
+ * open, delete. Supplies are never created from Vault (v1.6.1).
  */
 export default function VaultScreen() {
   const {
@@ -51,9 +53,16 @@ export default function VaultScreen() {
   const clearSearch = () => setQuery("");
 
   const openAddDocument = () => {
+    // Vault is documents-only (v1.6.1): lock the quick-create form to
+    // Document mode so supplies are never created from this flow.
     router.push({
       pathname: "/quick-create",
-      params: { suggest: "supply_document", mode: "document", action: "supply_document" },
+      params: {
+        suggest: "supply_document",
+        mode: "document",
+        action: "supply_document",
+        lock: "document",
+      },
     });
   };
 
@@ -89,6 +98,8 @@ export default function VaultScreen() {
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={KEYBOARD_DISMISS_MODE}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

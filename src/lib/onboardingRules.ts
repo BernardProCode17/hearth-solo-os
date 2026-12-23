@@ -9,9 +9,6 @@ import {
 import {
   DEFAULT_COUNTRY_CODE,
   DEFAULT_REGION_CODE,
-  formatTaxRatePercent,
-  getRegionPreset,
-  getTaxRateComponentsLabel,
   isKnownRegion,
 } from "@/lib/taxPresets";
 import type {
@@ -233,12 +230,6 @@ export function buildOnboardingLocationDraft(
   };
 }
 
-/** "British Columbia (BC) — GST 5% + PST 7% = 12%" label for the auto-tax preview. */
-export function getOnboardingTaxPresetLabel(regionCode: string | null | undefined): string {
-  const preset = getRegionPreset(DEFAULT_COUNTRY_CODE, regionCode);
-  if (!preset) return "Choose a province or territory.";
-  return `${preset.label} (${preset.code}) — ${getTaxRateComponentsLabel(preset)} = ${formatTaxRatePercent(preset.combinedRate)}`;
-}
 // ------------------------------------------------------------------
 // Step 3 — Money basics (income, current funds, one recurring bill)
 // ------------------------------------------------------------------

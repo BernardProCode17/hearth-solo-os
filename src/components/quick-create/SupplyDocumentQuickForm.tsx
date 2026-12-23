@@ -50,16 +50,23 @@ const DOCUMENT_TYPE_CHOICES: { value: DocumentType; label: string }[] = DOCUMENT
 
 export type SupplyDocumentQuickFormProps = QuickFormProps & {
   initialMode: SupplyDocumentMode;
+  /**
+   * v1.6.1 (QA batch 1): when set, the form is locked to this mode and the
+   * Supply | Document toggle is hidden. Vault passes "document" so supplies
+   * cannot be created from the Vault flow.
+   */
+  lockMode?: SupplyDocumentMode | null;
 };
 
 export function SupplyDocumentQuickForm({
   initialMode,
+  lockMode = null,
   onSaved,
 }: SupplyDocumentQuickFormProps) {
   const { createConsumable } = useConsumables();
   const { createDocument, uploadDocument } = useDocuments();
 
-  const [mode, setMode] = useState<SupplyDocumentMode>(initialMode);
+  const [mode, setMode] = useState<SupplyDocumentMode>(lockMode ?? initialMode);
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [quantity, setQuantity] = useState("1");
@@ -161,7 +168,9 @@ export function SupplyDocumentQuickForm({
     <>
       {formError ? <InlineError message={formError} className="mt-3" /> : null}
 
-      <QuickChoiceRow label="Type" options={MODE_OPTIONS} value={mode} onChange={setMode} />
+      {lockMode === null ? (
+        <QuickChoiceRow label="Type" options={MODE_OPTIONS} value={mode} onChange={setMode} />
+      ) : null}
 
       {mode === "supply" ? (
         <>

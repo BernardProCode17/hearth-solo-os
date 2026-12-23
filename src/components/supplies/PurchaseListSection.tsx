@@ -385,7 +385,7 @@ export function PurchaseListSection({ addSignal = 0 }: PurchaseListSectionProps)
               </Text>
             </View>
             <Text className="mt-0.5 font-inter-regular text-[11px] text-text-secondary">
-              List total · Tax: {detailSummary.taxRateLabel} · items default to{" "}
+              List total · items default to{" "}
               {getPurchaseCategoryLabel(getDefaultCategoryForListType(selectedList.list_type))}
             </Text>
           </View>

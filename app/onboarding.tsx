@@ -27,6 +27,7 @@ import { useDigest } from "@/context/DigestContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
 import { cn } from "@/lib/cn";
+import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import { completeOnboarding, getOnboardingErrorMessage } from "@/lib/onboarding";
 import {
@@ -38,7 +39,6 @@ import {
   buildOnboardingTransportDraft,
   buildOnboardingYouHomeDraft,
   buildSkippedOnboardingRhythmPayload,
-  getOnboardingTaxPresetLabel,
   isOnboardingReplayParam,
   toggleTransportType,
   validateOnboardingLocationDraft,
@@ -129,10 +129,11 @@ const PET_SPECIES: PetSpecies[] = ["Cat", "Dog", "Other"];
  *    done (summary + optional deep-links to Work and Lease, then Enter Today).
  * Writes existing `home_profile` / `profiles` / `budget_bills` columns plus
  * `profiles.preferred_name` (migration 017); replay mode (`/onboarding?replay=1`)
- * prefills every step, skips re-seeding, and never inserts a bill.
+ * prefills every step and never inserts a bill. v1.6.1 (QA batch 1): onboarding
+ * no longer seeds starter sample data for real accounts.
  */
 export default function OnboardingScreen() {
-  const { user, initializing } = useAuth();
+  const { user, initializing, pendingConfirmationEmail } = useAuth();
   const { markCompleted, profile: homeProfile } = useOnboarding();
   const { profile: accountProfile, refresh: refreshAccountProfile } = useSafety();
   const { refresh: refreshBudget } = useBudget();
@@ -204,14 +205,17 @@ export default function OnboardingScreen() {
     );
   }
 
-  if (!user && !__DEV__) {
+  // Reachable without a session in `__DEV__` (guest preview from /sign-in) or
+  // while a sign-up is waiting on email confirmation (v1.6.1 preview mode —
+  // nothing is written to Supabase until a real session exists).
+  if (!user && !__DEV__ && !pendingConfirmationEmail) {
     return (
       <View className="flex-1 bg-canvas">
         <ScreenHeader title="Home Setup" />
         <EmptyState
           icon="lock-closed-outline"
           title="Sign in to save your setup"
-          description="Home Setup saves to your Hearth account. Sign in or create an account to run the quick setup wizard and seed your starter tasks."
+          description="Home Setup saves to your Hearth account. Sign in or create an account to run the quick setup wizard."
           actionLabel="Sign in"
           onAction={() => router.replace("/sign-in")}
           className="flex-1"
@@ -220,7 +224,6 @@ export default function OnboardingScreen() {
     );
   }
 
-  // Reachable without a session only in `__DEV__` (guest preview from /sign-in).
   const isGuestPreview = !user;
 
   const handleAddPet = () => {
@@ -262,7 +265,8 @@ export default function OnboardingScreen() {
     setErrorMessage(null);
 
     if (!user) {
-      // Dev-only guest preview: the production path returns the sign-in state above.
+      // Preview mode (__DEV__ guest preview or email-confirmation pending):
+      // writes nothing to Supabase; the production path returns the sign-in state above.
       markCompleted();
       routeToTarget(target);
       return;
@@ -321,7 +325,6 @@ export default function OnboardingScreen() {
           quiet_hours_end: rhythmResult.payload.quiet_hours_end,
         },
         {
-          seed: !isReplay,
           transport: transportResult.payload,
           profilePatch,
           bill: isReplay ? null : moneyResult.payload.bill,
@@ -395,12 +398,6 @@ export default function OnboardingScreen() {
             onChange={(value) => setLocation((current) => ({ ...current, regionCode: value }))}
             placeholder="Select a province or territory"
           />
-          <View className="mt-3 flex-row items-start rounded-xl bg-primary-soft px-3 py-2.5">
-            <Ionicons name="pricetag-outline" size={14} color={hearthTokens.colors.primary} />
-            <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
-              Auto-tax preset: {getOnboardingTaxPresetLabel(location.regionCode)}
-            </Text>
-          </View>
         </View>
       </View>
 
@@ -800,8 +797,7 @@ export default function OnboardingScreen() {
 
       {isReplay ? (
         <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
-          Replay mode only updates Home Setup — starter tasks are not re-seeded and no bill is
-          added.
+          Replay mode only updates Home Setup and never adds a bill.
         </Text>
       ) : null}
 
@@ -882,13 +878,15 @@ export default function OnboardingScreen() {
           className="flex-1"
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 20, paddingBottom: 24 }}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          keyboardDismissMode={KEYBOARD_DISMISS_MODE}
           showsVerticalScrollIndicator={false}
         >
           {isReplay ? (
             <View className="mb-4 flex-row items-start rounded-xl border border-primary bg-primary-soft px-3 py-2.5">
               <Ionicons name="refresh-outline" size={16} color={hearthTokens.colors.primary} />
               <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
-                Replay mode — finishing re-saves your Home Setup. Starter tasks are not re-seeded.
+                Replay mode — finishing re-saves your Home Setup.
               </Text>
             </View>
           ) : null}
@@ -896,8 +894,9 @@ export default function OnboardingScreen() {
             <View className="mb-4 flex-row items-start rounded-xl border border-warning bg-warning-soft px-3 py-2.5">
               <Ionicons name="construct-outline" size={16} color={hearthTokens.colors.warning} />
               <Text className="ml-2 flex-1 font-inter-medium text-xs text-warning">
-                Dev preview — selections won&apos;t be saved to Supabase. Sign in to persist your
-                home setup.
+                {__DEV__ && !pendingConfirmationEmail
+                  ? "Dev preview — selections won't be saved to Supabase. Sign in to persist your home setup."
+                  : "Preview mode — confirm your email to save your Home Setup. You can finish the wizard now; nothing is saved until you confirm and sign in."}
               </Text>
             </View>
           ) : null}

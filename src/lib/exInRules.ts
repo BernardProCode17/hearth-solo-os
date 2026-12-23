@@ -4,7 +4,7 @@ import {
   shiftMonthKey,
   type ExpenseLike,
 } from "@/lib/budgetRules";
-import { getEffectiveTaxInfo, type TaxSettings } from "@/lib/taxPresets";
+import type { TaxSettings } from "@/lib/taxPresets";
 import { buildWorkSummary, type JobLike, type ShiftLike } from "@/lib/workRules";
 import type { IsoDate } from "@/types/contracts";
 
@@ -42,8 +42,6 @@ export interface ExInSummary {
   lastMonthExpenses: number;
   /** thisMonthExpenses − lastMonthExpenses (positive = spending more). */
   expensesDelta: number;
-  /** Active tax preset label, e.g. "BC — GST 5% + PST 7% (12%)". */
-  taxPresetLabel: string;
 }
 
 export function buildExInSummary(input: {
@@ -88,6 +86,5 @@ export function buildExInSummary(input: {
     thisMonthExpenses,
     lastMonthExpenses,
     expensesDelta: Math.round((thisMonthExpenses - lastMonthExpenses) * 100) / 100,
-    taxPresetLabel: getEffectiveTaxInfo(input.taxSettings).label,
   };
 }

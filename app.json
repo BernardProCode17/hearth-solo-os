@@ -1,8 +1,8 @@
 {
   "expo": {
     "name": "Hearth",
-    "slug": "hearth-solo-os",
-    "version": "1.6.0",
+    "slug": "keepwell-os",
+    "version": "1.6.1",
     "icon": "./assets/icon.png",
     "scheme": "hearth",
     "orientation": "portrait",
@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "com.hearth.soloos",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#3B5F4E"
@@ -48,10 +48,22 @@
       ],
       "@react-native-community/datetimepicker",
       "expo-mail-composer",
-      "expo-image"
+      "expo-image",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "80d08b8b-8841-4d22-b0a0-12514c2a88ed"
+      }
+    },
+    "owner": "bernardclarkes-team"
   }
 }

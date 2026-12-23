@@ -101,19 +101,31 @@ export type QuickCreateTargetParams = {
   mode: SupplyDocumentMode;
   /** Form to open immediately (page-level add buttons skip the action list). */
   action: QuickCreateActionKey;
+  /**
+   * v1.6.1 (QA batch 1): when set, the Supply/Document form is locked to this
+   * mode (Vault is documents-only — supplies creation lives on the Supplies
+   * screen). `null` = no lock.
+   */
+  lock: SupplyDocumentMode | null;
 };
 
 /**
  * Route params for page-level add buttons: opens the matching create form
  * directly via `action` while keeping `suggest` so the in-sheet action list
  * (reachable with the back chevron) still pins the same action first.
+ * Vault (`/vault`) locks the form to Document mode so supplies cannot be
+ * created from the Vault flow.
  */
 export function buildQuickCreateTargetParams(
   pathname: string,
   planView: QuickActionPlanView = "tasks",
 ): QuickCreateTargetParams {
   const base = buildQuickCreateParams(pathname, planView);
-  return { ...base, action: base.suggest };
+  return {
+    ...base,
+    action: base.suggest,
+    lock: normalizePathname(pathname) === "/vault" ? "document" : null,
+  };
 }
 
 /** Suggested action pinned first; all 5 actions remain in the list in standard order. */
@@ -145,6 +157,18 @@ export function resolveSupplyDocumentModeParam(
 ): SupplyDocumentMode {
   const normalized = (value ?? "").trim().toLowerCase();
   return normalized === "document" ? "document" : "supply";
+}
+
+/**
+ * Resolve the optional `lock` route param (Vault → "document"). Returns null
+ * when the form is not locked to a single mode.
+ */
+export function resolveLockedSupplyDocumentModeParam(
+  value: string | null | undefined,
+): SupplyDocumentMode | null {
+  const normalized = (value ?? "").trim().toLowerCase();
+  if (normalized === "document" || normalized === "supply") return normalized;
+  return null;
 }
 
 export type ParseResult<T> =

@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 
+import { ConfirmEmailBanner } from "@/components/auth/ConfirmEmailBanner";
 import { EnergyFilterBar } from "@/components/tasks/EnergyFilterBar";
 import { TaskRow } from "@/components/tasks/TaskRow";
 import { MoneySnapshotCard } from "@/components/today/MoneySnapshotCard";
@@ -268,6 +269,7 @@ export default function TodayScreen() {
           />
         }
       >
+        <ConfirmEmailBanner />
         {loadError ? (
           <InlineError
             message={loadError}

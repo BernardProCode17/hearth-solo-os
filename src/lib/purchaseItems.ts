@@ -46,7 +46,7 @@ export async function createPurchaseItem(
     unit: input.unit,
     store_location: input.store_location,
     estimated_price: input.estimated_price,
-    tax_exempt: input.tax_exempt,
+    tax_exempt: input.tax_exempt ?? false,
     status: "planned",
     notes: input.notes,
     linked_supply_id: input.linked_supply_id,

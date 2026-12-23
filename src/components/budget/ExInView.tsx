@@ -143,7 +143,7 @@ export function ExInView() {
         </View>
 
         <Text className="mt-3 font-inter-regular text-[11px] text-text-secondary">
-          {workDetail} Tax preset: {summary.taxPresetLabel}.
+          {workDetail}
         </Text>
 
         <Pressable

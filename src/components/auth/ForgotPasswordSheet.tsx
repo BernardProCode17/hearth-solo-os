@@ -3,8 +3,8 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   View,
@@ -14,6 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
+import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { getFriendlyAuthError } from "@/lib/passwordRecoveryRules";
 import { hearthTokens } from "@/theme/tokens";
 
@@ -75,7 +76,7 @@ export function ForgotPasswordSheet({ visible, initialEmail, onClose }: ForgotPa
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         className="flex-1 justify-end"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={MODAL_KAV_BEHAVIOR}
         style={{ backgroundColor: "rgba(15, 23, 42, 0.4)" }}
       >
         <Pressable
@@ -106,7 +107,14 @@ export function ForgotPasswordSheet({ visible, initialEmail, onClose }: ForgotPa
             </Pressable>
           </View>
 
-          <View className="px-4">
+          <ScrollView
+            className="px-4"
+            contentContainerStyle={{ paddingBottom: 8 }}
+            keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={KEYBOARD_DISMISS_MODE}
+            showsVerticalScrollIndicator={false}
+          >
             {errorMessage ? (
               <View className="mb-3 flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5">
                 <Ionicons
@@ -181,7 +189,7 @@ export function ForgotPasswordSheet({ visible, initialEmail, onClose }: ForgotPa
                 </Pressable>
               </>
             )}
-          </View>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>

@@ -3,12 +3,14 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from "react-native"
 import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 
+import { ConfirmEmailBanner } from "@/components/auth/ConfirmEmailBanner";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import {
   SettingsCloudSyncCard,
   SettingsSignOutCard,
 } from "@/components/settings/SettingsCloudSyncCard";
 import { SettingsDataSafetyCard } from "@/components/settings/SettingsDataSafetyCard";
+import { SettingsDevSeedCard } from "@/components/settings/SettingsDevSeedCard";
 import { SettingsHomeSetupCard } from "@/components/settings/SettingsHomeSetupCard";
 import { SettingsPreferencesCard } from "@/components/settings/SettingsPreferencesCard";
 import { AccordionCard, Card, InlineError, ScreenHeader } from "@/components/ui";
@@ -69,6 +71,7 @@ export default function SettingsScreen() {
           />
         }
       >
+        <ConfirmEmailBanner />
         {error ? (
           <InlineError
             message={error}
@@ -114,6 +117,8 @@ export default function SettingsScreen() {
         />
 
         <SettingsDataSafetyCard profileEmail={profile?.email ?? user?.email ?? null} />
+
+        {__DEV__ ? <SettingsDevSeedCard /> : null}
 
         <SettingsCloudSyncCard />
 

@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -19,6 +18,7 @@ import {
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import {
   buildJobDraft,
   formatIncomeTaxEstimateHint,
@@ -98,7 +98,7 @@ export function JobFormModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         className="flex-1 justify-end"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={MODAL_KAV_BEHAVIOR}
         style={{ backgroundColor: "rgba(15, 23, 42, 0.4)" }}
       >
         <Pressable
@@ -134,6 +134,8 @@ export function JobFormModal({
             style={{ flexShrink: 1 }}
             contentContainerStyle={{ paddingBottom: 8 }}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={KEYBOARD_DISMISS_MODE}
             showsVerticalScrollIndicator={false}
           >
             {error ? <InlineError message={error} className="mb-2" /> : null}

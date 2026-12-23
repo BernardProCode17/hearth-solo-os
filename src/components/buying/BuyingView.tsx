@@ -59,8 +59,7 @@ function SummaryStrip({ summary, totalLabel }: { summary: PurchaseSummary; total
         </Text>
       </View>
       <Text className="mt-0.5 font-inter-regular text-[11px] text-text-secondary">
-        {totalLabel} · Tax: {summary.taxRateLabel}
-        {summary.taxInclusive ? " · prices include tax" : ""}
+        {totalLabel}
         {summary.taxExemptCount > 0 ? ` · ${summary.taxExemptCount} tax-exempt` : ""}
       </Text>
     </View>
@@ -227,7 +226,7 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
         <View className="flex-1">
           <Text className="font-inter-semibold text-base text-text-primary">Purchases</Text>
           <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-            Plan purchases and record what you paid — Supplies updates automatically when bought.
+            Plan purchases and record what you paid — add bought items to Supplies when you choose.
           </Text>
         </View>
         <Pressable

@@ -7,11 +7,39 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { AuthError, Session, User } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
+import * as WebBrowser from "expo-web-browser";
 
 import { parseRecoveryUrl } from "@/lib/passwordRecoveryRules";
 import { supabase } from "@/lib/supabase";
+
+/** Result of email sign-up: a session exists instantly unless email confirmation is ON. */
+export interface SignUpResult {
+  error: AuthError | null;
+  /** True when Supabase requires the user to confirm their email before a session exists. */
+  needsEmailConfirmation: boolean;
+}
+
+/**
+ * Redirect URL for Supabase Auth links (OAuth callback, email confirmation,
+ * password recovery). Web uses the current origin; native uses the app scheme
+ * deep link (`hearth://auth-callback` / `hearth://reset-password` in standalone
+ * builds, `exp://…/--/auth-callback` in Expo Go). Every value must be listed in
+ * Supabase Auth → URL Configuration → Redirect URLs.
+ */
+export function getAuthRedirectUrl(path: string): string {
+  if (Platform.OS === "web" && typeof window !== "undefined") {
+    const origin = window.location?.origin;
+    if (origin && origin !== "null") return `${origin}${path}`;
+  }
+  return Linking.createURL(path);
+}
+
+/** AsyncStorage key for the "check your inbox" pending-confirmation email. */
+const PENDING_CONFIRM_STORAGE_KEY = "hearth:auth:pending-confirm:v1";
 
 export interface AuthContextValue {
   /** Current Supabase session, or null when signed out. */
@@ -22,7 +50,31 @@ export interface AuthContextValue {
   initializing: boolean;
   /** Resolves to the Supabase AuthError on failure, or null on success. */
   signInWithEmail: (email: string, password: string) => Promise<AuthError | null>;
-  signUpWithEmail: (email: string, password: string) => Promise<AuthError | null>;
+  /**
+   * Creates an email/password account. `needsEmailConfirmation` is true when
+   * Supabase did not return a session (Auth → Email → "Confirm email" ON).
+   */
+  signUpWithEmail: (email: string, password: string) => Promise<SignUpResult>;
+  /** Resend the sign-up confirmation email (redirects to /auth-callback). */
+  resendConfirmationEmail: (email: string) => Promise<AuthError | null>;
+  /**
+   * Starts Google OAuth via Supabase. Web redirects the browser to Google;
+   * native opens an in-app browser session and exchanges the callback code.
+   * Resolves to an Error (friendly message via `getFriendlyAuthError`) or null
+   * (success, or the user dismissed the browser sheet).
+   */
+  signInWithGoogle: () => Promise<Error | null>;
+  /**
+   * Finishes an auth callback URL (OAuth / email-confirmation redirect) —
+   * handles `?code=…` (PKCE) and `#access_token=…&refresh_token=…` (implicit).
+   */
+  completeAuthCallbackFromUrl: (url: string) => Promise<Error | null>;
+  /** Email waiting on confirmation (persisted locally; cleared once a session exists). */
+  pendingConfirmationEmail: string | null;
+  /** Remember the email that needs confirmation so previews/banners can reference it. */
+  setPendingConfirmationEmail: (email: string) => Promise<void>;
+  /** Forget the pending-confirmation email (e.g. "Use another email"). */
+  clearPendingConfirmationEmail: () => Promise<void>;
   signOut: () => Promise<AuthError | null>;
   /** Sends the reset email with a deep-link redirect to /reset-password. */
   resetPassword: (email: string) => Promise<AuthError | null>;
@@ -42,6 +94,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [initializing, setInitializing] = useState(true);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [pendingConfirmationEmail, setPendingConfirmationEmailState] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     let active = true;
@@ -74,15 +129,125 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Restore the pending-confirmation email on app start (so the banner and
+  // preview mode survive a reload while the user is still unconfirmed).
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(PENDING_CONFIRM_STORAGE_KEY)
+      .then((stored) => {
+        if (!active) return;
+        if (stored && stored.trim().length > 0) setPendingConfirmationEmailState(stored);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Any real session (confirmed email, Google, password sign-in, recovery)
+  // means the pending-confirmation reminder is no longer needed.
+  const userId = session?.user?.id ?? null;
+  useEffect(() => {
+    if (!userId) return;
+    setPendingConfirmationEmailState(null);
+    void AsyncStorage.removeItem(PENDING_CONFIRM_STORAGE_KEY).catch(() => undefined);
+  }, [userId]);
+
+  const setPendingConfirmationEmail = useCallback(async (email: string) => {
+    const normalized = email.trim().toLowerCase();
+    if (normalized.length === 0) return;
+    setPendingConfirmationEmailState(normalized);
+    try {
+      await AsyncStorage.setItem(PENDING_CONFIRM_STORAGE_KEY, normalized);
+    } catch {
+      // Best-effort persistence only; the in-memory value still drives the UI.
+    }
+  }, []);
+
+  const clearPendingConfirmationEmail = useCallback(async () => {
+    setPendingConfirmationEmailState(null);
+    try {
+      await AsyncStorage.removeItem(PENDING_CONFIRM_STORAGE_KEY);
+    } catch {
+      // Best-effort persistence only.
+    }
+  }, []);
+
   const signInWithEmail = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return error;
   }, []);
 
-  const signUpWithEmail = useCallback(async (email: string, password: string) => {
-    const { error } = await supabase.auth.signUp({ email, password });
+  const signUpWithEmail = useCallback(
+    async (email: string, password: string): Promise<SignUpResult> => {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { emailRedirectTo: getAuthRedirectUrl("/auth-callback") },
+      });
+      return {
+        error,
+        needsEmailConfirmation: error === null && data.session === null,
+      };
+    },
+    [],
+  );
+
+  const resendConfirmationEmail = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: getAuthRedirectUrl("/auth-callback") },
+    });
     return error;
   }, []);
+
+  const completeAuthCallbackFromUrl = useCallback(async (url: string): Promise<Error | null> => {
+    const params = parseRecoveryUrl(url);
+    if (params.errorDescription) {
+      return new Error(params.errorDescription);
+    }
+    try {
+      if (params.code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(params.code);
+        return error;
+      }
+      if (params.accessToken && params.refreshToken) {
+        const { error } = await supabase.auth.setSession({
+          access_token: params.accessToken,
+          refresh_token: params.refreshToken,
+        });
+        return error;
+      }
+    } catch (error) {
+      return error instanceof Error ? error : new Error("Could not finish signing in.");
+    }
+    return null;
+  }, []);
+
+  const signInWithGoogle = useCallback(async (): Promise<Error | null> => {
+    const redirectTo = getAuthRedirectUrl("/auth-callback");
+    const isWeb = Platform.OS === "web";
+    try {
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo, skipBrowserRedirect: !isWeb },
+      });
+      if (error) return error;
+      // Web: the browser navigates to Google and returns to /auth-callback;
+      // nothing else to do here.
+      if (isWeb) return null;
+      if (!data?.url) return new Error("Could not start Google sign-in.");
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+      if (result.type === "cancel" || result.type === "dismiss") return null;
+      if (result.type !== "success" || !result.url) {
+        return new Error("Google sign-in did not finish. Please try again.");
+      }
+      return completeAuthCallbackFromUrl(result.url);
+    } catch (error) {
+      return error instanceof Error ? error : new Error("Could not start Google sign-in.");
+    }
+  }, [completeAuthCallbackFromUrl]);
 
   const signOut = useCallback(async () => {
     const { error } = await supabase.auth.signOut();
@@ -92,7 +257,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resetPassword = useCallback(async (email: string) => {
     // Deep link back into the app (hearth://reset-password); Supabase appends the
     // recovery tokens / code. Add this URL to Supabase Auth → Redirect URLs.
-    const redirectTo = Linking.createURL("/reset-password");
+    const redirectTo = getAuthRedirectUrl("/reset-password");
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
     return error;
   }, []);
@@ -140,6 +305,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       initializing,
       signInWithEmail,
       signUpWithEmail,
+      resendConfirmationEmail,
+      signInWithGoogle,
+      completeAuthCallbackFromUrl,
+      pendingConfirmationEmail,
+      setPendingConfirmationEmail,
+      clearPendingConfirmationEmail,
       signOut,
       resetPassword,
       updatePassword,
@@ -152,6 +323,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       initializing,
       signInWithEmail,
       signUpWithEmail,
+      resendConfirmationEmail,
+      signInWithGoogle,
+      completeAuthCallbackFromUrl,
+      pendingConfirmationEmail,
+      setPendingConfirmationEmail,
+      clearPendingConfirmationEmail,
       signOut,
       resetPassword,
       updatePassword,

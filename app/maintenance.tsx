@@ -9,7 +9,6 @@ import {
   View,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 
 import { MaintenancePhotoThumb } from "@/components/renter/MaintenancePhotoThumb";
 import { MaintenanceRequestFormModal } from "@/components/renter/MaintenanceRequestFormModal";
@@ -17,7 +16,6 @@ import {
   EmptyState,
   GroupedCard,
   InlineError,
-  ListRow,
   PrivateImage,
   ScreenHeader,
   StatusDot,
@@ -97,8 +95,9 @@ function MaintenancePhotoViewer({
 /**
  * Maintenance (#15, v1.5 UI 3): rental repair requests as grouped flat rows
  * (status dot, middot meta, private photo thumbnails) with a compact status
- * filter row, an Add/Edit modal with CalendarDateField dates and up to 6
- * private Vault photos, and a shortcut to the Lease & Condition Log.
+ * filter row and an Add/Edit modal with CalendarDateField dates and up to 6
+ * private Vault photos. v1.6.1 (QA batch 1): no Lease & Condition Log entry
+ * points here — Lease lives in More → Home Care and Today.
  */
 export default function MaintenanceScreen() {
   const {
@@ -160,17 +159,6 @@ export default function MaintenanceScreen() {
         title="Maintenance"
         backLabel="More"
         onBack={() => goBackOr("/more")}
-        right={
-          <Pressable
-            onPress={() => router.push("/lease")}
-            accessibilityRole="button"
-            accessibilityLabel="Open Lease and Condition Log"
-            className="flex-row items-center rounded-full border border-primary bg-surface px-3 py-1.5 active:opacity-80"
-          >
-            <Ionicons name="home-outline" size={14} color={hearthTokens.colors.primary} />
-            <Text className="ml-1 font-inter-semibold text-xs text-primary">Lease &amp; Log</Text>
-          </Pressable>
-        }
       />
 
       <ScrollView
@@ -188,23 +176,7 @@ export default function MaintenanceScreen() {
           />
         }
       >
-        <GroupedCard>
-          <ListRow
-            title="Lease & Condition Log"
-            subtitle="Key-date countdowns, move-in/out condition log + PDF report"
-            divider={false}
-            showChevron
-            onPress={() => router.push("/lease")}
-            accessibilityLabel="Open Lease and Condition Log"
-            leading={
-              <View className="h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
-                <Ionicons name="home-outline" size={16} color={hearthTokens.colors.primary} />
-              </View>
-            }
-          />
-        </GroupedCard>
-
-        <View className="mt-4 flex-row items-center gap-2">
+        <View className="flex-row items-center gap-2">
           {SUMMARY_PILLS.map((pill) => {
             const selected = statusFilter === pill.value;
             return (

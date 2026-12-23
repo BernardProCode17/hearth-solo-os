@@ -82,9 +82,9 @@ export interface PurchasesContextValue {
   deleteList: (listId: string) => Promise<void>;
   /**
    * Mark a planned item bought: optionally logs an Expense (total incl. tax,
-   * which also deducts Current Funds) and ALWAYS syncs Supplies — restocking
-   * the chosen/matched supply or creating a new one with the bought quantity
-   * and last-bought price — then moves the item to History.
+   * which also deducts Current Funds) and — only when `add_to_supplies` is true
+   * (the Mark bought sheet "Add to Supplies inventory" toggle, default OFF,
+   * v1.6.1) — restocks/creates a Supply, then moves the item to History.
    */
   markBought: (item: PurchaseItemRow, draft: BoughtDraftInput) => Promise<PurchaseItemRow>;
 }
@@ -413,56 +413,60 @@ export function PurchasesProvider({ children }: { children: ReactNode }) {
           expenseId = expense.id;
         }
 
-        // 2. ALWAYS sync Supplies: restock the chosen/matched supply or create one.
-        try {
-          const plan = planSupplySync({
-            consumables: consumables.map((row) => ({
-              id: row.id,
-              name: row.name,
-              quantity: row.quantity,
-            })),
-            itemName: item.name,
-            categoryLabel: getPurchaseCategoryLabel(item.category),
-            unit: item.unit,
-            preferredSupplyId: bought.supply_id ?? item.linked_supply_id,
-            purchasedQuantity: bought.quantity,
-            actualPrice: bought.actual_price,
-          });
+        // 2. Opt-in Supplies sync (v1.6.1): only when the user turned on
+        //    "Add to Supplies inventory" — restock the chosen/matched supply or create one.
+        if (bought.add_to_supplies) {
+          try {
+            const plan = planSupplySync({
+              consumables: consumables.map((row) => ({
+                id: row.id,
+                name: row.name,
+                quantity: row.quantity,
+              })),
+              itemName: item.name,
+              categoryLabel: getPurchaseCategoryLabel(item.category),
+              unit: item.unit,
+              preferredSupplyId: bought.supply_id ?? item.linked_supply_id,
+              purchasedQuantity: bought.quantity,
+              actualPrice: bought.actual_price,
+            });
 
-          if (plan.mode === "update") {
-            supplySnapshot = consumables.find((row) => row.id === plan.consumableId) ?? null;
-            const updatedSupply = await updateConsumable(plan.consumableId, {
-              quantity: plan.quantity,
-              last_restocked_at: purchasedAt,
-              last_price: plan.lastPrice,
-            });
-            syncedSupplyId = updatedSupply.id;
-          } else {
-            const createdSupply = await createConsumable({
-              name: plan.name,
-              category: plan.category,
-              quantity: plan.quantity,
-              unit: plan.unit,
-              restock_threshold: 1,
-              last_restocked_at: purchasedAt,
-              last_price: plan.lastPrice,
-            });
-            createdSupplyId = createdSupply.id;
-            syncedSupplyId = createdSupply.id;
+            if (plan.mode === "update") {
+              supplySnapshot = consumables.find((row) => row.id === plan.consumableId) ?? null;
+              const updatedSupply = await updateConsumable(plan.consumableId, {
+                quantity: plan.quantity,
+                last_restocked_at: purchasedAt,
+                last_price: plan.lastPrice,
+              });
+              syncedSupplyId = updatedSupply.id;
+            } else {
+              const createdSupply = await createConsumable({
+                name: plan.name,
+                category: plan.category,
+                quantity: plan.quantity,
+                unit: plan.unit,
+                restock_threshold: 1,
+                last_restocked_at: purchasedAt,
+                last_price: plan.lastPrice,
+              });
+              createdSupplyId = createdSupply.id;
+              syncedSupplyId = createdSupply.id;
+            }
+          } catch (supplyError) {
+            if (expenseId) await deleteExpense(expenseId).catch(() => undefined);
+            throw supplyError;
           }
-        } catch (supplyError) {
-          if (expenseId) await deleteExpense(expenseId).catch(() => undefined);
-          throw supplyError;
         }
 
-        // 3. Move the purchase item to History with Expense + Supply links.
+        // 3. Move the purchase item to History with Expense + Supply links
+        //    (an untouched existing supply link is preserved when the sync is off).
         let updated: PurchaseItemRow;
         try {
           updated = await markPurchaseItemBought(user.id, item.id, {
             ...bought,
             purchased_at: purchasedAt,
             linked_expense_id: expenseId,
-            linked_supply_id: syncedSupplyId,
+            linked_supply_id: syncedSupplyId ?? item.linked_supply_id,
           });
         } catch (updateError) {
           if (expenseId) await deleteExpense(expenseId).catch(() => undefined);

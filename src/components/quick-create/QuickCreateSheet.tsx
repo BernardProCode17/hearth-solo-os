@@ -2,7 +2,6 @@ import type { ComponentProps } from "react";
 import { useState } from "react";
 import {
   KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -19,9 +18,11 @@ import { SupplyDocumentQuickForm } from "@/components/quick-create/SupplyDocumen
 import { TaskQuickForm } from "@/components/quick-create/TaskQuickForm";
 import { StatusDot } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import {
   getOrderedQuickActions,
+  resolveLockedSupplyDocumentModeParam,
   resolveOptionalQuickActionParam,
   resolveQuickActionParam,
   resolveSupplyDocumentModeParam,
@@ -90,15 +91,20 @@ export function QuickCreateSheet() {
     mode?: string;
     action?: string;
     notebook?: string;
+    lock?: string;
   }>();
 
   const suggestedAction = resolveQuickActionParam(firstParam(params.suggest));
-  const supplyMode = resolveSupplyDocumentModeParam(firstParam(params.mode));
+  /** v1.6.1: Vault opens the Supply/Document form locked to Document only. */
+  const lockedMode = resolveLockedSupplyDocumentModeParam(firstParam(params.lock));
+  const supplyMode = lockedMode ?? resolveSupplyDocumentModeParam(firstParam(params.mode));
   const directAction = resolveOptionalQuickActionParam(firstParam(params.action));
   const initialNotebookId = firstParam(params.notebook) ?? null;
   const orderedActions = getOrderedQuickActions(suggestedAction);
 
-  const [activeAction, setActiveAction] = useState<QuickCreateActionKey | null>(directAction);
+  const [activeAction, setActiveAction] = useState<QuickCreateActionKey | null>(
+    lockedMode ? "supply_document" : directAction,
+  );
 
   const closeSheet = () => {
     goBackOr("/today");
@@ -132,19 +138,29 @@ export function QuickCreateSheet() {
       case "note":
         return <NoteQuickForm onSaved={closeSheet} initialNotebookId={initialNotebookId} />;
       case "supply_document":
-        return <SupplyDocumentQuickForm initialMode={supplyMode} onSaved={closeSheet} />;
+        return (
+          <SupplyDocumentQuickForm
+            initialMode={supplyMode}
+            lockMode={lockedMode}
+            onSaved={closeSheet}
+          />
+        );
       case "purchase":
         // Handled by openPurchaseShortcut (navigates to Budget → Buying add modal).
         return null;
     }
   };
 
-  const headerTitle = activeAction ? ACTION_META[activeAction].label : "Quick Create";
+  const headerTitle = lockedMode
+    ? "New Document"
+    : activeAction
+      ? ACTION_META[activeAction].label
+      : "Quick Create";
 
   return (
     <KeyboardAvoidingView
       className="flex-1 justify-end"
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={MODAL_KAV_BEHAVIOR}
       style={{ backgroundColor: "rgba(15, 23, 42, 0.4)" }}
     >
       <Pressable
@@ -163,7 +179,7 @@ export function QuickCreateSheet() {
         </View>
 
         <View className="flex-row items-center px-4 pb-2 pt-3">
-          {activeAction ? (
+          {activeAction && !lockedMode ? (
             <Pressable
               onPress={() => setActiveAction(null)}
               accessibilityRole="button"
@@ -192,6 +208,8 @@ export function QuickCreateSheet() {
             style={{ flexShrink: 1 }}
             contentContainerStyle={{ paddingBottom: 8 }}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={KEYBOARD_DISMISS_MODE}
             showsVerticalScrollIndicator={false}
           >
             {renderForm()}

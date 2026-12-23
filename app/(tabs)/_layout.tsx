@@ -6,6 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { QuickCreateButton } from "@/components/navigation/QuickCreateButton";
 import { EmptyState } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { hearthTokens } from "@/theme/tokens";
 
@@ -38,6 +39,7 @@ function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
 
 export default function TabsLayout() {
   const { status, errorMessage, refresh } = useOnboarding();
+  const { pendingConfirmationEmail } = useAuth();
 
   if (status === "loading") {
     return <View className="flex-1 bg-surface-secondary" />;
@@ -65,8 +67,10 @@ export default function TabsLayout() {
   }
 
   // Signed-out sessions are bounced to sign-in outside dev; `__DEV__` keeps the
-  // guest onboarding preview able to land on Today after finishing the wizard.
-  if (status === "signed-out" && !__DEV__) {
+  // guest onboarding preview able to land on Today after finishing the wizard,
+  // and a pending email confirmation keeps the unconfirmed preview reachable
+  // (read-only: RLS denies writes without a session — v1.6.1).
+  if (status === "signed-out" && !__DEV__ && !pendingConfirmationEmail) {
     return <Redirect href="/sign-in" />;
   }
 

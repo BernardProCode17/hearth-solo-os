@@ -22,6 +22,7 @@ import {
   type ContactPayload,
   type ContactRelationshipFilter,
 } from "@/lib/contactRules";
+import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import { hearthTokens } from "@/theme/tokens";
 import type { ContactRow } from "@/types/contracts";
@@ -129,6 +130,8 @@ export default function ContactsScreen() {
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={KEYBOARD_DISMISS_MODE}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

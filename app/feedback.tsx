@@ -2,6 +2,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import { FeedbackForm } from "@/components/feedback/FeedbackForm";
 import { ScreenHeader } from "@/components/ui";
+import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 
 /**
@@ -17,6 +18,8 @@ export default function FeedbackScreen() {
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={KEYBOARD_DISMISS_MODE}
         showsVerticalScrollIndicator={false}
       >
         <Text className="mb-3 font-inter-regular text-sm text-text-secondary">

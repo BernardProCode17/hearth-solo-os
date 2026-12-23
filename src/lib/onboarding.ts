@@ -1,10 +1,6 @@
 import { createBill, fetchBills } from "@/lib/bills";
 import { supabase } from "@/lib/supabase";
-import {
-  buildStarterSeedPlan,
-  computeMissingStarterRows,
-  type OnboardingSelection,
-} from "@/lib/onboardingSeedPlan";
+import type { OnboardingSelection } from "@/lib/onboardingSeedPlan";
 import type {
   OnboardingPreferencesPayload,
   OnboardingProfilePatch,
@@ -14,27 +10,15 @@ import { buildHomeProfilePatch, type HomePreferencesPatch } from "@/lib/settings
 import type { HomeProfileRow, ProfileUpdate } from "@/types/contracts";
 
 /**
- * Onboarding data access: persist `home_profile` and run the idempotent
- * starter seeder (`tasks` with `is_seeded = true`; `consumables` start empty
- * since v1.1.1 — users create their own supplies).
+ * Onboarding data access: persist `home_profile` + the profile patch and an
+ * optional, explicitly entered first bill.
  *
- * Duplicate-seed safety is threefold:
- * 1. The pure planner dedupes titles/names inside a single plan.
- * 2. Each run diffs against existing rows and only inserts what is missing.
- * 3. Migration `002_seed_idempotency.sql` enforces unique seeded task titles
- *    and unique consumable names per user; a concurrent 23505 conflict triggers
- *    a re-diff instead of creating duplicates.
+ * v1.6.1 (QA batch 1): starter sample data (tasks / supplies) is NO LONGER
+ * inserted automatically for new accounts or real builds — a real user's
+ * Supabase data starts empty apart from what they type into the wizard. The
+ * sample catalog (`onboardingSeedPlan.ts`) is only reachable through the
+ * `__DEV__`-only `seedDevSampleData` helper in `src/lib/devSeed.ts`.
  */
-
-export type { OnboardingSelection } from "@/lib/onboardingSeedPlan";
-
-const MAX_SEED_ATTEMPTS = 3;
-const DUPLICATE_KEY_CODE = "23505";
-
-type SeedReadKeys = {
-  taskTitles: string[];
-  consumableNames: string[];
-};
 
 /** Read the current user's `home_profile` row (null when not provisioned yet). */
 export async function fetchHomeProfile(userId: string): Promise<HomeProfileRow | null> {
@@ -48,74 +32,7 @@ export async function fetchHomeProfile(userId: string): Promise<HomeProfileRow |
   return data;
 }
 
-async function readExistingSeedKeys(userId: string): Promise<SeedReadKeys> {
-  const [taskResult, consumableResult] = await Promise.all([
-    supabase.from("tasks").select("title").eq("user_id", userId).eq("is_seeded", true),
-    supabase.from("consumables").select("name").eq("user_id", userId),
-  ]);
-
-  if (taskResult.error) throw taskResult.error;
-  if (consumableResult.error) throw consumableResult.error;
-
-  return {
-    taskTitles: (taskResult.data ?? []).map((row) => row.title),
-    consumableNames: (consumableResult.data ?? []).map((row) => row.name),
-  };
-}
-
-async function seedStarterData(userId: string, selection: OnboardingSelection): Promise<void> {
-  const plan = buildStarterSeedPlan(selection);
-  let lastDuplicateError: { message: string } | null = null;
-
-  for (let attempt = 0; attempt < MAX_SEED_ATTEMPTS; attempt += 1) {
-    const existing = await readExistingSeedKeys(userId);
-    const diff = computeMissingStarterRows(
-      plan,
-      existing.taskTitles,
-      existing.consumableNames,
-    );
-
-    if (diff.tasks.length === 0 && diff.consumables.length === 0) {
-      return;
-    }
-
-    const insertErrors: Array<{ code?: string | null; message: string }> = [];
-
-    if (diff.tasks.length > 0) {
-      const { error } = await supabase.from("tasks").insert(
-        diff.tasks.map((task) => ({ user_id: userId, ...task })),
-      );
-      if (error) insertErrors.push(error);
-    }
-
-    if (diff.consumables.length > 0) {
-      const { error } = await supabase.from("consumables").insert(
-        diff.consumables.map((item) => ({ user_id: userId, ...item })),
-      );
-      if (error) insertErrors.push(error);
-    }
-
-    if (insertErrors.length === 0) return;
-
-    if (!insertErrors.every((error) => error.code === DUPLICATE_KEY_CODE)) {
-      throw insertErrors[0];
-    }
-
-    // Another in-flight run inserted some of the same rows; re-diff and insert
-    // whatever is still missing on the next attempt.
-    lastDuplicateError = { message: insertErrors[0]?.message ?? "Duplicate starter rows" };
-  }
-
-  const existing = await readExistingSeedKeys(userId);
-  const remaining = computeMissingStarterRows(plan, existing.taskTitles, existing.consumableNames);
-  if (remaining.tasks.length === 0 && remaining.consumables.length === 0) return;
-
-  throw lastDuplicateError ?? new Error("Starter seeding could not be completed.");
-}
-
 export interface CompleteOnboardingOptions {
-  /** Set false to skip the starter seeder (replay/testing; existing rows stay untouched). */
-  seed?: boolean;
   /**
    * Vehicles & transport answer (v1.3.1) written to `profiles.has_transport` /
    * `profiles.transport_types` (migration 014). Omitted → profiles untouched.
@@ -154,12 +71,12 @@ async function insertOnboardingBill(
 }
 
 /**
- * Persist the onboarding wizard selection and seed starter data.
- * `onboarding_completed` is set last so a failed seed leaves onboarding
+ * Persist the onboarding wizard selection (no sample data is inserted).
+ * `onboarding_completed` is set last so a failed step leaves onboarding
  * re-runnable; every step is safe to retry. Optional `preferences` (Routine +
  * Budget/Quiet Hours steps) are written in the same `home_profile` upsert;
  * values map to existing columns only. `options.transport` writes the
- * Vehicles & transport answer to `profiles`. Replay mode passes `{ seed: false }`.
+ * Vehicles & transport answer to `profiles`. Replay mode passes no bill.
  */
 export async function completeOnboarding(
   userId: string,
@@ -218,10 +135,6 @@ export async function completeOnboarding(
 
   if (options.bill) {
     await insertOnboardingBill(userId, options.bill);
-  }
-
-  if (options.seed !== false) {
-    await seedStarterData(userId, selection);
   }
 
   const { data: updated, error: completeError } = await supabase

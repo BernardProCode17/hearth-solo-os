@@ -12,6 +12,7 @@ import { useBudget } from "@/context/BudgetContext";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { usePurchases } from "@/context/PurchasesContext";
 import { selectBudgetBills, selectRecentExpenses } from "@/lib/budgetRules";
+import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { getLocalTodayIso } from "@/lib/taskRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { BudgetBillRow } from "@/types/contracts";
@@ -99,6 +100,9 @@ export default function BudgetScreen() {
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 }}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={KEYBOARD_DISMISS_MODE}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

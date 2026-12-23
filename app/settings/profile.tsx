@@ -12,6 +12,7 @@ import { useFocusEffect } from "expo-router";
 import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 
+import { ConfirmEmailBanner } from "@/components/auth/ConfirmEmailBanner";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormControls";
 import { DropdownField } from "@/components/settings/DropdownField";
@@ -20,6 +21,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
 import { cn } from "@/lib/cn";
+import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import {
   TRANSPORT_TYPE_OPTIONS,
@@ -321,6 +323,8 @@ export default function ProfileScreen() {
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={KEYBOARD_DISMISS_MODE}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -331,6 +335,7 @@ export default function ProfileScreen() {
           />
         }
       >
+        <ConfirmEmailBanner />
         {error ? (
           <InlineError
             message={error}

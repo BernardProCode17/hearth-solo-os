@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -17,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HearthMark } from "@/components/brand/HearthMark";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
+import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import {
   MIN_NEW_PASSWORD_LENGTH,
   getFriendlyAuthError,
@@ -113,161 +112,158 @@ export default function ResetPasswordScreen() {
 
   return (
     <View className="flex-1 bg-canvas">
-      <KeyboardAvoidingView
+      <ScrollView
         className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: insets.top + 36,
+          paddingBottom: insets.bottom + 24,
+        }}
+        keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        keyboardDismissMode={KEYBOARD_DISMISS_MODE}
+        showsVerticalScrollIndicator={false}
       >
-        <ScrollView
-          className="flex-1"
-          contentContainerStyle={{
-            paddingHorizontal: 16,
-            paddingTop: insets.top + 36,
-            paddingBottom: insets.bottom + 24,
-          }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <View className="items-center">
-            <View className="h-20 w-20 items-center justify-center rounded-3xl border border-border bg-surface">
-              <HearthMark size={40} tone="sage" />
-            </View>
-            <Text className="mt-4 font-inter-bold text-2xl text-text-primary">
-              Set new password
-            </Text>
-            <Text className="mt-1 text-center font-inter-regular text-sm text-text-secondary">
-              Choose a new password for your Hearth account.
+        <View className="items-center">
+          <View className="h-20 w-20 items-center justify-center rounded-3xl border border-border bg-surface">
+            <HearthMark size={40} tone="sage" />
+          </View>
+          <Text className="mt-4 font-inter-bold text-2xl text-text-primary">
+            Set new password
+          </Text>
+          <Text className="mt-1 text-center font-inter-regular text-sm text-text-secondary">
+            Choose a new password for your Hearth account.
+          </Text>
+        </View>
+
+        {errorMessage ? (
+          <View className="mt-6 flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5">
+            <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
+            <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">
+              {errorMessage}
             </Text>
           </View>
+        ) : null}
 
-          {errorMessage ? (
-            <View className="mt-6 flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5">
-              <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
-              <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">
-                {errorMessage}
+        {done ? (
+          <View className="mt-6 rounded-2xl border border-border bg-surface p-4">
+            <View className="flex-row items-center">
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={22}
+                color={hearthTokens.colors.success}
+              />
+              <Text className="ml-2 flex-1 font-inter-semibold text-base text-text-primary">
+                Password updated
               </Text>
             </View>
-          ) : null}
-
-          {done ? (
-            <View className="mt-6 rounded-2xl border border-border bg-surface p-4">
-              <View className="flex-row items-center">
-                <Ionicons
-                  name="checkmark-circle-outline"
-                  size={22}
-                  color={hearthTokens.colors.success}
-                />
-                <Text className="ml-2 flex-1 font-inter-semibold text-base text-text-primary">
-                  Password updated
-                </Text>
-              </View>
-              <Text className="mt-2 font-inter-regular text-sm text-text-secondary">
-                You&apos;re signed in — your new password is active from now on.
-              </Text>
-              <Pressable
-                onPress={handleEnterApp}
-                accessibilityRole="button"
-                accessibilityLabel="Enter Today"
-                className="mt-4 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80"
-              >
-                <Text className="font-inter-semibold text-base text-white">Enter Today</Text>
-              </Pressable>
-            </View>
-          ) : !initializing && !hasRecoverySession ? (
-            <View className="mt-6 rounded-2xl border border-border bg-surface p-4">
-              <Text className="font-inter-semibold text-base text-text-primary">
-                Open the reset link from your email
-              </Text>
-              <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
-                This screen needs the link from your password reset email. Request a new one from
-                Sign in if it expired.
-              </Text>
-              <Pressable
-                onPress={handleBackToSignIn}
-                accessibilityRole="button"
-                accessibilityLabel="Back to sign in"
-                className="mt-4 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80"
-              >
-                <Text className="font-inter-semibold text-base text-white">Back to sign in</Text>
-              </Pressable>
-            </View>
-          ) : (
-            <View className="mt-6 rounded-2xl border border-border bg-surface p-4">
-              <Text className="font-inter-medium text-xs text-text-secondary">New password</Text>
-              <View className="mt-1.5 flex-row items-center rounded-xl border border-border bg-canvas px-3">
-                <TextInput
-                  value={password}
-                  onChangeText={setPassword}
-                  placeholder={`At least ${MIN_NEW_PASSWORD_LENGTH} characters`}
-                  placeholderTextColor={hearthTokens.colors.textSecondary}
-                  accessibilityLabel="New password"
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  returnKeyType="next"
-                  className="flex-1 py-2.5 font-inter-regular text-base text-text-primary"
-                />
-                <Pressable
-                  onPress={() => setShowPassword((current) => !current)}
-                  accessibilityRole="button"
-                  accessibilityLabel={showPassword ? "Hide passwords" : "Show passwords"}
-                  hitSlop={8}
-                  className="active:opacity-70"
-                >
-                  <Ionicons
-                    name={showPassword ? "eye-off-outline" : "eye-outline"}
-                    size={18}
-                    color={hearthTokens.colors.textSecondary}
-                  />
-                </Pressable>
-              </View>
-
-              <Text className="mt-3 font-inter-medium text-xs text-text-secondary">
-                Confirm new password
-              </Text>
+            <Text className="mt-2 font-inter-regular text-sm text-text-secondary">
+              You&apos;re signed in — your new password is active from now on.
+            </Text>
+            <Pressable
+              onPress={handleEnterApp}
+              accessibilityRole="button"
+              accessibilityLabel="Enter Today"
+              className="mt-4 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80"
+            >
+              <Text className="font-inter-semibold text-base text-white">Enter Today</Text>
+            </Pressable>
+          </View>
+        ) : !initializing && !hasRecoverySession ? (
+          <View className="mt-6 rounded-2xl border border-border bg-surface p-4">
+            <Text className="font-inter-semibold text-base text-text-primary">
+              Open the reset link from your email
+            </Text>
+            <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
+              This screen needs the link from your password reset email. Request a new one from
+              Sign in if it expired.
+            </Text>
+            <Pressable
+              onPress={handleBackToSignIn}
+              accessibilityRole="button"
+              accessibilityLabel="Back to sign in"
+              className="mt-4 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80"
+            >
+              <Text className="font-inter-semibold text-base text-white">Back to sign in</Text>
+            </Pressable>
+          </View>
+        ) : (
+          <View className="mt-6 rounded-2xl border border-border bg-surface p-4">
+            <Text className="font-inter-medium text-xs text-text-secondary">New password</Text>
+            <View className="mt-1.5 flex-row items-center rounded-xl border border-border bg-canvas px-3">
               <TextInput
-                value={confirm}
-                onChangeText={setConfirm}
-                placeholder="Type it again"
+                value={password}
+                onChangeText={setPassword}
+                placeholder={`At least ${MIN_NEW_PASSWORD_LENGTH} characters`}
                 placeholderTextColor={hearthTokens.colors.textSecondary}
-                accessibilityLabel="Confirm new password"
+                accessibilityLabel="New password"
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 autoCorrect={false}
-                returnKeyType="done"
-                onSubmitEditing={handleSubmit}
-                className="mt-1.5 rounded-xl border border-border bg-canvas px-3 py-2.5 font-inter-regular text-base text-text-primary"
+                returnKeyType="next"
+                className="flex-1 py-2.5 font-inter-regular text-base text-text-primary"
               />
-
               <Pressable
-                onPress={handleSubmit}
-                disabled={submitting}
+                onPress={() => setShowPassword((current) => !current)}
                 accessibilityRole="button"
-                accessibilityLabel="Update password"
-                className={cn(
-                  "mt-4 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80",
-                  submitting && "opacity-70",
-                )}
+                accessibilityLabel={showPassword ? "Hide passwords" : "Show passwords"}
+                hitSlop={8}
+                className="active:opacity-70"
               >
-                {submitting ? (
-                  <ActivityIndicator color={hearthTokens.colors.surface} />
-                ) : (
-                  <Text className="font-inter-semibold text-base text-white">Update password</Text>
-                )}
+                <Ionicons
+                  name={showPassword ? "eye-off-outline" : "eye-outline"}
+                  size={18}
+                  color={hearthTokens.colors.textSecondary}
+                />
               </Pressable>
             </View>
-          )}
 
-          <Pressable
-            onPress={handleBackToSignIn}
-            accessibilityRole="button"
-            accessibilityLabel="Back to sign in"
-            hitSlop={6}
-            className="mt-6 items-center py-2 active:opacity-70"
-          >
-            <Text className="font-inter-semibold text-sm text-primary">Back to sign in</Text>
-          </Pressable>
-        </ScrollView>
-      </KeyboardAvoidingView>
+            <Text className="mt-3 font-inter-medium text-xs text-text-secondary">
+              Confirm new password
+            </Text>
+            <TextInput
+              value={confirm}
+              onChangeText={setConfirm}
+              placeholder="Type it again"
+              placeholderTextColor={hearthTokens.colors.textSecondary}
+              accessibilityLabel="Confirm new password"
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+              returnKeyType="done"
+              onSubmitEditing={handleSubmit}
+              className="mt-1.5 rounded-xl border border-border bg-canvas px-3 py-2.5 font-inter-regular text-base text-text-primary"
+            />
+
+            <Pressable
+              onPress={handleSubmit}
+              disabled={submitting}
+              accessibilityRole="button"
+              accessibilityLabel="Update password"
+              className={cn(
+                "mt-4 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80",
+                submitting && "opacity-70",
+              )}
+            >
+              {submitting ? (
+                <ActivityIndicator color={hearthTokens.colors.surface} />
+              ) : (
+                <Text className="font-inter-semibold text-base text-white">Update password</Text>
+              )}
+            </Pressable>
+          </View>
+        )}
+
+        <Pressable
+          onPress={handleBackToSignIn}
+          accessibilityRole="button"
+          accessibilityLabel="Back to sign in"
+          hitSlop={6}
+          className="mt-6 items-center py-2 active:opacity-70"
+        >
+          <Text className="font-inter-semibold text-sm text-primary">Back to sign in</Text>
+        </Pressable>
+      </ScrollView>
     </View>
   );
 }

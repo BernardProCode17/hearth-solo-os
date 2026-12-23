@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -16,6 +15,7 @@ import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormCo
 import { InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
+import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { calculatePurchaseLineTotals, type BoughtDraftInput } from "@/lib/purchaseRules";
 import type { TaxSettings } from "@/lib/taxPresets";
 import { hearthTokens } from "@/theme/tokens";
@@ -34,7 +34,8 @@ export type MarkBoughtSheetProps = {
 /**
  * "Mark bought" confirm sheet: prefilled with the estimated price & store,
  * lets the user enter the final actual price/quantity, optionally log the
- * purchase to Expenses (default on) and restock a linked/selected Supply.
+ * purchase to Expenses (default on) and — only when the user turns on "Add to
+ * Supplies inventory" (default OFF, v1.6.1) — restock/create a Supply.
  */
 export function MarkBoughtSheet({
   item,
@@ -49,6 +50,8 @@ export function MarkBoughtSheet({
   const [actualPrice, setActualPrice] = useState("");
   const [quantity, setQuantity] = useState("1");
   const [logExpense, setLogExpense] = useState(true);
+  /** Explicit opt-in to touching Supplies (default OFF). */
+  const [addToSupplies, setAddToSupplies] = useState(false);
   /** null = automatic Supplies sync (match by name or create a new supply). */
   const [supplyId, setSupplyId] = useState<string | null>(null);
 
@@ -57,6 +60,7 @@ export function MarkBoughtSheet({
     setActualPrice(item.estimated_price != null ? item.estimated_price.toFixed(2) : "");
     setQuantity(String(item.quantity));
     setLogExpense(true);
+    setAddToSupplies(false);
     setSupplyId(item.linked_supply_id);
   }, [item?.id]);
 
@@ -87,6 +91,7 @@ export function MarkBoughtSheet({
       actualPrice,
       quantity,
       logExpense,
+      addToSupplies,
       supplyId,
     });
   };
@@ -97,7 +102,7 @@ export function MarkBoughtSheet({
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         className="flex-1 justify-end"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={MODAL_KAV_BEHAVIOR}
         style={{ backgroundColor: "rgba(15, 23, 42, 0.4)" }}
       >
         <Pressable
@@ -131,6 +136,8 @@ export function MarkBoughtSheet({
             style={{ flexShrink: 1 }}
             contentContainerStyle={{ paddingBottom: 8 }}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={KEYBOARD_DISMISS_MODE}
             showsVerticalScrollIndicator={false}
           >
             <Text className="font-inter-semibold text-base text-text-primary">{item.name}</Text>
@@ -194,59 +201,72 @@ export function MarkBoughtSheet({
               disabled={saving}
             />
 
-            <Text className="mt-4 font-inter-medium text-sm text-text-secondary">
-              Supplies sync
-            </Text>
-            <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-              Always updates Supplies — pick a supply to restock, or let Hearth match by name /
-              create one with the bought quantity and last price.
-            </Text>
-            <View className="mt-2 flex-row flex-wrap gap-2.5">
-              <Pressable
-                onPress={() => setSupplyId(null)}
-                accessibilityRole="button"
-                accessibilityLabel="Auto match or create supply"
-                accessibilityState={{ selected: supplyId === null }}
-                className={cn(
-                  "rounded-full border px-3.5 py-2 active:opacity-80",
-                  supplyId === null ? "border-primary bg-primary-soft" : "border-border bg-surface",
-                )}
-              >
-                <Text
-                  className={cn(
-                    "font-inter-semibold text-sm",
-                    supplyId === null ? "text-primary" : "text-text-secondary",
-                  )}
-                >
-                  Auto (match or create)
+            <QuickToggleRow
+              label="Add to Supplies inventory"
+              description="Restocks a supply or creates one with the bought quantity and last price. Off by default."
+              value={addToSupplies}
+              onChange={setAddToSupplies}
+              disabled={saving}
+            />
+
+            {addToSupplies ? (
+              <>
+                <Text className="mt-3 font-inter-medium text-sm text-text-secondary">
+                  Supply to update
                 </Text>
-              </Pressable>
-              {supplies.map((supply) => {
-                const selected = supplyId === supply.id;
-                return (
+                <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                  Pick a supply to restock, or let Hearth match by name / create one.
+                </Text>
+                <View className="mt-2 flex-row flex-wrap gap-2.5">
                   <Pressable
-                    key={supply.id}
-                    onPress={() => setSupplyId(supply.id)}
+                    onPress={() => setSupplyId(null)}
                     accessibilityRole="button"
-                    accessibilityLabel={`Restock ${supply.name}`}
-                    accessibilityState={{ selected }}
+                    accessibilityLabel="Auto match or create supply"
+                    accessibilityState={{ selected: supplyId === null }}
                     className={cn(
                       "rounded-full border px-3.5 py-2 active:opacity-80",
-                      selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                      supplyId === null
+                        ? "border-primary bg-primary-soft"
+                        : "border-border bg-surface",
                     )}
                   >
                     <Text
                       className={cn(
                         "font-inter-semibold text-sm",
-                        selected ? "text-primary" : "text-text-secondary",
+                        supplyId === null ? "text-primary" : "text-text-secondary",
                       )}
                     >
-                      {supply.name}
+                      Auto (match or create)
                     </Text>
                   </Pressable>
-                );
-              })}
-            </View>
+                  {supplies.map((supply) => {
+                    const selected = supplyId === supply.id;
+                    return (
+                      <Pressable
+                        key={supply.id}
+                        onPress={() => setSupplyId(supply.id)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Restock ${supply.name}`}
+                        accessibilityState={{ selected }}
+                        className={cn(
+                          "rounded-full border px-3.5 py-2 active:opacity-80",
+                          selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                        )}
+                      >
+                        <Text
+                          className={cn(
+                            "font-inter-semibold text-sm",
+                            selected ? "text-primary" : "text-text-secondary",
+                          )}
+                        >
+                          {supply.name}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            ) : null}
 
             <View className="mt-5 flex-row gap-3">
               <Pressable

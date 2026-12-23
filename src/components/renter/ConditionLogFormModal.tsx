@@ -27,6 +27,7 @@ import {
   type ConditionDraftInput,
   type ConditionPayload,
 } from "@/lib/renterCareRules";
+import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { validateVaultFile } from "@/lib/vaultRules";
 import { removeVaultFile, uploadVaultFile, type VaultFileInput } from "@/lib/vaultStorage";
 import { hearthTokens } from "@/theme/tokens";
@@ -194,7 +195,7 @@ export function ConditionLogFormModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         className="flex-1 justify-end"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={MODAL_KAV_BEHAVIOR}
         style={{ backgroundColor: "rgba(15, 23, 42, 0.4)" }}
       >
         <Pressable
@@ -230,6 +231,8 @@ export function ConditionLogFormModal({
             style={{ flexShrink: 1 }}
             contentContainerStyle={{ paddingBottom: 8 }}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={KEYBOARD_DISMISS_MODE}
             showsVerticalScrollIndicator={false}
           >
             {error ? <InlineError message={error} className="mb-2" /> : null}

@@ -37,7 +37,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "quick-create",
         title: "Quick Create (+)",
         icon: "add-circle-outline",
-        body: "The center + button opens a short form for the thing you add most: Task, Event, Expense or Bill, Note, Supply or Document, or Purchase item. Hearth suggests the best action for the screen you are on.",
+        body: "The center + button opens a short form for the thing you add most: Task, Event, Expense or Bill, Note, Supply or Document, or Purchase item. Hearth suggests the best action for the screen you are on. On Vault, + adds a private document only — supplies are created from Supplies.",
       },
       {
         key: "plan",
@@ -49,7 +49,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "budget",
         title: "Budget",
         icon: "wallet-outline",
-        body: "Three views: Fund (Current Funds minus Planned Spend equals Projected Leftover, plus upcoming bills), ExIn (income and recent expenses), and Purchases (your shopping list with tax from your province).",
+        body: "Three views: Fund (Current Funds minus Planned Spend equals Projected Leftover, plus upcoming bills), ExIn (income and recent expenses), and Purchases (your shopping list; the tax rate comes from your Profile). Marking an item bought can log an expense and, if you turn on Add to Supplies inventory, restock a supply too.",
       },
       {
         key: "work",
@@ -117,7 +117,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "vault",
         title: "Vault",
         icon: "folder-open-outline",
-        body: "Private home documents stored in your own account folder. Files are never public and open through short-lived signed links.",
+        body: "Private home documents stored in your own account folder. Files are never public and open through short-lived signed links. Vault is documents only — supplies are created on the Supplies screen.",
       },
       {
         key: "ids",
@@ -142,7 +142,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "profile",
         title: "Profile",
         icon: "person-circle-outline",
-        body: "Photo, preferred name (what Hearth calls you in greetings - your full name stays on emails and PDF exports), full name, contact details, address and province (which sets your tax preset), emergency default contact, pet care, and transport. Sections use the same tap-to-open headers.",
+        body: "Photo, preferred name (what Hearth calls you in greetings - your full name stays on emails and PDF exports), full name, contact details, address and province (which sets your tax preset), the Tax section (the only place the active preset, custom rate, and prices-include-tax are shown), emergency default contact, pet care, and transport. Sections use the same tap-to-open headers.",
       },
       {
         key: "feedback",
@@ -187,6 +187,17 @@ export const DOCS_SECTIONS: DocsSection[] = [
         ],
       },
       {
+        key: "google-sign-in",
+        title: "Sign in with Google or confirm your email",
+        icon: "logo-google",
+        body: "Continue with Google signs you in with your Google account (no separate password). If email confirmation is on, a new email sign-up stays in preview mode until you open the confirmation link — a Confirm your email reminder appears on Today, Settings, and Profile until then, and nothing is saved before you confirm.",
+        steps: [
+          "On the Sign in screen, tap Continue with Google and pick your account.",
+          "For email sign-ups, open the confirmation link we emailed you on this device.",
+          "Can't find it? Tap Resend email on the Sign in card or the Confirm your email banner and check spam.",
+        ],
+      },
+      {
         key: "reset-password",
         title: "Reset your password",
         icon: "key-outline",
@@ -201,7 +212,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "replay-onboarding",
         title: "Replay onboarding",
         icon: "refresh-outline",
-        body: "Settings, Account, Replay onboarding walks through the 5-step home setup again so you can adjust your answers. Your account and data stay as they are, and starter tasks are not created twice.",
+        body: "Settings, Account, Replay onboarding walks through the 5-step home setup again so you can adjust your answers. Your account and data stay as they are, and no sample data is added.",
       },
       {
         key: "export-data",

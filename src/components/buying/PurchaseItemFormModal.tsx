@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -15,14 +14,13 @@ import {
   QuickChoiceRow,
   QuickSaveButton,
   QuickTextField,
-  QuickToggleRow,
 } from "@/components/quick-create/FormControls";
-import { Badge, CalendarDateField, InlineError } from "@/components/ui";
+import { CalendarDateField, InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
+import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import {
   PURCHASE_CATEGORY_OPTIONS,
-  getDefaultTaxExempt,
   getPurchaseHistorySuggestions,
   type PurchaseDraftInput,
   type PurchaseHistorySuggestion,
@@ -83,7 +81,6 @@ export function PurchaseItemFormModal({
   const [storeLocation, setStoreLocation] = useState("");
   const [estimatedPrice, setEstimatedPrice] = useState("");
   const [notes, setNotes] = useState("");
-  const [taxExempt, setTaxExempt] = useState(true);
   const [linkedSupplyId, setLinkedSupplyId] = useState<string | null>(null);
   const [plannedDate, setPlannedDate] = useState("");
   const [listId, setListId] = useState<string | null>(null);
@@ -98,7 +95,6 @@ export function PurchaseItemFormModal({
   const applySuggestion = (suggestion: PurchaseHistorySuggestion) => {
     setName(suggestion.name);
     setCategory(suggestion.category);
-    setTaxExempt(suggestion.taxExempt);
     setUnit(suggestion.unit ?? "");
     setStoreLocation(suggestion.storeLocation ?? "");
     setQuantity(String(suggestion.quantity));
@@ -118,7 +114,6 @@ export function PurchaseItemFormModal({
       setStoreLocation(item.store_location ?? "");
       setEstimatedPrice(item.estimated_price != null ? String(item.estimated_price) : "");
       setNotes(item.notes ?? "");
-      setTaxExempt(item.tax_exempt);
       setLinkedSupplyId(item.linked_supply_id);
       setPlannedDate(item.planned_date ?? "");
       setListId(item.list_id);
@@ -132,7 +127,6 @@ export function PurchaseItemFormModal({
       setStoreLocation("");
       setEstimatedPrice("");
       setNotes("");
-      setTaxExempt(getDefaultTaxExempt(initialCategory));
       setLinkedSupplyId(null);
       setPlannedDate("");
       setListId(defaultListId);
@@ -142,7 +136,6 @@ export function PurchaseItemFormModal({
 
   const handleCategoryChange = (next: PurchaseItemCategory) => {
     setCategory(next);
-    setTaxExempt(getDefaultTaxExempt(next));
   };
 
   const handleSubmit = () => {
@@ -154,7 +147,6 @@ export function PurchaseItemFormModal({
       storeLocation,
       estimatedPrice,
       notes,
-      taxExempt,
       linkedSupplyId,
       plannedDate,
       listId,
@@ -166,7 +158,7 @@ export function PurchaseItemFormModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         className="flex-1 justify-end"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={MODAL_KAV_BEHAVIOR}
         style={{ backgroundColor: "rgba(15, 23, 42, 0.4)" }}
       >
         <Pressable
@@ -202,6 +194,8 @@ export function PurchaseItemFormModal({
             style={{ flexShrink: 1 }}
             contentContainerStyle={{ paddingBottom: 8 }}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={KEYBOARD_DISMISS_MODE}
             showsVerticalScrollIndicator={false}
           >
             {error ? <InlineError message={error} className="mb-2" /> : null}
@@ -253,7 +247,6 @@ export function PurchaseItemFormModal({
                           .join(" · ")}
                       </Text>
                     </View>
-                    {suggestion.taxExempt ? <Badge label="Tax-exempt" tone="success" /> : null}
                   </Pressable>
                 ))}
               </View>
@@ -388,14 +381,6 @@ export function PurchaseItemFormModal({
               Typing a new name creates that list — its type defaults from this item&apos;s
               category.
             </Text>
-
-            <QuickToggleRow
-              label="Tax-exempt"
-              description="Basic groceries are tax-exempt in Canada."
-              value={taxExempt}
-              onChange={setTaxExempt}
-              disabled={saving}
-            />
 
             <QuickTextField
               label="Notes (optional)"

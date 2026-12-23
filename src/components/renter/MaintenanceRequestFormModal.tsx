@@ -27,6 +27,7 @@ import {
   pickMaintenanceContacts,
   type MaintenanceContactOption,
 } from "@/lib/maintenanceContactRules";
+import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { getImageExtensionForMime, inferImageMimeType } from "@/lib/privateImage";
 import {
   getMaintenanceEmailErrorMessage,
@@ -362,7 +363,7 @@ export function MaintenanceRequestFormModal({
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <KeyboardAvoidingView
         className="flex-1 justify-end"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={MODAL_KAV_BEHAVIOR}
         style={{ backgroundColor: "rgba(15, 23, 42, 0.4)" }}
       >
         <Pressable
@@ -398,6 +399,8 @@ export function MaintenanceRequestFormModal({
             style={{ flexShrink: 1 }}
             contentContainerStyle={{ paddingBottom: 8 }}
             keyboardShouldPersistTaps="handled"
+            automaticallyAdjustKeyboardInsets
+            keyboardDismissMode={KEYBOARD_DISMISS_MODE}
             showsVerticalScrollIndicator={false}
           >
             {error ? <InlineError message={error} className="mb-2" /> : null}

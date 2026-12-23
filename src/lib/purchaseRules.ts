@@ -42,10 +42,9 @@ export function getPurchaseCategoryLabel(category: PurchaseItemCategory): string
   return PURCHASE_CATEGORY_OPTIONS.find((option) => option.value === category)?.label ?? category;
 }
 
-/** Basic groceries are tax-exempt in Canada by default; other categories are taxable. */
-export function getDefaultTaxExempt(category: PurchaseItemCategory): boolean {
-  return category === "grocery";
-}
+// v1.6.1 (QA batch 1): tax-exempt is no longer chosen in the purchase form —
+// new items are taxable by default and existing rows keep whatever `tax_exempt`
+// flag they already have (handled in the calculation helpers below).
 
 // ------------------------------------------------------------------
 // Purchase Lists (migration 012_v121_polish.sql)
@@ -131,7 +130,6 @@ export interface PurchaseDraftInput {
   storeLocation: string;
   estimatedPrice: string;
   notes: string;
-  taxExempt: boolean;
   linkedSupplyId: string | null;
   /** Optional target / purchase date (ISO date, "" = none). */
   plannedDate: string;
@@ -148,7 +146,11 @@ export interface PurchasePayload {
   unit: string | null;
   store_location: string | null;
   estimated_price: number | null;
-  tax_exempt: boolean;
+  /**
+   * Optional: the form never sets it. New rows insert `false` (taxable); edits
+   * omit it so an existing row's stored flag is preserved.
+   */
+  tax_exempt?: boolean;
   notes: string | null;
   linked_supply_id: string | null;
   planned_date: IsoDate | null;
@@ -213,7 +215,6 @@ export function validatePurchaseDraft(draft: PurchaseDraftInput): PurchaseValida
       unit: trimmedOrNull(draft.unit),
       store_location: trimmedOrNull(draft.storeLocation),
       estimated_price: estimatedPrice,
-      tax_exempt: draft.taxExempt,
       notes: trimmedOrNull(draft.notes),
       linked_supply_id: draft.linkedSupplyId,
       planned_date: plannedDate,
@@ -229,8 +230,13 @@ export interface BoughtDraftInput {
   quantity: string;
   logExpense: boolean;
   /**
-   * Optional supply to sync to (restock). `null` = automatic: match an
-   * existing supply by name or create a new one — Supplies always updates.
+   * v1.6.1 (QA batch 1): explicit opt-in — Supplies is only restocked/created
+   * when this is `true` (the Mark bought sheet toggle, default OFF).
+   */
+  addToSupplies?: boolean;
+  /**
+   * Supply to sync to when `addToSupplies` is true. `null` = automatic: match an
+   * existing supply by name or create a new one.
    */
   supplyId: string | null;
 }
@@ -239,6 +245,7 @@ export interface BoughtPayload {
   actual_price: number;
   quantity: number;
   log_expense: boolean;
+  add_to_supplies: boolean;
   supply_id: string | null;
 }
 
@@ -277,6 +284,7 @@ export function validateBoughtDraft(
       actual_price: roundMoney(actualPrice),
       quantity: roundMoney(quantity),
       log_expense: draft.logExpense,
+      add_to_supplies: draft.addToSupplies === true,
       supply_id: draft.supplyId,
     },
   };
