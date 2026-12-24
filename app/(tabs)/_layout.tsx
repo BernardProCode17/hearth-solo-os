@@ -8,6 +8,7 @@ import { QuickCreateButton } from "@/components/navigation/QuickCreateButton";
 import { EmptyState } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
+import { useThemeColors } from "@/context/ThemeContext";
 import { hearthTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -18,20 +19,24 @@ type TabIconProps = {
   size: number;
 };
 
-function resolveIconColor(color: TabIconProps["color"]): string | OpaqueColorValue {
+function resolveIconColor(
+  color: TabIconProps["color"],
+  fallback: string,
+): string | OpaqueColorValue {
   if (color != null && typeof color !== "number") {
     return color;
   }
-  return hearthTokens.colors.textSecondary;
+  return fallback;
 }
 
 function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
   return function TabIcon({ color, size, focused }: TabIconProps) {
+    const colors = useThemeColors();
     return (
       <Ionicons
         name={focused ? focusedName : unfocusedName}
         size={size}
-        color={resolveIconColor(color)}
+        color={resolveIconColor(color, colors.textSecondary)}
       />
     );
   };
@@ -40,6 +45,7 @@ function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
 export default function TabsLayout() {
   const { status, errorMessage, refresh } = useOnboarding();
   const { pendingConfirmationEmail } = useAuth();
+  const colors = useThemeColors();
 
   if (status === "loading") {
     return <View className="flex-1 bg-surface-secondary" />;
@@ -78,11 +84,11 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: hearthTokens.colors.primary,
-        tabBarInactiveTintColor: hearthTokens.colors.textSecondary,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
-          backgroundColor: hearthTokens.colors.surface,
-          borderTopColor: hearthTokens.colors.border,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
           borderTopWidth: 1,
           elevation: 0,
         },

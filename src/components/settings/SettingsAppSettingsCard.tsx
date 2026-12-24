@@ -149,8 +149,8 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
     <AccordionCard title="App settings" icon="color-palette-outline" defaultExpanded>
       <Text className="mt-3 font-inter-semibold text-sm text-text-primary">Light mode theme</Text>
       <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-        Three calmer light themes. Each tones the colour down a little — it applies right away and
-        follows your account.
+        Three calmer light themes — each shifts the canvas, cards, borders and accent so the mood
+        change is clear before you tap. Applies right away and follows your account.
       </Text>
       <View className="mt-3 gap-2.5">
         {THEME_OPTIONS.map((option) => (
@@ -414,12 +414,28 @@ function ThemeOptionCard({
       )}
     >
       <View
-        className="mr-3 h-10 w-14 overflow-hidden rounded-lg border"
+        className="mr-3 h-14 w-[68px] overflow-hidden rounded-xl border"
         style={{ borderColor: palette.borderStrong, backgroundColor: palette.canvas }}
       >
-        <View className="flex-1" style={{ backgroundColor: palette.canvas }} />
-        <View className="h-4" style={{ backgroundColor: palette.surface }} />
-        <View className="h-2" style={{ backgroundColor: palette.sage }} />
+        <View className="px-1.5 pt-1.5">
+          <View
+            className="h-6 flex-row items-center rounded-md border px-1.5"
+            style={{ borderColor: palette.border, backgroundColor: palette.surface }}
+          >
+            <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: palette.primary }} />
+            <View
+              className="ml-1.5 h-1.5 flex-1 rounded-full"
+              style={{ backgroundColor: palette.textSecondary }}
+            />
+          </View>
+          <View className="mt-1.5 flex-row items-center gap-1">
+            <View className="h-1.5 w-7 rounded-full" style={{ backgroundColor: palette.primary }} />
+            <View
+              className="h-1.5 w-3.5 rounded-full"
+              style={{ backgroundColor: palette.borderStrong }}
+            />
+          </View>
+        </View>
       </View>
       <View className="flex-1 pr-2">
         <Text
@@ -433,6 +449,20 @@ function ThemeOptionCard({
         <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
           {option.description}
         </Text>
+        <View className="mt-1.5 flex-row items-center gap-1.5">
+          <View
+            className="h-3 w-3 rounded-full border"
+            style={{ backgroundColor: palette.canvas, borderColor: palette.borderStrong }}
+          />
+          <View className="h-3 w-3 rounded-full" style={{ backgroundColor: palette.primary }} />
+          <View
+            className="h-3 w-3 rounded-full border"
+            style={{ backgroundColor: palette.surface, borderColor: palette.borderStrong }}
+          />
+          <Text className="ml-1 font-inter-regular text-[10px] text-text-secondary">
+            canvas · accent · card
+          </Text>
+        </View>
       </View>
       {selected ? (
         <Ionicons name="checkmark-circle" size={20} color={palette.primary} />

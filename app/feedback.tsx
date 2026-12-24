@@ -18,7 +18,9 @@ type FeedbackMode = "feedback" | "support";
  * - Quick feedback: a bug / idea / polish note straight to `public.feedback`.
  * - Email support (Batch 4): a ticketing form (subject, category, message,
  *   optional screenshot) that logs `public.support_tickets`, opens a clean
- *   support email, and lists the user's recent tickets with status.
+ *   support email, and lists the user's recent tickets with status. v1.10.1:
+ *   tap a ticket for its Ticket Details sheet (message, screenshot preview,
+ *   support reply, Confirm resolved / Reopen).
  */
 export default function FeedbackScreen() {
   const { user } = useAuth();
@@ -57,7 +59,8 @@ export default function FeedbackScreen() {
           <>
             <Text className="mb-3 font-inter-regular text-sm text-text-secondary">
               Open a support ticket and we&apos;ll reply by email. Add a screenshot if it helps —
-              signed-in tickets keep a reference so you can follow up.
+              signed-in tickets keep a reference; tap any ticket under Your tickets to read the
+              support reply, confirm a fix, or reopen it.
             </Text>
             <SupportTicketForm onTicketSaved={() => setTicketRefreshKey((key) => key + 1)} />
             <SupportTicketList signedIn={user !== null} refreshKey={ticketRefreshKey} />

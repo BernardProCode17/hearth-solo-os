@@ -136,7 +136,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "settings",
         title: "Settings",
         icon: "settings-outline",
-        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), App settings (light mode theme + Vault & ID lock), Data & Safety (JSON, PDF, and CSV exports plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it. App settings offers three calmer light themes — Soft Linen, Muted Sage, and Paper — each toning the colour down a little from the Linen default; pick one and it applies instantly, follows your account, and remembers on this device.",
+        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), App settings (light mode theme + Vault & ID lock), Data & Safety (JSON, PDF, and CSV exports plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it. App settings offers three light themes with live preview swatches — Soft Linen (warm cream, garden green), Muted Sage (cool mist, teal-sage), and Paper (cool gray, slate) — each shifts the canvas, cards, borders and accent clearly from the Linen default; pick one and it applies instantly across every screen, follows your account, and remembers on this device.",
       },
       {
         key: "profile",
@@ -148,7 +148,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "feedback",
         title: "Feedback",
         icon: "chatbubble-ellipses-outline",
-        body: "Two tabs. Quick feedback sends a bug, idea, or polish note privately to your Hearth account. Email support opens a support ticket: add a subject, category, message, and an optional screenshot, and the app logs the ticket (with a reference like HEA-261224-7F3A), opens a clean email to support with your app version and platform included, and lists your recent tickets with their status under Your tickets.",
+        body: "Two tabs. Quick feedback sends a bug, idea, or polish note privately to your Hearth account. Email support opens a support ticket: add a subject, category, message, and an optional screenshot, and the app logs the ticket (with a reference like HEA-261224-7F3A), opens a clean email to support with your app version and platform included, and lists your recent tickets under Your tickets. Tap any ticket to open Ticket Details: full message, screenshot preview, app version and platform, the support reply (or a calm waiting note) — and when support marks it resolved, Confirm resolved (closes it) or Reopen (with an optional follow-up note). Resolved tickets close automatically after 7 days without a reply.",
       },
       {
         key: "docs",
@@ -198,6 +198,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
           "Add a subject, pick a category, write what happened, and attach a screenshot if it helps.",
           "Tap Email support: the ticket is saved to your account with a reference, then your mail app opens addressed to support with the details filled in.",
           "Send the email from your mail app. Your ticket and its status appear under Your tickets in Feedback.",
+          "Tap a ticket to open Ticket Details — full message, screenshot preview, support reply, and app version. When it is marked Resolved, tap Confirm resolved to close it or Reopen with an optional follow-up note; resolved tickets close on their own after 7 days.",
         ],
       },
       {

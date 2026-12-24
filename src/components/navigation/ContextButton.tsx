@@ -2,7 +2,7 @@ import { Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { hearthTokens } from "@/theme/tokens";
+import { useThemeColors } from "@/context/ThemeContext";
 
 export type ContextButtonProps = {
   /** Opens the screen's own create / edit modal directly (no chooser sheet). */
@@ -28,6 +28,7 @@ export function ContextButton({
   bottomOffset = 16,
 }: ContextButtonProps) {
   const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
 
   return (
     <View
@@ -43,14 +44,14 @@ export function ContextButton({
         hitSlop={8}
         className="h-14 w-14 items-center justify-center rounded-full bg-primary active:opacity-80"
         style={{
-          shadowColor: hearthTokens.colors.textPrimary,
+          shadowColor: colors.textPrimary,
           shadowOpacity: 0.18,
           shadowRadius: 8,
           shadowOffset: { width: 0, height: 4 },
           elevation: 4,
         }}
       >
-        <Ionicons name="add" size={30} color={hearthTokens.colors.surface} />
+        <Ionicons name="add" size={30} color={colors.surface} />
       </Pressable>
     </View>
   );

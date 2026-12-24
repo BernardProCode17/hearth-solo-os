@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { Animated, Easing, LayoutAnimation, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+import { useThemeColors } from "@/context/ThemeContext";
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -44,6 +44,7 @@ export function AccordionCard({
   className,
   accessibilityLabel,
 }: AccordionCardProps) {
+  const colors = useThemeColors();
   const [internalExpanded, setInternalExpanded] = useState(defaultExpanded);
   const isExpanded = expanded ?? internalExpanded;
   const rotation = useRef(new Animated.Value(isExpanded ? 1 : 0)).current;
@@ -86,7 +87,7 @@ export function AccordionCard({
       >
         {icon ? (
           <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-            <Ionicons name={icon} size={18} color={hearthTokens.colors.primary} />
+            <Ionicons name={icon} size={18} color={colors.primary} />
           </View>
         ) : null}
         <View className="flex-1 pr-2">
@@ -101,7 +102,7 @@ export function AccordionCard({
             <Ionicons
               name="chevron-down"
               size={16}
-              color={hearthTokens.colors.textSecondary}
+              color={colors.textSecondary}
             />
           </View>
         </Animated.View>

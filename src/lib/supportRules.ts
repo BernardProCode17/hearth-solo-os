@@ -39,6 +39,24 @@ export function getSupportTicketStatusLabel(status: string | null | undefined): 
   return "Open";
 }
 
+export type SupportTicketStatusTone = "warning" | "primary" | "success" | "neutral";
+
+/** Badge tone per status (open = warning, in progress = primary, resolved = success, closed = neutral). */
+export function getSupportTicketStatusTone(
+  status: string | null | undefined,
+): SupportTicketStatusTone {
+  switch (status) {
+    case "in_progress":
+      return "primary";
+    case "resolved":
+      return "success";
+    case "closed":
+      return "neutral";
+    default:
+      return "warning";
+  }
+}
+
 export interface SupportTicketDraftInput {
   subject: string;
   category: SupportCategory;
@@ -186,6 +204,148 @@ export function buildSupportTicketEmailBody(input: SupportTicketEmailInput): str
 }
 
 export type SupportEmailStatus = "sent" | "saved" | "cancelled" | "undetermined";
+
+// ------------------------------------------------------------------
+// v1.10.1: ticket details + hybrid resolution (Confirm resolved / Reopen)
+// ------------------------------------------------------------------
+
+/** Resolved tickets close automatically after this many days without a reply. */
+export const SUPPORT_AUTO_CLOSE_DAYS = 7;
+export const SUPPORT_FOLLOW_UP_MAX_LENGTH = 500;
+
+export const SUPPORT_AUTO_CLOSE_HELPER_TEXT =
+  "Resolved tickets close automatically after 7 days without a reply.";
+
+export const SUPPORT_WAITING_REPLY_TEXT = "Waiting for support reply.";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Parse an ISO timestamp (null when empty/invalid). */
+export function parseTicketTimestamp(value: string | null | undefined): Date | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+/** When a resolved ticket auto-closes (resolved_at + 7 days), or null. */
+export function getAutoCloseAt(resolvedAt: string | null | undefined): Date | null {
+  const resolved = parseTicketTimestamp(resolvedAt);
+  if (!resolved) return null;
+  return new Date(resolved.getTime() + SUPPORT_AUTO_CLOSE_DAYS * DAY_MS);
+}
+
+/** True when a resolved ticket is past the 7-day auto-close window. */
+export function isResolvedPastAutoClose(
+  resolvedAt: string | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  const closeAt = getAutoCloseAt(resolvedAt);
+  if (!closeAt) return false;
+  return now.getTime() >= closeAt.getTime();
+}
+
+/** Whole days left before auto-close (0 when due/past; null when not resolved). */
+export function getAutoCloseDaysLeft(
+  resolvedAt: string | null | undefined,
+  now: Date = new Date(),
+): number | null {
+  const closeAt = getAutoCloseAt(resolvedAt);
+  if (!closeAt) return null;
+  return Math.max(0, Math.ceil((closeAt.getTime() - now.getTime()) / DAY_MS));
+}
+
+/** Short calm caption for the auto-close countdown. */
+export function getAutoCloseLabel(
+  resolvedAt: string | null | undefined,
+  now: Date = new Date(),
+): string | null {
+  const daysLeft = getAutoCloseDaysLeft(resolvedAt, now);
+  if (daysLeft === null) return null;
+  if (daysLeft <= 0) return "Auto-closing now";
+  if (daysLeft === 1) return "Auto-closes in 1 day";
+  return `Auto-closes in ${daysLeft} days`;
+}
+
+export interface SupportTicketActionState {
+  /** Show Confirm resolved + Reopen (ticket is resolved and inside the window). */
+  canResolve: boolean;
+  /** Show the 7-day auto-close helper text. */
+  showAutoCloseHint: boolean;
+  /** Show "Waiting for support reply." (no admin reply yet). */
+  awaitingReply: boolean;
+}
+
+/** Which Ticket Details actions apply to a ticket's status (v1.10.1). */
+export function getTicketActionState(ticket: {
+  status: string | null | undefined;
+  admin_reply?: string | null;
+  resolved_at?: string | null;
+}): SupportTicketActionState {
+  const status = ticket.status ?? "open";
+  const hasReply = Boolean((ticket.admin_reply ?? "").trim());
+  const resolved = status === "resolved";
+  return {
+    canResolve: resolved,
+    showAutoCloseHint: resolved,
+    awaitingReply: !hasReply,
+  };
+}
+
+/** Trimmed admin reply (null when absent). */
+export function getTicketReplyText(ticket: { admin_reply?: string | null }): string | null {
+  const reply = (ticket.admin_reply ?? "").trim();
+  return reply.length > 0 ? reply : null;
+}
+
+/** Trimmed reopen follow-up note (null when absent). */
+export function getTicketFollowUpNote(ticket: { reopen_note?: string | null }): string | null {
+  const note = (ticket.reopen_note ?? "").trim();
+  return note.length > 0 ? note : null;
+}
+
+/** Validate the optional reopen follow-up note (empty is allowed). */
+export function validateFollowUpNote(note: string): { ok: true; value: string | null } | { ok: false; error: string } {
+  const trimmed = (note ?? "").trim();
+  if (trimmed.length === 0) return { ok: true, value: null };
+  if (trimmed.length > SUPPORT_FOLLOW_UP_MAX_LENGTH) {
+    return { ok: false, error: `Keep the follow-up note to ${SUPPORT_FOLLOW_UP_MAX_LENGTH} characters or fewer.` };
+  }
+  return { ok: true, value: trimmed };
+}
+
+const DETAIL_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/** "Dec 24, 2026" from an ISO timestamp ("" when invalid). */
+export function formatTicketDateLabel(value: string | null | undefined): string {
+  const parsed = parseTicketTimestamp(value);
+  if (!parsed) return "";
+  return `${DETAIL_MONTHS[parsed.getMonth()] ?? ""} ${parsed.getDate()}, ${parsed.getFullYear()}`;
+}
+
+/** "Dec 24, 2026 · 3:05 PM" from an ISO timestamp ("" when invalid). */
+export function formatTicketDateTimeLabel(value: string | null | undefined): string {
+  const parsed = parseTicketTimestamp(value);
+  if (!parsed) return "";
+  const date = formatTicketDateLabel(value);
+  const hours24 = parsed.getHours();
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  const minutes = String(parsed.getMinutes()).padStart(2, "0");
+  const suffix = hours24 >= 12 ? "PM" : "AM";
+  return `${date} · ${hours12}:${minutes} ${suffix}`;
+}
 
 /** Copy shown after the support mail composer closes. */
 export function getSupportEmailStatusNotice(status: SupportEmailStatus, reference?: string): string {

@@ -3,8 +3,8 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useThemeColors } from "@/context/ThemeContext";
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
 
 export type ScreenHeaderProps = {
   title: string;
@@ -25,6 +25,7 @@ export type ScreenHeaderProps = {
  */
 export function ScreenHeader({ title, backLabel, onBack, left, right, className }: ScreenHeaderProps) {
   const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
   const showBack = Boolean(backLabel && onBack);
 
   return (
@@ -40,7 +41,7 @@ export function ScreenHeader({ title, backLabel, onBack, left, right, className 
           accessibilityLabel={`Back to ${backLabel}`}
           className="mb-1 flex-row items-center self-start active:opacity-70"
         >
-          <Ionicons name="chevron-back" size={18} color={hearthTokens.colors.primary} />
+          <Ionicons name="chevron-back" size={18} color={colors.primary} />
           <Text className="font-inter-medium text-base text-primary">{backLabel}</Text>
         </Pressable>
       ) : null}

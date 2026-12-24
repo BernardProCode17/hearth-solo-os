@@ -732,6 +732,14 @@ export interface SupportTicketFields {
   contact_email: string | null;
   /** Private vault Storage path for an optional screenshot (`<uid>/support/...`). */
   screenshot_path: string | null;
+  /** Keepwell support reply (v1.10.1, migration 024) — written by staff only. */
+  admin_reply: string | null;
+  /** When support marked the ticket resolved (cleared on Reopen). */
+  resolved_at: IsoTimestamp | null;
+  /** When the owner confirmed resolved (resolved -> closed) or auto-close ran. */
+  user_confirmed_at: IsoTimestamp | null;
+  /** Optional follow-up note added when the owner reopens a resolved ticket. */
+  reopen_note: string | null;
 }
 export interface SupportTicketRow extends SupportTicketFields {
   id: string;

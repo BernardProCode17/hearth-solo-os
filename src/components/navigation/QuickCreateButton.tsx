@@ -8,7 +8,7 @@ import {
   buildQuickCreateTargetParams,
   shouldOpenQuickCreateMenu,
 } from "@/lib/quickCreateRules";
-import { hearthTokens } from "@/theme/tokens";
+import { useThemeColors } from "@/context/ThemeContext";
 
 /**
  * Center "Quick Create" tab trigger: a centered circular sage + button. On
@@ -18,6 +18,7 @@ import { hearthTokens } from "@/theme/tokens";
  */
 export function QuickCreateButton() {
   const pathname = usePathname();
+  const colors = useThemeColors();
 
   const handlePress = () => {
     const planView = getActivePlanView();
@@ -36,14 +37,14 @@ export function QuickCreateButton() {
         hitSlop={8}
         className="h-14 w-14 items-center justify-center rounded-full bg-primary active:opacity-80"
         style={{
-          shadowColor: hearthTokens.colors.textPrimary,
+          shadowColor: colors.textPrimary,
           shadowOpacity: 0.18,
           shadowRadius: 8,
           shadowOffset: { width: 0, height: 4 },
           elevation: 4,
         }}
       >
-        <Ionicons name="add" size={30} color={hearthTokens.colors.surface} />
+        <Ionicons name="add" size={30} color={colors.surface} />
       </Pressable>
     </View>
   );
