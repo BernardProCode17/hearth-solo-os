@@ -151,6 +151,8 @@ export interface ProfileFields {
   transport_types: string[];
   /** Optional property name saved in Profile (migration 019) — prefills new leases. */
   property_name: string | null;
+  /** Server-managed admin flag (v1.10.2, migration 025) — unlocks the Support Inbox. Never editable by users. */
+  is_admin: boolean;
 }
 export interface ProfileRow extends BaseRow, ProfileFields {}
 export type ProfileInsert = BaseInsert & Partial<ProfileFields>;
@@ -759,6 +761,31 @@ export interface SupportTicketInsert extends Partial<SupportTicketFields> {
 export type SupportTicketUpdate = Partial<SupportTicketFields>;
 
 // ============================================================
+// support_ticket_messages (migration 025_support_ticket_messages.sql, v1.10.2)
+// ============================================================
+
+export type SupportTicketMessageRole = "user" | "admin";
+
+/** Threaded reply on a support ticket; RLS: owner or admin read, role-gated inserts. */
+export interface SupportTicketMessageFields {
+  ticket_id: string;
+  sender_id: string | null;
+  sender_role: SupportTicketMessageRole;
+  body: string;
+  created_at: IsoTimestamp;
+}
+export interface SupportTicketMessageRow extends SupportTicketMessageFields {
+  id: string;
+}
+export interface SupportTicketMessageInsert extends Partial<SupportTicketMessageFields> {
+  ticket_id: string;
+  sender_role: SupportTicketMessageRole;
+  body: string;
+  id?: string;
+}
+export type SupportTicketMessageUpdate = Partial<SupportTicketMessageFields>;
+
+// ============================================================
 // Table map
 // ============================================================
 
@@ -791,6 +818,11 @@ export interface TableContracts {
     Row: SupportTicketRow;
     Insert: SupportTicketInsert;
     Update: SupportTicketUpdate;
+  };
+  support_ticket_messages: {
+    Row: SupportTicketMessageRow;
+    Insert: SupportTicketMessageInsert;
+    Update: SupportTicketMessageUpdate;
   };
   purchase_items: {
     Row: PurchaseItemRow;

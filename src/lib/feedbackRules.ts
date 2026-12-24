@@ -6,7 +6,7 @@ import type { FeedbackInsert } from "@/types/contracts";
  * addresses, no storage, no runtime dependencies.
  */
 
-export const HEARTH_APP_VERSION = "1.10.1";
+export const HEARTH_APP_VERSION = "1.10.2";
 
 export const FEEDBACK_CATEGORIES = ["Bug", "Idea", "Polish", "Other"] as const;
 export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];

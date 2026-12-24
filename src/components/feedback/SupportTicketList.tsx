@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { SupportTicketDetailSheet } from "@/components/feedback/SupportTicketDetailSheet";
 import { Badge, Card, InlineError } from "@/components/ui";
+import { useAuth } from "@/context/AuthContext";
 import { useThemeColors } from "@/context/ThemeContext";
 import { cn } from "@/lib/cn";
 import {
@@ -28,6 +29,8 @@ export type SupportTicketListProps = {
  */
 export function SupportTicketList({ signedIn, refreshKey = 0 }: SupportTicketListProps) {
   const colors = useThemeColors();
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
   const [tickets, setTickets] = useState<SupportTicketRow[]>([]);
   const [selectedTicket, setSelectedTicket] = useState<SupportTicketRow | null>(null);
   const [loading, setLoading] = useState(false);
@@ -35,7 +38,7 @@ export function SupportTicketList({ signedIn, refreshKey = 0 }: SupportTicketLis
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (!signedIn) {
+    if (!signedIn || !userId) {
       setTickets([]);
       setSelectedTicket(null);
       setError(null);
@@ -44,7 +47,7 @@ export function SupportTicketList({ signedIn, refreshKey = 0 }: SupportTicketLis
     let active = true;
     setLoading(true);
     setError(null);
-    void listSupportTickets()
+    void listSupportTickets(userId)
       .then((rows) => {
         if (!active) return;
         setTickets(rows);
@@ -61,7 +64,7 @@ export function SupportTicketList({ signedIn, refreshKey = 0 }: SupportTicketLis
     return () => {
       active = false;
     };
-  }, [signedIn, refreshKey, reloadKey]);
+  }, [signedIn, userId, refreshKey, reloadKey]);
 
   const handleTicketChanged = (updated: SupportTicketRow) => {
     setTickets((current) =>

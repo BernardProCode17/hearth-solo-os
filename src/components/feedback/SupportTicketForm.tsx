@@ -316,7 +316,8 @@ export function SupportTicketForm({ onTicketSaved }: SupportTicketFormProps) {
       ) : null}
       <Text className="mt-2 text-center font-inter-regular text-xs text-text-secondary">
         App version {HEARTH_APP_VERSION} and your platform are included so support can help faster.
-        Ticket history stays private to your account.
+        Support replies right here in the app — open the ticket under Your tickets to read the thread
+        and reply. Tickets and replies stay private to your account.
       </Text>
     </Card>
   );
