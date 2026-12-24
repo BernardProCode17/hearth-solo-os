@@ -35,6 +35,7 @@ import {
   type MaintenanceEmailAttachment,
 } from "@/lib/maintenanceEmail";
 import {
+  buildMaintenanceAttachmentName,
   buildMaintenanceContactText,
   buildMaintenanceEmail,
   getMaintenanceEmailStatusNotice,
@@ -53,7 +54,7 @@ import {
 import { invalidateSignedUrl } from "@/lib/signedUrlCache";
 import { MAX_MAINTENANCE_PHOTOS, validateVaultFile } from "@/lib/vaultRules";
 import { removeVaultFile, removeVaultFiles, uploadVaultFile } from "@/lib/vaultStorage";
-import { hearthTokens } from "@/theme/tokens";
+import { useThemeColors } from "@/context/ThemeContext";
 import type { IsoDate, MaintenanceRequestRow } from "@/types/contracts";
 
 const CATEGORY_OPTIONS: { value: MaintenanceDraftInput["category"]; label: string }[] = [
@@ -72,6 +73,12 @@ export type MaintenanceRequestLandlordInfo = {
   email: string | null;
   name: string | null;
   propertyLabel: string | null;
+  /** Unit / apartment from the profile, rendered as "Unit …" in the email. */
+  unitLabel?: string | null;
+  /** Street address from the profile (email property line). */
+  propertyAddress?: string | null;
+  /** City from the profile (email property line). */
+  cityLabel?: string | null;
 };
 
 export type MaintenanceRequestSenderInfo = {
@@ -112,6 +119,7 @@ export function MaintenanceRequestFormModal({
   sender,
 }: MaintenanceRequestFormModalProps) {
   const insets = useSafeAreaInsets();
+  const colors = useThemeColors();
   const { user } = useAuth();
   const [draft, setDraft] = useState<MaintenanceDraftInput>(() =>
     buildMaintenanceDraft(request, todayIso),
@@ -323,11 +331,21 @@ export function MaintenanceRequestFormModal({
         leaseLandlordEmail: landlord?.email ?? null,
         landlordContact: draft.landlordContact,
         propertyLabel: landlord?.propertyLabel ?? null,
+        propertyAddress: landlord?.propertyAddress ?? null,
+        unitLabel: landlord?.unitLabel ?? null,
+        cityLabel: landlord?.cityLabel ?? null,
         landlordName: selectedContact?.fullName ?? landlord?.name ?? null,
         senderName: sender?.name ?? null,
         senderEmail: sender?.email ?? null,
         senderPhone: sender?.phone ?? null,
         photoCount: attachments.length,
+        photoNames: [
+          ...keptPaths.map((path, index) => buildMaintenanceAttachmentName(path, index)),
+          ...pickedPhotos.map((photo, index) => {
+            const trimmed = photo.name.trim();
+            return trimmed.length > 0 ? trimmed : `maintenance-photo-${keptPaths.length + index + 1}`;
+          }),
+        ],
       });
       const result = await sendMaintenanceEmail(content, attachments);
       if (!result.ok) {
@@ -390,7 +408,7 @@ export function MaintenanceRequestFormModal({
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -473,7 +491,7 @@ export function MaintenanceRequestFormModal({
                   (busy || contactOptions.length === 0) && "opacity-50",
                 )}
               >
-                <Ionicons name="people-outline" size={14} color={hearthTokens.colors.primary} />
+                <Ionicons name="people-outline" size={14} color={colors.primary} />
                 <Text className="ml-1.5 font-inter-semibold text-xs text-primary">
                   Choose from Contacts
                 </Text>
@@ -490,7 +508,7 @@ export function MaintenanceRequestFormModal({
                     hitSlop={8}
                     className="ml-2 active:opacity-70"
                   >
-                    <Ionicons name="close-circle" size={15} color={hearthTokens.colors.primary} />
+                    <Ionicons name="close-circle" size={15} color={colors.primary} />
                   </Pressable>
                 </View>
               ) : null}
@@ -586,7 +604,7 @@ export function MaintenanceRequestFormModal({
                 (busy || totalPhotos >= MAX_MAINTENANCE_PHOTOS) && "opacity-50",
               )}
             >
-              <Ionicons name="image-outline" size={15} color={hearthTokens.colors.primary} />
+              <Ionicons name="image-outline" size={15} color={colors.primary} />
               <Text className="ml-1 font-inter-semibold text-sm text-primary">Add photo</Text>
             </Pressable>
 
@@ -613,10 +631,10 @@ export function MaintenanceRequestFormModal({
               )}
             >
               {emailing ? (
-                <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+                <ActivityIndicator size="small" color={colors.primary} />
               ) : (
                 <>
-                  <Ionicons name="mail-outline" size={16} color={hearthTokens.colors.primary} />
+                  <Ionicons name="mail-outline" size={16} color={colors.primary} />
                   <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
                     Send request by email
                   </Text>
@@ -710,7 +728,7 @@ export function MaintenanceRequestFormModal({
                   hitSlop={8}
                   className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
                 >
-                  <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+                  <Ionicons name="close" size={20} color={colors.textPrimary} />
                 </Pressable>
               </View>
               <ScrollView
@@ -746,7 +764,7 @@ export function MaintenanceRequestFormModal({
                           <Ionicons
                             name="star"
                             size={12}
-                            color={hearthTokens.colors.primary}
+                            color={colors.primary}
                             style={{ marginLeft: 6 }}
                           />
                         ) : null}
@@ -761,7 +779,7 @@ export function MaintenanceRequestFormModal({
                     <Ionicons
                       name="chevron-forward"
                       size={16}
-                      color={hearthTokens.colors.textSecondary}
+                      color={colors.textSecondary}
                     />
                   </Pressable>
                 ))}

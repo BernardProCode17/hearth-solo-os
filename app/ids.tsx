@@ -12,8 +12,11 @@ import { useFocusEffect } from "expo-router";
 import { IdCardFormModal } from "@/components/ids/IdCardFormModal";
 import { IdCardTile } from "@/components/ids/IdCardTile";
 import { ContextButton } from "@/components/navigation/ContextButton";
+import { VaultLockGate, VaultLockNowButton } from "@/components/vault/VaultLockGate";
 import { Badge, EmptyState, InlineError, ScreenHeader } from "@/components/ui";
 import { useIdCards } from "@/context/IdCardsContext";
+import { useThemeColors } from "@/context/ThemeContext";
+import { useVaultLock } from "@/context/VaultLockContext";
 import { goBackOr } from "@/lib/navigation";
 import {
   countExpiringIdCards,
@@ -24,7 +27,6 @@ import {
 } from "@/lib/idCardRules";
 import type { IdCardSavePayload } from "@/lib/idCards";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
 import type { IdCardRow } from "@/types/contracts";
 
 /**
@@ -51,6 +53,10 @@ export default function IdCardsScreen() {
   const [editingCard, setEditingCard] = useState<IdCardRow | null>(null);
   /** Bumped on pull-to-refresh and when the screen loses focus to re-mask every card. */
   const [revealResetKey, setRevealResetKey] = useState(0);
+  const colors = useThemeColors();
+  const lock = useVaultLock();
+  const showLockGate = lock.enabled && !lock.unlocked;
+  const canUseContent = lock.ready && !showLockGate;
 
   useFocusEffect(
     useCallback(() => {
@@ -112,11 +118,19 @@ export default function IdCardsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
+        {!lock.ready ? (
+          <View className="items-center py-10">
+            <ActivityIndicator color={colors.primary} />
+          </View>
+        ) : showLockGate ? (
+          <VaultLockGate scope="ids" />
+        ) : (
+          <>
         {error ? (
           <InlineError
             message={error}
@@ -133,7 +147,7 @@ export default function IdCardsScreen() {
         ) : null}
 
         <View className="mb-3 flex-row items-start rounded-xl border border-primary bg-primary-soft px-3 py-2.5">
-          <Ionicons name="lock-closed-outline" size={15} color={hearthTokens.colors.primary} />
+          <Ionicons name="lock-closed-outline" size={15} color={colors.primary} />
           <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
             Numbers stay masked until you tap the eye. Scans are stored privately in your Vault
             and only load through short-lived signed links.
@@ -142,7 +156,7 @@ export default function IdCardsScreen() {
 
         {loading && cards.length === 0 ? (
           <View className="items-center py-10">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={colors.primary} />
           </View>
         ) : (
           <>
@@ -184,9 +198,12 @@ export default function IdCardsScreen() {
 
             <View className="mb-2 flex-row items-center justify-between">
               <Text className="font-inter-semibold text-base text-text-primary">Wallet</Text>
-              <Text className="font-inter-regular text-xs text-text-secondary">
-                {cards.length} {cards.length === 1 ? "card" : "cards"}
-              </Text>
+              <View className="flex-row items-center gap-2">
+                <Text className="font-inter-regular text-xs text-text-secondary">
+                  {cards.length} {cards.length === 1 ? "card" : "cards"}
+                </Text>
+                <VaultLockNowButton scope="ids" />
+              </View>
             </View>
 
             {sortedCards.length > 0 ? (
@@ -213,13 +230,17 @@ export default function IdCardsScreen() {
             )}
           </>
         )}
+          </>
+        )}
       </ScrollView>
 
-      <ContextButton
-        accessibilityLabel="Add ID card"
-        accessibilityHint="Opens the Add ID Card form"
-        onPress={openAddModal}
-      />
+      {canUseContent ? (
+        <ContextButton
+          accessibilityLabel="Add ID card"
+          accessibilityHint="Opens the Add ID Card form"
+          onPress={openAddModal}
+        />
+      ) : null}
 
       <IdCardFormModal
         visible={modalVisible}

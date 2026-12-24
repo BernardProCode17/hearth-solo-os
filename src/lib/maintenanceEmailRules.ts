@@ -2,7 +2,6 @@ import { formatCAD } from "@/lib/formatCAD";
 import {
   getMaintenanceCategoryLabel,
   getMaintenancePriorityLabel,
-  getMaintenanceStatusLabel,
   type MaintenancePayload,
 } from "@/lib/renterCareRules";
 
@@ -39,9 +38,23 @@ export interface MaintenanceEmailContext extends MaintenanceEmailRecipientInput 
   senderPhone?: string | null;
   /** Number of photos that will be attached (defaults to payload.photo_paths). */
   photoCount?: number;
+  /** Filenames of the photos that will actually be attached (optional). */
+  photoNames?: string[];
+  /** Street address from the profile, shown after the property label. */
+  propertyAddress?: string | null;
+  /** Unit / apartment (profiles.address_unit) — rendered as "Unit …". */
+  unitLabel?: string | null;
+  /** City (profiles.city_label) — the last part of the property line. */
+  cityLabel?: string | null;
 }
 
+/** Longest plain-text body we hand to a mail app / mailto link (safety cap). */
+export const MAX_MAILTO_BODY_LENGTH = 4000;
+/** Longest description shown in the email (the full text stays in Hearth). */
+export const MAX_EMAIL_DESCRIPTION_LENGTH = 1200;
+
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/;
+// v1.10.0: custom, structured maintenance email template.
 const MONTH_LABELS = [
   "Jan",
   "Feb",
@@ -108,67 +121,145 @@ export function buildMaintenanceContactText(input: {
     .join(" \u00b7 ");
 }
 
-export function buildMaintenanceEmailSubject(
-  payload: Pick<MaintenancePayload, "title">,
-  propertyLabel?: string | null,
-): string {
-  const title = payload.title.trim() || "Maintenance request";
-  const property = trimmedOrNull(propertyLabel);
-  return property
-    ? `Maintenance request: ${title} (${property})`
-    : `Maintenance request: ${title}`;
+/** "12 Oak St · Unit 3 · Toronto" — deduped property line from lease + profile. */
+export function buildPropertyLine(input: {
+  propertyLabel?: string | null;
+  propertyAddress?: string | null;
+  unitLabel?: string | null;
+  cityLabel?: string | null;
+}): string | null {
+  const parts: string[] = [];
+  const push = (raw: string | null | undefined) => {
+    const value = trimmedOrNull(raw);
+    if (!value) return;
+    const normalized = value.toLowerCase();
+    if (parts.some((part) => part.toLowerCase() === normalized)) return;
+    parts.push(value);
+  };
+  push(input.propertyLabel);
+  push(input.propertyAddress);
+  const unit = trimmedOrNull(input.unitLabel);
+  if (unit) push(/^unit\b/i.test(unit) ? unit : `Unit ${unit}`);
+  push(input.cityLabel);
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
-/** Plain-text request body with every filled-in form detail. */
+/**
+ * Clean, custom-looking subject: "Maintenance request: <Title> — <Property>"
+ * with an "[Urgent] " prefix only for urgent requests.
+ */
+export function buildMaintenanceEmailSubject(
+  payload: Pick<MaintenancePayload, "title" | "priority">,
+  propertyLabel?: string | null,
+  propertyLine?: string | null,
+): string {
+  const title = payload.title.trim() || "Maintenance request";
+  const property = trimmedOrNull(propertyLine) ?? trimmedOrNull(propertyLabel);
+  const prefix = payload.priority === "urgent" ? "[Urgent] " : "";
+  return property
+    ? `${prefix}Maintenance request: ${title} — ${property}`
+    : `${prefix}Maintenance request: ${title}`;
+}
+
+const DETAIL_LABEL_WIDTH = 12;
+
+function formatDetailRows(rows: { label: string; value: string }[]): string[] {
+  return rows.map((row) => `${row.label.padEnd(DETAIL_LABEL_WIDTH)} ${row.value}`);
+}
+
+/**
+ * Plain-text request body (v1.10.0 custom template): a short intro, aligned
+ * REQUEST DETAILS block, DESCRIPTION, PHOTOS (real attachment filenames when
+ * known), CONTACT, and a signature. Optional rows are omitted when empty; very
+ * long descriptions are shortened with a pointer back to Hearth.
+ */
 export function buildMaintenanceEmailBody(
   payload: MaintenancePayload,
   context: MaintenanceEmailContext = {},
 ): string {
-  const property = trimmedOrNull(context.propertyLabel);
+  const propertyLine = buildPropertyLine(context) ?? trimmedOrNull(context.propertyLabel);
   const landlordName = trimmedOrNull(context.landlordName);
   const senderName = trimmedOrNull(context.senderName);
   const senderEmail = trimmedOrNull(context.senderEmail);
   const senderPhone = trimmedOrNull(context.senderPhone);
+  const photoNames = (context.photoNames ?? [])
+    .map((name) => name.trim())
+    .filter((name) => name.length > 0);
   const photoCount =
-    typeof context.photoCount === "number" ? context.photoCount : payload.photo_paths.length;
+    typeof context.photoCount === "number"
+      ? context.photoCount
+      : photoNames.length > 0
+        ? photoNames.length
+        : payload.photo_paths.length;
+
+  const detailRows: { label: string; value: string }[] = [
+    { label: "Title", value: payload.title.trim() },
+  ];
+  if (propertyLine) detailRows.push({ label: "Property", value: propertyLine });
+  if (payload.location_room) {
+    detailRows.push({ label: "Room", value: payload.location_room.trim() });
+  }
+  detailRows.push({ label: "Category", value: getMaintenanceCategoryLabel(payload.category) });
+  detailRows.push({ label: "Priority", value: getMaintenancePriorityLabel(payload.priority) });
+  const submitted = formatMaintenanceEmailDate(payload.submitted_date);
+  if (submitted) detailRows.push({ label: "Submitted", value: submitted });
+  const scheduled = formatMaintenanceEmailDate(payload.scheduled_date);
+  if (scheduled) detailRows.push({ label: "Visit", value: scheduled });
+  if (payload.cost_estimate !== null) {
+    detailRows.push({ label: "Estimate", value: formatCAD(payload.cost_estimate) });
+  }
 
   const lines: string[] = [];
   lines.push(`Hello ${landlordName ?? "there"},`);
   lines.push("");
   lines.push(
-    property
-      ? `I would like to report a maintenance request for ${property}.`
-      : "I would like to report a maintenance request.",
+    propertyLine
+      ? `I'd like to request a repair for ${propertyLine}. The details are below.`
+      : "I'd like to request a repair. The details are below.",
   );
   lines.push("");
-  lines.push(`Title: ${payload.title}`);
-  lines.push(`Category: ${getMaintenanceCategoryLabel(payload.category)}`);
-  lines.push(`Priority: ${getMaintenancePriorityLabel(payload.priority)}`);
-  lines.push(`Status: ${getMaintenanceStatusLabel(payload.status)}`);
-  if (payload.location_room) lines.push(`Room / location: ${payload.location_room}`);
-  if (payload.description) lines.push(`Description: ${payload.description}`);
-  if (payload.landlord_contact) lines.push(`Landlord contact: ${payload.landlord_contact}`);
+  lines.push("REQUEST DETAILS");
+  lines.push(...formatDetailRows(detailRows));
 
-  const submitted = formatMaintenanceEmailDate(payload.submitted_date);
-  const scheduled = formatMaintenanceEmailDate(payload.scheduled_date);
-  const resolved = formatMaintenanceEmailDate(payload.resolved_date);
-  if (submitted) lines.push(`Submitted: ${submitted}`);
-  if (scheduled) lines.push(`Scheduled visit: ${scheduled}`);
-  if (resolved) lines.push(`Resolved: ${resolved}`);
-  if (payload.cost_estimate !== null) {
-    lines.push(`Cost estimate: ${formatCAD(payload.cost_estimate)}`);
+  const description = (payload.description ?? "").trim();
+  if (description.length > 0) {
+    lines.push("");
+    lines.push("DESCRIPTION");
+    lines.push(
+      description.length > MAX_EMAIL_DESCRIPTION_LENGTH
+        ? `${description.slice(0, MAX_EMAIL_DESCRIPTION_LENGTH).trimEnd()}… (full description saved in Hearth)`
+        : description,
+    );
   }
-  lines.push(
-    photoCount > 0 ? `Photos: ${photoCount} attached` : "Photos: none attached",
-  );
+
+  lines.push("");
+  lines.push("PHOTOS");
+  if (photoCount <= 0) {
+    lines.push("None attached.");
+  } else if (photoNames.length > 0) {
+    lines.push(`${photoNames.length === 1 ? "1 photo" : `${photoNames.length} photos`} attached:`);
+    photoNames.forEach((name, index) => lines.push(`  ${index + 1}. ${name}`));
+  } else {
+    lines.push(`${photoCount} ${photoCount === 1 ? "photo" : "photos"} attached.`);
+  }
+
+  const contactBits = [senderEmail, senderPhone].filter((bit): bit is string => Boolean(bit));
+  if (senderName || contactBits.length > 0) {
+    lines.push("");
+    lines.push("CONTACT");
+    if (senderName) lines.push(senderName);
+    if (contactBits.length > 0) lines.push(contactBits.join(" · "));
+  }
+
   lines.push("");
   lines.push("Thanks,");
   if (senderName) lines.push(senderName);
-  const contactBits = [senderEmail, senderPhone].filter((bit): bit is string => Boolean(bit));
-  if (contactBits.length > 0) lines.push(contactBits.join(" | "));
   lines.push("");
-  lines.push("Sent from Hearth - Solo OS");
-  return lines.join("\n");
+  lines.push("Sent from Hearth — Solo OS");
+
+  const body = lines.join("\n");
+  if (body.length <= MAX_MAILTO_BODY_LENGTH) return body;
+  return `${body.slice(0, MAX_MAILTO_BODY_LENGTH - 40).trimEnd()}\n… (truncated for email)`;
 }
 
 /** Full mailto/MailComposer payload for a validated maintenance request. */
@@ -183,7 +274,11 @@ export function buildMaintenanceEmail(
   });
   return {
     recipients: recipient ? [recipient] : [],
-    subject: buildMaintenanceEmailSubject(payload, context.propertyLabel),
+    subject: buildMaintenanceEmailSubject(
+      payload,
+      context.propertyLabel,
+      buildPropertyLine(context),
+    ),
     body: buildMaintenanceEmailBody(payload, context),
   };
 }

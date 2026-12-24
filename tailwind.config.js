@@ -10,26 +10,27 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Hearth "Linen + Sage" tokens - keep in sync with src/theme/tokens.ts
-        canvas: "#F7F5F2",
-        sage: "#3B5F4E",
-        "sage-soft": "#EBF1EE",
-        hairline: "#E8E3DA",
-        primary: "#3B5F4E",
-        "primary-soft": "#EBF1EE",
-        success: "#2F6F4E",
-        // v1.5.3: >= 4.5:1 for small text on warning-soft #F8EFE1 (4.97:1) and white (5.66:1)
-        warning: "#9A560A",
-        error: "#B42318",
-        "success-soft": "#EAF2EE",
-        "warning-soft": "#F8EFE1",
-        "error-soft": "#F9E9E7",
-        surface: "#FFFFFF",
-        "surface-secondary": "#F7F5F2",
-        border: "#E8E3DA",
-        "border-strong": "#D6CFC4",
-        "text-primary": "#1F2421",
-        "text-secondary": "#6E6A63",
+        // Hearth "Linen + Sage" tokens (v1.10.0: driven by CSS variables so
+        // the App settings light themes switch live). Values live in
+        // src/theme/themes.ts + the :root defaults in global.css.
+        canvas: "rgb(var(--color-canvas) / <alpha-value>)",
+        sage: "rgb(var(--color-sage) / <alpha-value>)",
+        "sage-soft": "rgb(var(--color-sage-soft) / <alpha-value>)",
+        hairline: "rgb(var(--color-hairline) / <alpha-value>)",
+        primary: "rgb(var(--color-primary) / <alpha-value>)",
+        "primary-soft": "rgb(var(--color-primary-soft) / <alpha-value>)",
+        success: "rgb(var(--color-success) / <alpha-value>)",
+        warning: "rgb(var(--color-warning) / <alpha-value>)",
+        error: "rgb(var(--color-error) / <alpha-value>)",
+        "success-soft": "rgb(var(--color-success-soft) / <alpha-value>)",
+        "warning-soft": "rgb(var(--color-warning-soft) / <alpha-value>)",
+        "error-soft": "rgb(var(--color-error-soft) / <alpha-value>)",
+        surface: "rgb(var(--color-surface) / <alpha-value>)",
+        "surface-secondary": "rgb(var(--color-surface-secondary) / <alpha-value>)",
+        border: "rgb(var(--color-border) / <alpha-value>)",
+        "border-strong": "rgb(var(--color-border-strong) / <alpha-value>)",
+        "text-primary": "rgb(var(--color-text-primary) / <alpha-value>)",
+        "text-secondary": "rgb(var(--color-text-secondary) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["Inter", "system-ui", "sans-serif"],

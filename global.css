@@ -2,3 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+/* v1.10.0 App settings themes: Linen defaults (keep in sync with
+   src/theme/themes.ts). The root layout overrides these with vars() for the
+   active theme; the values are space-separated RGB triplets. */
+@layer base {
+  :root {
+    --color-canvas: 247 245 242;
+    --color-surface: 255 255 255;
+    --color-surface-secondary: 247 245 242;
+    --color-hairline: 232 227 218;
+    --color-border: 232 227 218;
+    --color-border-strong: 214 207 196;
+    --color-sage: 59 95 78;
+    --color-sage-soft: 235 241 238;
+    --color-primary: 59 95 78;
+    --color-primary-soft: 235 241 238;
+    --color-text-primary: 31 36 33;
+    --color-text-secondary: 110 106 99;
+    --color-success: 47 111 78;
+    --color-warning: 154 86 10;
+    --color-error: 180 35 24;
+    --color-success-soft: 234 242 238;
+    --color-warning-soft: 248 239 225;
+    --color-error-soft: 249 233 231;
+  }
+}
+

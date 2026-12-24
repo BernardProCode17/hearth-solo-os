@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { QuickChoiceRow, QuickTextField } from "@/components/quick-create/FormControls";
 import { Card, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useThemeColors } from "@/context/ThemeContext";
 import { cn } from "@/lib/cn";
 import { getFeedbackErrorMessage, submitFeedback } from "@/lib/feedback";
 import {
@@ -13,7 +14,6 @@ import {
   validateFeedbackDraft,
   type FeedbackCategory,
 } from "@/lib/feedbackRules";
-import { hearthTokens } from "@/theme/tokens";
 
 const CATEGORY_OPTIONS: { value: FeedbackCategory; label: string }[] = FEEDBACK_CATEGORIES.map(
   (category) => ({ value: category, label: category }),
@@ -35,6 +35,7 @@ export type FeedbackFormProps = {
  */
 export function FeedbackForm({ standalone = false }: FeedbackFormProps) {
   const { user } = useAuth();
+  const colors = useThemeColors();
   const [expanded, setExpanded] = useState(false);
   const [category, setCategory] = useState<FeedbackCategory>("Idea");
   const [message, setMessage] = useState("");
@@ -119,7 +120,7 @@ export function FeedbackForm({ standalone = false }: FeedbackFormProps) {
         )}
       >
         {sending ? (
-          <ActivityIndicator color={hearthTokens.colors.surface} />
+          <ActivityIndicator color={colors.surface} />
         ) : (
           <Text className="font-inter-semibold text-base text-white">Send feedback</Text>
         )}
@@ -149,11 +150,7 @@ export function FeedbackForm({ standalone = false }: FeedbackFormProps) {
         className="flex-row items-center active:opacity-70"
       >
         <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-          <Ionicons
-            name="chatbubble-ellipses-outline"
-            size={18}
-            color={hearthTokens.colors.primary}
-          />
+          <Ionicons name="chatbubble-ellipses-outline" size={18} color={colors.primary} />
         </View>
         <View className="flex-1">
           <Text className="font-inter-semibold text-base text-text-primary">Feedback</Text>
@@ -164,7 +161,7 @@ export function FeedbackForm({ standalone = false }: FeedbackFormProps) {
         <Ionicons
           name={expanded ? "chevron-up" : "chevron-down"}
           size={18}
-          color={hearthTokens.colors.textSecondary}
+          color={colors.textSecondary}
         />
       </Pressable>
 

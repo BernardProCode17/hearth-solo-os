@@ -166,6 +166,64 @@ export function validateSafetyCardDraft(draft: SafetyCardDraft): SafetyDraftResu
   return { ok: true, payload, primaryContact: getPrimaryContact(contacts) };
 }
 
+// ------------------------------------------------------------------
+// v1.10.0 (Batch 4): Safety & ICE calm summary + quick-call helpers
+// ------------------------------------------------------------------
+
+/** Clean a phone number for display / dialing (keeps a leading +, digits only). */
+export function normalizePhoneForLink(phone: string | null | undefined): string | null {
+  const raw = (phone ?? "").trim();
+  if (raw.length === 0) return null;
+  const digits = raw.replace(/[^\d]/g, "");
+  if (digits.length < 3) return null;
+  const plus = raw.startsWith("+") ? "+" : "";
+  return `${plus}${digits}`;
+}
+
+/** `tel:` deep link for a phone number (null when the number has too few digits). */
+export function buildPhoneLink(phone: string | null | undefined): string | null {
+  const cleaned = normalizePhoneForLink(phone);
+  return cleaned ? `tel:${cleaned}` : null;
+}
+
+/** `sms:` deep link for a phone number (null when the number has too few digits). */
+export function buildTextLink(phone: string | null | undefined): string | null {
+  const cleaned = normalizePhoneForLink(phone);
+  return cleaned ? `sms:${cleaned}` : null;
+}
+
+export interface SafetyMedicalRow {
+  key: "bloodType" | "allergies" | "medicalConditions" | "medications";
+  label: string;
+  value: string | null;
+}
+
+/** Ordered medical rows for the calm summary view (blank values become null). */
+export function getSafetyMedicalRows(card: SafetyCardLike): SafetyMedicalRow[] {
+  const clean = (value: string | null | undefined): string | null => {
+    const trimmed = (value ?? "").trim();
+    return trimmed.length > 0 ? trimmed : null;
+  };
+  return [
+    { key: "bloodType", label: "Blood type", value: clean(card.blood_type) },
+    { key: "allergies", label: "Allergies", value: clean(card.allergies) },
+    { key: "medicalConditions", label: "Conditions", value: clean(card.medical_conditions) },
+    { key: "medications", label: "Medications", value: clean(card.medications) },
+  ];
+}
+
+/** True when at least one medical field is filled in. */
+export function hasMedicalDetails(card: SafetyCardLike): boolean {
+  return getSafetyMedicalRows(card).some((row) => row.value !== null);
+}
+
+/** Emergency contacts with exactly one primary, primary first (summary order). */
+export function getEmergencyContactsForDisplay(
+  contacts: EmergencyContact[],
+): EmergencyContact[] {
+  return normalizeEmergencyContacts(contacts);
+}
+
 export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")

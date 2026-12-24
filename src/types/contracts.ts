@@ -8,6 +8,8 @@
  * updating CONTRACTS.md and this file first.
  */
 
+import type { ThemeId } from "@/theme/themes";
+
 // ============================================================
 // Enums (mirror SQL CHECK constraints)
 // ============================================================
@@ -171,6 +173,8 @@ export interface HomeProfileFields {
   /** Monthly budget income in CAD (migration 003_budget_income.sql). */
   monthly_income: number;
   onboarding_completed: boolean;
+  /** Light-mode theme key (v1.10.0, migration 023) — mirrors the device theme. */
+  theme: ThemeId;
 }
 export interface HomeProfileRow extends BaseRow, HomeProfileFields {}
 export type HomeProfileInsert = BaseInsert & Partial<HomeProfileFields>;
@@ -711,6 +715,42 @@ export interface FeedbackInsert extends Partial<FeedbackFields> {
 export type FeedbackUpdate = Partial<FeedbackFields>;
 
 // ============================================================
+// support_tickets (migration 023_batch4.sql, v1.10.0)
+// ============================================================
+
+export type SupportTicketStatus = "open" | "in_progress" | "resolved" | "closed";
+
+/** Feedback -> Email support ticket log; RLS allows insert/select own rows only. */
+export interface SupportTicketFields {
+  reference: string;
+  subject: string;
+  category: string | null;
+  message: string;
+  status: SupportTicketStatus;
+  app_version: string | null;
+  platform: string | null;
+  contact_email: string | null;
+  /** Private vault Storage path for an optional screenshot (`<uid>/support/...`). */
+  screenshot_path: string | null;
+}
+export interface SupportTicketRow extends SupportTicketFields {
+  id: string;
+  user_id: string;
+  created_at: IsoTimestamp;
+  updated_at: IsoTimestamp;
+}
+export interface SupportTicketInsert extends Partial<SupportTicketFields> {
+  user_id: string;
+  id?: string;
+  reference: string;
+  subject: string;
+  message: string;
+  created_at?: IsoTimestamp;
+  updated_at?: IsoTimestamp;
+}
+export type SupportTicketUpdate = Partial<SupportTicketFields>;
+
+// ============================================================
 // Table map
 // ============================================================
 
@@ -739,6 +779,11 @@ export interface TableContracts {
     Update: EmergencyCardUpdate;
   };
   feedback: { Row: FeedbackRow; Insert: FeedbackInsert; Update: FeedbackUpdate };
+  support_tickets: {
+    Row: SupportTicketRow;
+    Insert: SupportTicketInsert;
+    Update: SupportTicketUpdate;
+  };
   purchase_items: {
     Row: PurchaseItemRow;
     Insert: PurchaseItemInsert;

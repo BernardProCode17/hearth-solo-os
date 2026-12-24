@@ -5,6 +5,7 @@ import { router, useFocusEffect } from "expo-router";
 
 import { ConfirmEmailBanner } from "@/components/auth/ConfirmEmailBanner";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
+import { SettingsAppSettingsCard } from "@/components/settings/SettingsAppSettingsCard";
 import {
   SettingsCloudSyncCard,
   SettingsSignOutCard,
@@ -17,8 +18,8 @@ import { AccordionCard, Card, InlineError, ScreenHeader } from "@/components/ui"
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
+import { useThemeColors } from "@/context/ThemeContext";
 import { goBackOr } from "@/lib/navigation";
-import { hearthTokens } from "@/theme/tokens";
 
 /**
  * Settings (#12, v1.5.1): every subsection sits in a collapsible AccordionCard
@@ -30,6 +31,7 @@ export default function SettingsScreen() {
   const { user } = useAuth();
   const { profile: homeProfile, updateHomeProfile } = useOnboarding();
   const { profile, error, refresh } = useSafety();
+  const colors = useThemeColors();
   const [refreshing, setRefreshing] = useState(false);
   const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
 
@@ -66,8 +68,8 @@ export default function SettingsScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void handleRefresh()}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
           />
         }
       >
@@ -101,7 +103,7 @@ export default function SettingsScreen() {
               {displayEmail}
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={18} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
         </Card>
 
         <SettingsHomeSetupCard
@@ -115,6 +117,8 @@ export default function SettingsScreen() {
           signedIn={signedIn}
           onUpdate={updateHomeProfile}
         />
+
+        <SettingsAppSettingsCard signedIn={signedIn} />
 
         <SettingsDataSafetyCard profileEmail={profile?.email ?? user?.email ?? null} />
 
@@ -130,7 +134,7 @@ export default function SettingsScreen() {
             className="flex-row items-center py-3 active:opacity-70"
           >
             <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-              <Ionicons name="refresh-outline" size={18} color={hearthTokens.colors.primary} />
+              <Ionicons name="refresh-outline" size={18} color={colors.primary} />
             </View>
             <View className="flex-1">
               <Text className="font-inter-semibold text-sm text-text-primary">
@@ -140,7 +144,7 @@ export default function SettingsScreen() {
                 Walk through Home Setup again.
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textSecondary} />
+            <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
           </Pressable>
           <View className="border-t border-border">
             <SettingsSignOutCard />

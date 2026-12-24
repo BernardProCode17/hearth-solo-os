@@ -1,10 +1,11 @@
 import "../global.css";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Platform, View } from "react-native";
 import { Stack } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
+import { vars } from "nativewind";
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -14,6 +15,7 @@ import {
 } from "@expo-google-fonts/inter";
 
 import { HearthSplash } from "@/components/brand/HearthSplash";
+import { ThemeProfileSync } from "@/components/settings/ThemeProfileSync";
 import { AuthProvider } from "@/context/AuthContext";
 import { BudgetProvider } from "@/context/BudgetContext";
 import { CalendarDataProvider } from "@/context/CalendarDataContext";
@@ -29,8 +31,11 @@ import { RemindersProvider } from "@/context/RemindersContext";
 import { RenterCareProvider } from "@/context/RenterCareContext";
 import { SafetyProvider } from "@/context/SafetyContext";
 import { TasksProvider } from "@/context/TasksContext";
+import { ThemeProvider, useTheme, useThemeColors } from "@/context/ThemeContext";
+import { VaultLockProvider } from "@/context/VaultLockContext";
 import { VehiclesProvider } from "@/context/VehiclesContext";
 import { WorkProvider } from "@/context/WorkContext";
+import { getThemeVars } from "@/theme/themes";
 import { hearthTokens } from "@/theme/tokens";
 
 export default function RootLayout() {
@@ -40,7 +45,6 @@ export default function RootLayout() {
     Inter_600SemiBold,
     Inter_700Bold,
   });
-  const [splashFinished, setSplashFinished] = useState(false);
   const fontsReady = fontsLoaded || Boolean(fontsError);
 
   // v1.9.0 (Batch 3): tablets are supported (`supportsTablet: true` + portrait
@@ -55,69 +59,91 @@ export default function RootLayout() {
   }, []);
 
   if (!fontsReady) {
-    // Branded splash paints immediately while Inter loads (no blank frame).
+    // Branded splash paints immediately while Inter loads (static Linen canvas —
+    // the theme provider mounts once the fonts are ready).
     return (
-      <View className="flex-1 bg-canvas">
+      <View style={{ flex: 1, backgroundColor: hearthTokens.colors.canvas }}>
         <HearthSplash ready={false} />
       </View>
     );
   }
 
   return (
-    <AuthProvider>
-      <OnboardingProvider>
-        <TasksProvider>
-          <BudgetProvider>
-            <CalendarDataProvider>
-              <NotesProvider>
-                <ConsumablesProvider>
-                  <DocumentsProvider>
-                    <SafetyProvider>
-                      <IdCardsProvider>
-                      <ContactsProvider>
-                      <VehiclesProvider>
-                      <RenterCareProvider>
-                      <WorkProvider>
-                        <RemindersProvider>
-                        <PurchasesProvider>
-                        <DigestProvider>
-                          <StatusBar style="dark" />
-                          <View className="flex-1">
-                            <Stack
-                              screenOptions={{
-                                headerShown: false,
-                                contentStyle: {
-                                  backgroundColor: hearthTokens.colors.surfaceSecondary,
-                                },
-                              }}
-                            >
-                              <Stack.Screen name="(tabs)" />
-                              <Stack.Screen
-                                name="quick-create"
-                                options={{ presentation: "modal", animation: "slide_from_bottom" }}
-                              />
-                            </Stack>
-                            {!splashFinished ? (
-                              <HearthSplash ready onFinished={() => setSplashFinished(true)} />
-                            ) : null}
-                          </View>
-                        </DigestProvider>
-                        </PurchasesProvider>
-                        </RemindersProvider>
-                      </WorkProvider>
-                      </RenterCareProvider>
-                      </VehiclesProvider>
-                      </ContactsProvider>
-                      </IdCardsProvider>
-                    </SafetyProvider>
-                  </DocumentsProvider>
-                </ConsumablesProvider>
-              </NotesProvider>
-            </CalendarDataProvider>
-          </BudgetProvider>
-        </TasksProvider>
-      </OnboardingProvider>
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <OnboardingProvider>
+          <ThemeProfileSync />
+          <VaultLockProvider>
+            <TasksProvider>
+              <BudgetProvider>
+                <CalendarDataProvider>
+                  <NotesProvider>
+                    <ConsumablesProvider>
+                      <DocumentsProvider>
+                        <SafetyProvider>
+                          <IdCardsProvider>
+                            <ContactsProvider>
+                              <VehiclesProvider>
+                                <RenterCareProvider>
+                                  <WorkProvider>
+                                    <RemindersProvider>
+                                      <PurchasesProvider>
+                                        <DigestProvider>
+                                          <ThemedShell />
+                                        </DigestProvider>
+                                      </PurchasesProvider>
+                                    </RemindersProvider>
+                                  </WorkProvider>
+                                </RenterCareProvider>
+                              </VehiclesProvider>
+                            </ContactsProvider>
+                          </IdCardsProvider>
+                        </SafetyProvider>
+                      </DocumentsProvider>
+                    </ConsumablesProvider>
+                  </NotesProvider>
+                </CalendarDataProvider>
+              </BudgetProvider>
+            </TasksProvider>
+          </VaultLockProvider>
+        </OnboardingProvider>
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}
+
+/**
+ * Themed app shell (v1.10.0): applies the active light-theme palette as
+ * NativeWind CSS variables on the wrapper View so every `bg-*` / `text-*` /
+ * `border-*` class re-resolves live, and themes the Stack background.
+ */
+function ThemedShell() {
+  const { themeId } = useTheme();
+  const colors = useThemeColors();
+  const [splashFinished, setSplashFinished] = useState(false);
+  const themeVars = useMemo(() => getThemeVars(themeId), [themeId]);
+
+  return (
+    <>
+      <StatusBar style="dark" />
+      <View className="flex-1" style={vars(themeVars)}>
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.surfaceSecondary },
+          }}
+        >
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="quick-create"
+            options={{ presentation: "modal", animation: "slide_from_bottom" }}
+          />
+        </Stack>
+        {!splashFinished ? (
+          <HearthSplash ready onFinished={() => setSplashFinished(true)} />
+        ) : null}
+      </View>
+    </>
   );
 }
 

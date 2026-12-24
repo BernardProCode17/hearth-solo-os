@@ -416,7 +416,10 @@ export default function MaintenanceScreen() {
         landlord={{
           email: activeLease?.landlord_email ?? null,
           name: activeLease?.landlord_name ?? null,
-          propertyLabel: activeLease?.property_label ?? null,
+          propertyLabel: activeLease?.property_label ?? profile?.property_name ?? null,
+          propertyAddress: profile?.address ?? null,
+          unitLabel: profile?.address_unit ?? null,
+          cityLabel: profile?.city_label ?? null,
         }}
         sender={{
           name: profile?.full_name ?? null,

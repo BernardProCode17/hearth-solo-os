@@ -5,6 +5,7 @@ import type {
   LaundrySetup,
   WeekStart,
 } from "@/types/contracts";
+import { isThemeId, type ThemeId } from "@/theme/themes";
 
 /**
  * Pure rules for Settings (#12): Home Setup & Preferences options, quiet-hours
@@ -66,6 +67,7 @@ export type HomePreferencesPatch = Partial<
     | "quiet_hours_end"
     | "default_energy"
     | "week_starts_on"
+    | "theme"
   >
 >;
 
@@ -212,6 +214,12 @@ export function buildHomeProfilePatch(patch: HomePreferencesPatch): PreferencesV
     const end = validateOptionalTime(patch.quiet_hours_end, "Quiet hours end");
     if (!end.ok) return { ok: false, error: end.error };
     payload.quiet_hours_end = end.value;
+  }
+  if (patch.theme !== undefined) {
+    if (!isThemeId(patch.theme)) {
+      return { ok: false, error: "Choose a valid light theme." };
+    }
+    payload.theme = patch.theme as ThemeId;
   }
 
   if (Object.keys(payload).length === 0) {

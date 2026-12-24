@@ -133,6 +133,26 @@ export function buildVehiclePhotoStoragePath(
   return `${owner}/${VEHICLE_PHOTO_FOLDER}/${now}-${sanitizeFileName(fileName)}`;
 }
 
+/** Sub-folder inside the private `vault` bucket used by support screenshots (v1.10.0). */
+export const SUPPORT_SCREENSHOT_FOLDER = "support";
+
+/**
+ * Support screenshot object path: `<userId>/support/<timestamp>-<safeFileName>`.
+ * The first folder is still the user id, so the `vault` bucket RLS
+ * (`(storage.foldername(name))[1] = auth.uid()::text`) allows it unchanged.
+ */
+export function buildSupportScreenshotPath(
+  userId: string,
+  fileName: string,
+  now: number = Date.now(),
+): string {
+  const owner = userId.trim();
+  if (owner.length === 0) {
+    throw new Error("A signed-in user is required to store files.");
+  }
+  return `${owner}/${SUPPORT_SCREENSHOT_FOLDER}/${now}-${sanitizeFileName(fileName)}`;
+}
+
 /** Metadata-only rows created by Quick Create use a `pending/...` placeholder path. */
 export function isPendingStoragePath(storagePath: string): boolean {
   return storagePath.startsWith("pending/");

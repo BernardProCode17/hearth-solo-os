@@ -6,27 +6,32 @@ import { QuickTextField } from "@/components/quick-create/FormControls";
 import { Badge, Card, InlineError } from "@/components/ui";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
-import { exportIceCardPdf } from "@/lib/icePdfExport";
+import { useThemeColors } from "@/context/ThemeContext";
+import { cn } from "@/lib/cn";
 import {
-  buildIceCardHtml,
   validateSafetyCardDraft,
   type SafetyCardDraft,
   type SafetyCardLike,
 } from "@/lib/safetyRules";
-import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
-import type { EmergencyContact, ProfileRow } from "@/types/contracts";
+import type { EmergencyContact } from "@/types/contracts";
 
 export type SafetyFormProps = {
   card: SafetyCardLike;
-  profile: ProfileRow | null;
   onSaved?: () => void;
+  /** Return to the read-first summary without saving. */
+  onCancel?: () => void;
 };
 
-/** Safety & ICE Card editor with profile-default sync + offline PDF export. */
-export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
+/**
+ * Safety & ICE Card editor (v1.10.0 edit mode): the same fields, validation,
+ * profile-default sync, and save flow as before, laid out as calm section
+ * cards. The read-first view lives in SafetySummaryCard; PDF export now sits
+ * there too, so the editor only saves or cancels.
+ */
+export function SafetyForm({ card, onSaved, onCancel }: SafetyFormProps) {
   const { saveCard } = useSafety();
   const { profile: homeProfile } = useOnboarding();
+  const colors = useThemeColors();
 
   const [bloodType, setBloodType] = useState(card.blood_type ?? "");
   const [allergies, setAllergies] = useState(card.allergies ?? "");
@@ -38,7 +43,6 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
   const [petCareNotes, setPetCareNotes] = useState(card.pet_care_notes ?? "");
   const [entryNotes, setEntryNotes] = useState(card.entry_notes ?? "");
   const [saving, setSaving] = useState(false);
-  const [exporting, setExporting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const hasPets = homeProfile?.has_pets ?? false;
@@ -94,7 +98,7 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
   };
 
   const handleSave = async () => {
-    if (saving || exporting) return;
+    if (saving) return;
 
     const result = validateSafetyCardDraft(buildDraft());
     if (!result.ok) {
@@ -107,6 +111,7 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
     try {
       await saveCard({ ...result.payload, primaryContact: result.primaryContact });
       onSaved?.();
+      onCancel?.();
     } catch (error) {
       setFormError(
         error instanceof Error ? error.message : "Could not save your Safety & ICE Card.",
@@ -116,35 +121,17 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
     }
   };
 
-  const handleExportPdf = async () => {
-    if (saving || exporting) return;
-
-    const result = validateSafetyCardDraft(buildDraft());
-    if (!result.ok) {
-      setFormError(result.error);
-      return;
-    }
-
-    setFormError(null);
-    setExporting(true);
-    try {
-      const html = buildIceCardHtml({ card: result.payload, profile, hasPets });
-      await exportIceCardPdf(html);
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not export the PDF.");
-    } finally {
-      setExporting(false);
-    }
-  };
-
-  const busy = saving || exporting;
-
   return (
     <View>
       {formError ? <InlineError message={formError} className="mb-3" /> : null}
 
       <Card>
-        <Text className="mb-1 font-inter-semibold text-base text-text-primary">Medical</Text>
+        <View className="mb-1 flex-row items-center">
+          <View className="mr-2.5 h-8 w-8 items-center justify-center rounded-lg bg-primary-soft">
+            <Ionicons name="medkit-outline" size={16} color={colors.primary} />
+          </View>
+          <Text className="font-inter-semibold text-base text-text-primary">Medical</Text>
+        </View>
         <QuickTextField
           label="Blood type"
           value={bloodType}
@@ -175,7 +162,12 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
       </Card>
 
       <Card className="mt-4">
-        <Text className="font-inter-semibold text-base text-text-primary">Emergency contacts</Text>
+        <View className="flex-row items-center">
+          <View className="mr-2.5 h-8 w-8 items-center justify-center rounded-lg bg-primary-soft">
+            <Ionicons name="people-outline" size={16} color={colors.primary} />
+          </View>
+          <Text className="font-inter-semibold text-base text-text-primary">Emergency contacts</Text>
+        </View>
         <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
           The primary contact syncs to your Profile default emergency contact.
         </Text>
@@ -214,11 +206,7 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
                     hitSlop={8}
                     className="h-8 w-8 items-center justify-center rounded-full bg-surface active:opacity-80"
                   >
-                    <Ionicons
-                      name="trash-outline"
-                      size={16}
-                      color={hearthTokens.colors.error}
-                    />
+                    <Ionicons name="trash-outline" size={16} color={colors.error} />
                   </Pressable>
                 </View>
                 <QuickTextField
@@ -251,18 +239,23 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
           onPress={addContact}
           accessibilityRole="button"
           accessibilityLabel="Add contact"
-          className="mt-3 flex-row items-center justify-center rounded-xl border border-primary bg-primary-soft px-4 py-2.5 active:opacity-80"
+          className="mt-3 flex-row items-center justify-center rounded-xl border border-primary bg-surface px-4 py-2.5 active:opacity-80"
         >
-          <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
+          <Ionicons name="add" size={16} color={colors.primary} />
           <Text className="ml-1 font-inter-semibold text-sm text-primary">Add contact</Text>
         </Pressable>
       </Card>
 
       {hasPets ? (
         <Card className="mt-4">
-          <Text className="mb-1 font-inter-semibold text-base text-text-primary">Pet care</Text>
+          <View className="flex-row items-center">
+            <View className="mr-2.5 h-8 w-8 items-center justify-center rounded-lg bg-primary-soft">
+              <Ionicons name="paw-outline" size={16} color={colors.primary} />
+            </View>
+            <Text className="font-inter-semibold text-base text-text-primary">Pet care</Text>
+          </View>
           {petNames.length > 0 ? (
-            <Text className="font-inter-regular text-xs text-text-secondary">
+            <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
               Pets on file: {petNames.join(", ")}
             </Text>
           ) : null}
@@ -277,7 +270,12 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
       ) : null}
 
       <Card className="mt-4">
-        <Text className="mb-1 font-inter-semibold text-base text-text-primary">Entry notes</Text>
+        <View className="flex-row items-center">
+          <View className="mr-2.5 h-8 w-8 items-center justify-center rounded-lg bg-primary-soft">
+            <Ionicons name="key-outline" size={16} color={colors.primary} />
+          </View>
+          <Text className="font-inter-semibold text-base text-text-primary">Entry notes</Text>
+        </View>
         <QuickTextField
           label="Entry notes"
           value={entryNotes}
@@ -288,44 +286,36 @@ export function SafetyForm({ card, profile, onSaved }: SafetyFormProps) {
       </Card>
 
       <Pressable
-        onPress={handleSave}
-        disabled={busy}
+        onPress={() => void handleSave()}
+        disabled={saving}
         accessibilityRole="button"
         accessibilityLabel="Save changes"
         className={cn(
           "mt-5 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80",
-          busy && "opacity-70",
+          saving && "opacity-70",
         )}
       >
         {saving ? (
-          <ActivityIndicator color={hearthTokens.colors.surface} />
+          <ActivityIndicator color={colors.surface} />
         ) : (
           <Text className="font-inter-semibold text-base text-white">Save changes</Text>
         )}
       </Pressable>
 
-      <Pressable
-        onPress={handleExportPdf}
-        disabled={busy}
-        accessibilityRole="button"
-        accessibilityLabel="Export PDF"
-        className={cn(
-          "mt-3 flex-row items-center justify-center rounded-xl border border-primary bg-surface px-5 py-3 active:opacity-80",
-          busy && "opacity-70",
-        )}
-      >
-        {exporting ? (
-          <ActivityIndicator color={hearthTokens.colors.primary} />
-        ) : (
-          <>
-            <Ionicons name="download-outline" size={18} color={hearthTokens.colors.primary} />
-            <Text className="ml-1.5 font-inter-semibold text-base text-primary">Export PDF</Text>
-          </>
-        )}
-      </Pressable>
-      <Text className="mt-2 text-center font-inter-regular text-xs text-text-secondary">
-        PDF export works offline — web opens print/Save as PDF; mobile saves and shares the file.
-      </Text>
+      {onCancel ? (
+        <Pressable
+          onPress={onCancel}
+          disabled={saving}
+          accessibilityRole="button"
+          accessibilityLabel="Cancel editing"
+          className={cn(
+            "mt-3 flex-row items-center justify-center rounded-xl border border-border-strong bg-surface px-5 py-3 active:opacity-80",
+            saving && "opacity-70",
+          )}
+        >
+          <Text className="font-inter-semibold text-base text-text-secondary">Cancel</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
