@@ -33,11 +33,12 @@ import type {
 
 export type PurchaseListSectionProps = {
   /**
-   * v1.7.0: set by the Supplies screen when it consumes `?add=list|item`
-   * (Quick Create → "For this screen"); opens New list / Add item once, then
-   * calls `onAutoAddHandled` to clear it.
+   * v1.7.0: set by the Supplies screen when it consumes `?add=item` (Quick
+   * Create → "For this screen"); opens Add item once, then calls
+   * `onAutoAddHandled` to clear it. v1.8.0: new lists come from the Supplies
+   * Context Button modal (New Supply | Purchase List).
    */
-  autoAdd?: "list" | "item" | null;
+  autoAdd?: "item" | null;
   onAutoAddHandled?: () => void;
 };
 
@@ -122,12 +123,6 @@ export function PurchaseListSection({
     : [];
   const detailSummary = calculatePurchaseSummary(detailPlanned, taxSettings, "estimated");
 
-  const openNewList = () => {
-    if (!user) return;
-    setEditingList(null);
-    setListFormVisible(true);
-  };
-
   const openEditList = (list: PurchaseListRow) => {
     setEditingList(list);
     setListFormVisible(true);
@@ -149,9 +144,8 @@ export function PurchaseListSection({
   const selectedListRef = useRef<PurchaseListRow | null>(null);
   selectedListRef.current = selectedList;
   useEffect(() => {
-    if (!autoAdd) return;
-    if (autoAdd === "item" && selectedListRef.current) openAddItem();
-    else openNewList();
+    if (autoAdd !== "item") return;
+    if (selectedListRef.current) openAddItem();
     onAutoAddHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoAdd]);
@@ -276,8 +270,8 @@ export function PurchaseListSection({
       {selectedList ? null : (
         <>
           <Text className="font-inter-regular text-xs text-text-secondary">
-            Create lists like Weekly Groceries or Apartment Setup — items stay in sync with Budget
-            → Purchases.
+            Tap the green + button to create a list like Weekly Groceries or Apartment Setup —
+            items stay in sync with Budget → Purchases.
           </Text>
 
           {loading && lists.length === 0 ? (
@@ -288,7 +282,7 @@ export function PurchaseListSection({
             <EmptyState
               icon="list-outline"
               title="No purchase lists yet"
-              description="Create a list from Budget → Purchases → Add item (type a new list name) — items stay in sync with Budget → Purchases."
+              description="Tap the green + button and choose Purchase List to create your first list — items stay in sync with Budget → Purchases."
               className="py-8"
             />
           ) : (

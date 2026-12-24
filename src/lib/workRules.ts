@@ -253,6 +253,25 @@ function clampPct(pct: number): number {
   return Math.min(100, Math.max(0, pct));
 }
 
+/** Quick-pick early-leave minutes offered by the Work shift dropdown (v1.8.0). */
+export const EARLY_LEAVE_MINUTE_PRESETS = ["15", "30", "45", "60", "90"] as const;
+
+/**
+ * Dropdown value for the Left early minutes picker (v1.8.0): "" when left
+ * early without minutes, a preset ("15" / "30" / "45" / "60" / "90") when it
+ * matches, else "custom" (the form reveals a number field).
+ */
+export function resolveEarlyLeaveDropdownValue(minutes: string): string {
+  const trimmed = minutes.trim();
+  if (trimmed.length === 0) return "";
+  return (EARLY_LEAVE_MINUTE_PRESETS as readonly string[]).includes(trimmed) ? trimmed : "custom";
+}
+
+/** True when the value is "" or one of the early-leave presets (not custom). */
+export function isEarlyLeavePresetValue(minutes: string): boolean {
+  return resolveEarlyLeaveDropdownValue(minutes) !== "custom";
+}
+
 /**
  * Paid hours for a shift: hours worked minus unpaid break minutes and (when
  * `left_early` is true) unpaid early-leave minutes, clamped at 0.

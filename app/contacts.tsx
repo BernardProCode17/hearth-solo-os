@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from "expo-router";
 
 import { ContactCard } from "@/components/contacts/ContactCard";
 import { ContactFormModal } from "@/components/contacts/ContactFormModal";
+import { ContextButton } from "@/components/navigation/ContextButton";
 import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
 import { useContacts } from "@/context/ContactsContext";
 import { cn } from "@/lib/cn";
@@ -127,22 +128,11 @@ export default function ContactsScreen() {
         title="Contacts"
         backLabel="More"
         onBack={() => goBackOr("/more")}
-        right={
-          <Pressable
-            onPress={openAddModal}
-            accessibilityRole="button"
-            accessibilityLabel="Add contact"
-            className="flex-row items-center rounded-full border border-primary bg-surface px-3 py-1.5 active:opacity-80"
-          >
-            <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
-            <Text className="ml-1 font-inter-semibold text-sm text-primary">Add</Text>
-          </Pressable>
-        }
       />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 112 }}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode={KEYBOARD_DISMISS_MODE}
@@ -258,7 +248,7 @@ export default function ContactsScreen() {
           <EmptyState
             icon="people-outline"
             title="No contacts yet"
-            description="Tap Add to save people and services — family, landlord, emergency numbers, and more."
+            description="Tap the green + button to save people and services — family, landlord, emergency numbers, and more."
             actionLabel="Add contact"
             onAction={openAddModal}
             className="py-10"
@@ -274,6 +264,12 @@ export default function ContactsScreen() {
           />
         )}
       </ScrollView>
+
+      <ContextButton
+        accessibilityLabel="Add contact"
+        accessibilityHint="Opens the Add Contact form"
+        onPress={openAddModal}
+      />
 
       <ContactFormModal
         visible={modalVisible}

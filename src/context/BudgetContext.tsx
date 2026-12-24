@@ -11,7 +11,7 @@ import {
 
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
-import { getBudgetErrorMessage } from "@/lib/budgetRules";
+import { getBudgetErrorMessage, isPlannedExpense } from "@/lib/budgetRules";
 import {
   createBill as createBillRequest,
   deleteBill as deleteBillRequest,
@@ -325,8 +325,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       try {
         const created = await createExpenseRequest(user.id, input);
         setExpenses((current) => [created, ...current]);
-        // Expenses (manual, Purchases mark-bought, etc.) spend real money.
-        await applyFundsDelta(-created.amount);
+        // Only actual spend (purchased) deducts Current Funds — planned
+        // expenses (v1.8.0, expenses.status = 'planned') are not paid yet and
+        // count in Fund → Planned Spend instead.
+        if (!isPlannedExpense(created)) {
+          await applyFundsDelta(-created.amount);
+        }
         return created;
       } catch (mutationError) {
         const message = getBudgetErrorMessage(mutationError);
@@ -341,14 +345,19 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     async (expenseId: string, patch: ExpenseUpdateInput): Promise<ExpenseRow> => {
       if (!user) throw new Error("Sign in to manage expenses.");
       setActionError(null);
-      const previousAmount = expenses.find((expense) => expense.id === expenseId)?.amount ?? 0;
+      const previous = expenses.find((expense) => expense.id === expenseId) ?? null;
       try {
         const updated = await updateExpenseRequest(user.id, expenseId, patch);
         setExpenses((current) =>
           current.map((expense) => (expense.id === updated.id ? updated : expense)),
         );
-        // Keep Current Funds in step with the edited amount.
-        const delta = Math.round((previousAmount - updated.amount) * 100) / 100;
+        // Keep Current Funds in step with what actually left the account:
+        // planned expenses never deducted, so only purchased amounts count.
+        // This also covers marking a planned expense purchased (one deduction)
+        // and editing the amount of a purchased one.
+        const previousSpent = previous && !isPlannedExpense(previous) ? previous.amount : 0;
+        const nextSpent = isPlannedExpense(updated) ? 0 : updated.amount;
+        const delta = Math.round((previousSpent - nextSpent) * 100) / 100;
         await applyFundsDelta(delta);
         return updated;
       } catch (mutationError) {
@@ -363,13 +372,15 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const deleteExpense = useCallback(
     async (expenseId: string): Promise<void> => {
       if (!user) throw new Error("Sign in to manage expenses.");
-      const previousAmount = expenses.find((expense) => expense.id === expenseId)?.amount ?? 0;
+      const previous = expenses.find((expense) => expense.id === expenseId) ?? null;
       setActionError(null);
       try {
         await deleteExpenseRequest(user.id, expenseId);
         setExpenses((current) => current.filter((expense) => expense.id !== expenseId));
-        // Refund the deleted expense back into Current Funds.
-        await applyFundsDelta(previousAmount);
+        // Refund only what was actually deducted (purchased expenses).
+        if (previous && !isPlannedExpense(previous)) {
+          await applyFundsDelta(previous.amount);
+        }
       } catch (mutationError) {
         const message = getBudgetErrorMessage(mutationError);
         setActionError(message);

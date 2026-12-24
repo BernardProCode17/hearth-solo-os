@@ -1,6 +1,7 @@
-import { Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+import { isPlannedExpense } from "@/lib/budgetRules";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { formatShortDate } from "@/lib/taskRules";
@@ -12,34 +13,46 @@ export type ExpenseItemProps = {
   todayIso: IsoDate;
   /** Draw the hairline top divider (false for the first row in a GroupedCard). */
   divider?: boolean;
+  /** v1.8.0: mark a PLANNED expense as purchased (deducts Current Funds once). */
+  onMarkPurchased?: () => void;
+  pending?: boolean;
 };
 
 /**
  * Recent expense flat row (v1.5 UI 2): hairline-divided row inside a
  * GroupedCard — soft icon circle (receipt for bill payments), title, one
  * middot meta line (`Dec 18 · Grocery · Bill`) and a right-aligned tabular
- * amount.
+ * amount. v1.8.0: planned expenses get a Planned tag + "Mark purchased".
  */
-export function ExpenseItem({ expense, todayIso, divider = false }: ExpenseItemProps) {
+export function ExpenseItem({
+  expense,
+  todayIso,
+  divider = false,
+  onMarkPurchased,
+  pending = false,
+}: ExpenseItemProps) {
   const isBillPayment = expense.bill_id !== null;
+  const planned = isPlannedExpense(expense);
   const metaParts = [
     formatShortDate(expense.spent_on, todayIso),
     expense.category,
     isBillPayment ? "Bill" : null,
+    planned ? "Planned" : null,
   ].filter((part): part is string => Boolean(part));
+  const tone = planned || isBillPayment ? "warning" : "primary";
 
   return (
     <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
       <View
         className={cn(
           "mr-3 h-8 w-8 items-center justify-center rounded-full",
-          isBillPayment ? "bg-warning-soft" : "bg-primary-soft",
+          tone === "warning" ? "bg-warning-soft" : "bg-primary-soft",
         )}
       >
         <Ionicons
-          name={isBillPayment ? "receipt-outline" : "card-outline"}
+          name={planned ? "time-outline" : isBillPayment ? "receipt-outline" : "card-outline"}
           size={15}
-          color={isBillPayment ? hearthTokens.colors.warning : hearthTokens.colors.primary}
+          color={tone === "warning" ? hearthTokens.colors.warning : hearthTokens.colors.primary}
         />
       </View>
 
@@ -52,9 +65,36 @@ export function ExpenseItem({ expense, todayIso, divider = false }: ExpenseItemP
         </Text>
       </View>
 
-      <Text style={tabularNums} className="ml-2 font-inter-semibold text-sm text-text-primary">
-        {formatCAD(expense.amount)}
-      </Text>
+      <View className="ml-2 items-end">
+        <Text
+          style={tabularNums}
+          className={cn(
+            "font-inter-semibold text-sm",
+            planned ? "text-warning" : "text-text-primary",
+          )}
+        >
+          {formatCAD(expense.amount)}
+        </Text>
+        {planned && onMarkPurchased ? (
+          <Pressable
+            onPress={onMarkPurchased}
+            disabled={pending}
+            accessibilityRole="button"
+            accessibilityLabel={`Mark ${expense.title} purchased`}
+            hitSlop={6}
+            className="mt-1 py-0.5 active:opacity-70"
+          >
+            {pending ? (
+              <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+            ) : (
+              <Text className="font-inter-semibold text-[11px] text-primary">
+                Mark purchased
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
+

@@ -12,10 +12,11 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { QuickCreateFab } from "@/components/navigation/QuickCreateFab";
+import { ContextButton } from "@/components/navigation/ContextButton";
 import { NoteCard } from "@/components/notes/NoteCard";
 import { NoteEditorCard } from "@/components/notes/NoteEditorCard";
 import { NotebookFormModal } from "@/components/notes/NotebookFormModal";
+import { NotesCreateModal, type NotesCreateMode } from "@/components/notes/NotesCreateModal";
 import { EmptyState, GroupedCard, InlineError, PrivateImage, ScreenHeader } from "@/components/ui";
 import { useNotes } from "@/context/NotesContext";
 import { cn } from "@/lib/cn";
@@ -74,9 +75,11 @@ function NotePhotoViewer({
 
 /**
  * Notes (#10): searchable reference notes organised into Single Notes +
- * user notebooks (v1.3.1). Notebook chips filter the list; notes move between
- * notebooks in the inline editor / Quick Create. Pin toggle, pull-to-refresh.
- * v1.6.1: note photo thumbnails open a full-size private viewer.
+ * user notebooks (v1.3.1). v1.8.0 UI pass: a flat **All notes** pill first
+ * alongside one colour-dot chip per notebook, a single selected-notebook header
+ * (dot · title · count · edit pencil), and one flat note list (pinned first,
+ * notebook badges inline) — no in-body add buttons; the Context Button opens
+ * one modal with New Note | New Notebook and prefills the open notebook.
  */
 export default function NotesScreen() {
   const {
@@ -100,13 +103,18 @@ export default function NotesScreen() {
   const [selectedNotebookId, setSelectedNotebookId] = useState<string | null>(null);
   const [notebookModalVisible, setNotebookModalVisible] = useState(false);
   const [editingNotebook, setEditingNotebook] = useState<NotebookRow | null>(null);
+  /** v1.8.0: Context Button modal — one sheet with New Note | New Notebook. */
+  const [createVisible, setCreateVisible] = useState(false);
+  const [createMode, setCreateMode] = useState<NotesCreateMode>("note");
   const [viewerPath, setViewerPath] = useState<string | null>(null);
 
   const todayIso = getLocalTodayIso();
   const trimmedQuery = query.trim();
   const searching = trimmedQuery.length > 0;
   const displayNotes = selectNotes(notes, query);
+  const allNotes = selectNotes(notes, "");
   const grouping = groupNotesByNotebook(notes, notebooks);
+  const hasNotebooks = grouping.groups.length > 0;
   const selectedGroup =
     selectedNotebookId !== null
       ? (grouping.groups.find((group) => group.notebook.id === selectedNotebookId) ?? null)
@@ -130,6 +138,12 @@ export default function NotesScreen() {
     setNotebookModalVisible(true);
   };
 
+  /** Context Button: opens the single create modal on the matching tab. */
+  const openCreate = (mode: NotesCreateMode) => {
+    setCreateMode(mode);
+    setCreateVisible(true);
+  };
+
   const handleSaveNotebook = async (payload: NotebookPayload, notebookId: string | null) => {
     if (notebookId) {
       await updateNotebook(notebookId, payload);
@@ -146,7 +160,8 @@ export default function NotesScreen() {
 
   /**
    * v1.7.0: Global Search jumps here with `?q=<title>`; Quick Create's
-   * "For this screen" redirects with `?add=notebook`. Each param is consumed once.
+   * "For this screen" redirects with `?add=notebook` (opens the Notebook tab
+   * of the Context Button modal). Each param is consumed once.
    */
   const params = useLocalSearchParams<{ q?: string; add?: string; t?: string }>();
   const qParam = Array.isArray(params.q) ? params.q[0] : params.q;
@@ -165,18 +180,10 @@ export default function NotesScreen() {
       setQuery(q);
     }
     if (add === "notebook") {
-      setEditingNotebook(null);
-      setNotebookModalVisible(true);
+      setCreateMode("notebook");
+      setCreateVisible(true);
     }
   }, [qParam, addParam]);
-
-  /** Opens Quick Create with this notebook preselected for the new note. */
-  const openAddNoteToNotebook = (notebookId: string) => {
-    router.push({
-      pathname: "/quick-create",
-      params: { suggest: "note", action: "note", notebook: notebookId },
-    });
-  };
 
   const renderNoteItem = (note: NoteRow, showNotebookBadge: boolean, divider: boolean) => {
     if (editingId === note.id) {
@@ -207,11 +214,7 @@ export default function NotesScreen() {
 
   return (
     <View className="flex-1 bg-canvas">
-      <ScreenHeader
-        title="Notes"
-        backLabel="More"
-        onBack={() => goBackOr("/more")}
-      />
+      <ScreenHeader title="Notes" backLabel="More" onBack={() => goBackOr("/more")} />
 
       <ScrollView
         className="flex-1"
@@ -232,11 +235,7 @@ export default function NotesScreen() {
         }
       >
         <View className="flex-row items-center rounded-xl border border-border bg-surface px-3">
-          <Ionicons
-            name="search-outline"
-            size={18}
-            color={hearthTokens.colors.textSecondary}
-          />
+          <Ionicons name="search-outline" size={18} color={hearthTokens.colors.textSecondary} />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -256,11 +255,7 @@ export default function NotesScreen() {
               accessibilityLabel="Clear search"
               className="active:opacity-70"
             >
-              <Ionicons
-                name="close-circle"
-                size={18}
-                color={hearthTokens.colors.textSecondary}
-              />
+              <Ionicons name="close-circle" size={18} color={hearthTokens.colors.textSecondary} />
             </Pressable>
           ) : null}
         </View>
@@ -290,7 +285,6 @@ export default function NotesScreen() {
           <InlineError message={actionError} onDismiss={clearActionError} className="mt-3" />
         ) : null}
 
-
         {loading && notes.length === 0 ? (
           <View className="items-center py-10">
             <ActivityIndicator color={hearthTokens.colors.primary} />
@@ -310,71 +304,88 @@ export default function NotesScreen() {
               className="py-10"
             />
           )
-        ) : notes.length === 0 && notebooks.length === 0 ? (
-          <EmptyState
-            icon="document-text-outline"
-            title="No notes yet"
-            description="Tap the green + button to save a reference note."
-            className="py-10"
-          />
         ) : (
           <>
-            <View className="mt-4">
-              <Text className="font-inter-semibold text-base text-text-primary">Notebooks</Text>
-
-              {grouping.groups.length > 0 ? (
-                <View className="mt-2 flex-row flex-wrap gap-2">
-                  {grouping.groups.map(({ notebook, notes: groupNotes }) => {
-                    const selected = selectedNotebookId === notebook.id;
-                    return (
-                      <Pressable
-                        key={notebook.id}
-                        onPress={() =>
-                          setSelectedNotebookId((current) =>
-                            current === notebook.id ? null : notebook.id,
-                          )
-                        }
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        accessibilityLabel={`Notebook ${notebook.title}, ${groupNotes.length} ${
-                          groupNotes.length === 1 ? "note" : "notes"
-                        }`}
-                        className={cn(
-                          "flex-row items-center rounded-2xl border px-3 py-2 active:opacity-80",
-                          selected
-                            ? "border-primary bg-primary-soft"
-                            : "border-border bg-surface",
-                        )}
-                      >
-                        <View
-                          className="mr-2 h-3 w-3 rounded-full"
-                          style={{ backgroundColor: getNotebookColorHex(notebook.color) }}
-                        />
-                        <Text
-                          className={cn(
-                            "max-w-[150px] font-inter-semibold text-sm",
-                            selected ? "text-primary" : "text-text-primary",
-                          )}
-                          numberOfLines={1}
-                        >
-                          {notebook.title}
-                        </Text>
-                        <View className="ml-2 rounded-full bg-surface-secondary px-2 py-0.5">
-                          <Text className="font-inter-semibold text-xs text-text-secondary">
-                            {groupNotes.length}
-                          </Text>
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              ) : (
-                <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                  Group related notes into notebooks (e.g. Recipes, Lease, Pet care).
+            {/* Notebook filter: All notes first, then one colour-dot chip per notebook. */}
+            <View className="mt-3 flex-row flex-wrap gap-2">
+              <Pressable
+                onPress={() => setSelectedNotebookId(null)}
+                accessibilityRole="button"
+                accessibilityState={{ selected: selectedGroup === null }}
+                accessibilityLabel={`All notes, ${notes.length} ${
+                  notes.length === 1 ? "note" : "notes"
+                }`}
+                className={cn(
+                  "flex-row items-center rounded-full border px-3 py-1.5 active:opacity-80",
+                  selectedGroup === null
+                    ? "border-primary bg-primary-soft"
+                    : "border-border bg-surface",
+                )}
+              >
+                <Text
+                  className={cn(
+                    "font-inter-semibold text-sm",
+                    selectedGroup === null ? "text-primary" : "text-text-secondary",
+                  )}
+                >
+                  All notes
                 </Text>
-              )}
+                <View className="ml-1.5 rounded-full bg-surface-secondary px-1.5 py-0.5">
+                  <Text className="font-inter-semibold text-[11px] text-text-secondary">
+                    {notes.length}
+                  </Text>
+                </View>
+              </Pressable>
+
+              {grouping.groups.map(({ notebook, notes: groupNotes }) => {
+                const selected = selectedNotebookId === notebook.id;
+                return (
+                  <Pressable
+                    key={notebook.id}
+                    onPress={() =>
+                      setSelectedNotebookId((current) =>
+                        current === notebook.id ? null : notebook.id,
+                      )
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    accessibilityLabel={`Notebook ${notebook.title}, ${groupNotes.length} ${
+                      groupNotes.length === 1 ? "note" : "notes"
+                    }`}
+                    className={cn(
+                      "flex-row items-center rounded-full border px-3 py-1.5 active:opacity-80",
+                      selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                    )}
+                  >
+                    <View
+                      className="mr-2 h-3 w-3 rounded-full"
+                      style={{ backgroundColor: getNotebookColorHex(notebook.color) }}
+                    />
+                    <Text
+                      className={cn(
+                        "max-w-[150px] font-inter-semibold text-sm",
+                        selected ? "text-primary" : "text-text-primary",
+                      )}
+                      numberOfLines={1}
+                    >
+                      {notebook.title}
+                    </Text>
+                    <View className="ml-1.5 rounded-full bg-surface-secondary px-1.5 py-0.5">
+                      <Text className="font-inter-semibold text-[11px] text-text-secondary">
+                        {groupNotes.length}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
             </View>
 
+            {!hasNotebooks ? (
+              <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+                Group related notes into notebooks — tap the green + button and choose New Notebook
+                (e.g. Recipes, Lease, Pet care).
+              </Text>
+            ) : null}
 
             {selectedGroup ? (
               <>
@@ -391,6 +402,10 @@ export default function NotesScreen() {
                   >
                     {selectedGroup.notebook.title}
                   </Text>
+                  <Text className="mr-2 font-inter-regular text-xs text-text-secondary">
+                    {selectedGroup.notes.length}{" "}
+                    {selectedGroup.notes.length === 1 ? "note" : "notes"}
+                  </Text>
                   <Pressable
                     onPress={() => openEditNotebookModal(selectedGroup.notebook)}
                     accessibilityRole="button"
@@ -405,73 +420,51 @@ export default function NotesScreen() {
                     />
                   </Pressable>
                 </View>
-                <View className="mt-2 flex-row flex-wrap items-center gap-2">
-                  <Pressable
-                    onPress={() => openAddNoteToNotebook(selectedGroup.notebook.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Add note to ${selectedGroup.notebook.title}`}
-                    className="flex-row items-center rounded-xl border border-primary bg-primary-soft px-3 py-1.5 active:opacity-80"
-                  >
-                    <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
-                    <Text className="font-inter-semibold text-sm text-primary">Add note</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => setSelectedNotebookId(null)}
-                    accessibilityRole="button"
-                    accessibilityLabel="Show Single Notes"
-                    className="rounded-xl border border-border bg-surface px-3 py-1.5 active:opacity-80"
-                  >
-                    <Text className="font-inter-semibold text-sm text-text-secondary">
-                      All notes
-                    </Text>
-                  </Pressable>
-                  <Text className="ml-auto font-inter-regular text-xs text-text-secondary">
-                    {selectedGroup.notes.length}{" "}
-                    {selectedGroup.notes.length === 1 ? "note" : "notes"}
-                  </Text>
-                </View>
 
                 {selectedGroup.notes.length > 0 ? (
-                  <GroupedCard className="mt-3">
-                    {selectedGroup.notes.map((note, index) => renderNoteItem(note, false, index > 0))}
+                  <GroupedCard className="mt-2">
+                    {selectedGroup.notes.map((note, index) =>
+                      renderNoteItem(note, false, index > 0),
+                    )}
                   </GroupedCard>
                 ) : (
                   <EmptyState
                     icon="document-text-outline"
                     title="No notes in this notebook yet"
-                    description="Tap Add note above and it will be filed in this notebook."
+                    description={`Tap the green + button — new notes are filed into ${selectedGroup.notebook.title}.`}
                     className="py-10"
                   />
                 )}
               </>
+            ) : allNotes.length > 0 ? (
+              <GroupedCard className="mt-3">
+                {allNotes.map((note, index) => renderNoteItem(note, hasNotebooks, index > 0))}
+              </GroupedCard>
             ) : (
-              <>
-                <View className="mt-5 flex-row items-center justify-between">
-                  <Text className="font-inter-semibold text-base text-text-primary">
-                    Single Notes
-                  </Text>
-                  <Text className="font-inter-regular text-xs text-text-secondary">
-                    {grouping.singleNotes.length}
-                  </Text>
-                </View>
-                {grouping.singleNotes.length > 0 ? (
-                  <GroupedCard className="mt-2">
-                    {grouping.singleNotes.map((note, index) =>
-                      renderNoteItem(note, false, index > 0),
-                    )}
-                  </GroupedCard>
-                ) : (
-                  <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-                    No single notes — tap a notebook above to open it.
-                  </Text>
-                )}
-              </>
+              <EmptyState
+                icon="document-text-outline"
+                title="No notes yet"
+                description="Tap the green + button to save a reference note."
+                className="py-10"
+              />
             )}
           </>
         )}
       </ScrollView>
 
-      <QuickCreateFab />
+      <ContextButton
+        accessibilityLabel="Add to Notes"
+        accessibilityHint="Opens the New Note or New Notebook form"
+        onPress={() => openCreate("note")}
+      />
+
+      <NotesCreateModal
+        visible={createVisible}
+        initialMode={createMode}
+        initialNotebookId={selectedNotebookId}
+        onClose={() => setCreateVisible(false)}
+        onNotebookSubmit={(payload) => handleSaveNotebook(payload, null)}
+      />
 
       <NotePhotoViewer photoPath={viewerPath} onClose={() => setViewerPath(null)} />
 
@@ -485,4 +478,3 @@ export default function NotesScreen() {
     </View>
   );
 }
-

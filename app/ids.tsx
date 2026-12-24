@@ -1,7 +1,6 @@
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
-  Pressable,
   RefreshControl,
   ScrollView,
   Text,
@@ -12,6 +11,7 @@ import { useFocusEffect } from "expo-router";
 
 import { IdCardFormModal } from "@/components/ids/IdCardFormModal";
 import { IdCardTile } from "@/components/ids/IdCardTile";
+import { ContextButton } from "@/components/navigation/ContextButton";
 import { Badge, EmptyState, InlineError, ScreenHeader } from "@/components/ui";
 import { useIdCards } from "@/context/IdCardsContext";
 import { goBackOr } from "@/lib/navigation";
@@ -102,22 +102,11 @@ export default function IdCardsScreen() {
         title="ID Cards"
         backLabel="More"
         onBack={() => goBackOr("/more")}
-        right={
-          <Pressable
-            onPress={openAddModal}
-            accessibilityRole="button"
-            accessibilityLabel="Add ID card"
-            className="flex-row items-center rounded-full border border-primary bg-surface px-3 py-1.5 active:opacity-80"
-          >
-            <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
-            <Text className="ml-1 font-inter-semibold text-sm text-primary">Add</Text>
-          </Pressable>
-        }
       />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 112 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -216,7 +205,7 @@ export default function IdCardsScreen() {
               <EmptyState
                 icon="card-outline"
                 title="No ID cards yet"
-                description="Tap Add to keep your passport, licence, or health card details and private scans in one wallet."
+                description="Tap the green + button to keep your passport, licence, or health card details and private scans in one wallet."
                 actionLabel="Add ID card"
                 onAction={openAddModal}
                 className="py-10"
@@ -225,6 +214,12 @@ export default function IdCardsScreen() {
           </>
         )}
       </ScrollView>
+
+      <ContextButton
+        accessibilityLabel="Add ID card"
+        accessibilityHint="Opens the Add ID Card form"
+        onPress={openAddModal}
+      />
 
       <IdCardFormModal
         visible={modalVisible}

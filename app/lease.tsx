@@ -11,9 +11,10 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { QuickCreateFab } from "@/components/navigation/QuickCreateFab";
+import { ContextButton } from "@/components/navigation/ContextButton";
 import { ConditionLogFormModal } from "@/components/renter/ConditionLogFormModal";
 import { ConditionPhotoThumb } from "@/components/renter/ConditionPhotoThumb";
+import { LeaseCreateModal, type LeaseCreateMode } from "@/components/renter/LeaseCreateModal";
 import { LeaseFormModal } from "@/components/renter/LeaseFormModal";
 import {
   Card,
@@ -88,6 +89,9 @@ export default function LeaseScreen() {
   } = useRenterCare();
 
   const [activeLogType, setActiveLogType] = useState<ConditionLogType>("move_in");
+  /** v1.8.0: Context Button modal — one sheet with Add / Edit Lease | Log Condition. */
+  const [createVisible, setCreateVisible] = useState(false);
+  const [createMode, setCreateMode] = useState<LeaseCreateMode>("lease");
   const [leaseFormVisible, setLeaseFormVisible] = useState(false);
   const [editingLease, setEditingLease] = useState<LeaseProfileRow | null>(null);
   const [logFormVisible, setLogFormVisible] = useState(false);
@@ -117,14 +121,15 @@ export default function LeaseScreen() {
   const formatDate = (iso: string | null | undefined): string =>
     iso ? formatShortDate(iso, todayIso) : "Not set";
 
-  const openAddLease = () => {
-    setEditingLease(null);
-    setLeaseFormVisible(true);
-  };
-
   const openEditLease = (lease: LeaseProfileRow) => {
     setEditingLease(lease);
     setLeaseFormVisible(true);
+  };
+
+  /** Context Button: one modal, Add / Edit Lease tab (edits the active lease). */
+  const openLeaseCreate = (mode: LeaseCreateMode) => {
+    setCreateMode(mode);
+    setCreateVisible(true);
   };
 
   const handleLeaseSubmit = async (payload: LeasePayload, leaseId: string | null) => {
@@ -139,17 +144,12 @@ export default function LeaseScreen() {
     await deleteLease(lease.id);
   };
 
-  const openAddLog = () => {
-    setEditingLog(null);
-    setLogFormVisible(true);
-  };
-
   const openEditLog = (log: ConditionLogRow) => {
     setEditingLog(log);
     setLogFormVisible(true);
   };
 
-  /** v1.7.0: Quick Create → "For this screen" redirect (`?add=lease|log`). */
+  /** v1.7.0: Quick Create → "For this screen" (`?add=lease|log`); v1.8.0 routes into the Context Button modal. */
   const params = useLocalSearchParams<{ add?: string; t?: string }>();
   const addParam = Array.isArray(params.add) ? params.add[0] : params.add;
   const handledAddRef = useRef<string | null>(null);
@@ -159,11 +159,8 @@ export default function LeaseScreen() {
     if (handledAddRef.current === add) return;
     handledAddRef.current = add;
     router.setParams({ add: "", t: "" });
-    if (add === "lease") {
-      openAddLease();
-    } else {
-      openAddLog();
-    }
+    setCreateMode(add === "lease" ? "lease" : "log");
+    setCreateVisible(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [addParam]);
 
@@ -283,21 +280,6 @@ export default function LeaseScreen() {
           <Text className="font-inter-semibold text-sm text-text-secondary">
             Lease &amp; key dates
           </Text>
-          {activeLease ? (
-            <Pressable
-              onPress={() => openEditLease(activeLease)}
-              accessibilityRole="button"
-              accessibilityLabel="Edit active lease"
-              className="flex-row items-center rounded-full border border-primary bg-surface px-3 py-1.5 active:opacity-80"
-            >
-              <Ionicons
-                name="pencil-outline"
-                size={14}
-                color={hearthTokens.colors.primary}
-              />
-              <Text className="ml-1 font-inter-semibold text-sm text-primary">Edit lease</Text>
-            </Pressable>
-          ) : null}
         </View>
 
         {loading && leases.length === 0 ? (
@@ -623,7 +605,24 @@ export default function LeaseScreen() {
         </Text>
       </ScrollView>
 
-      <QuickCreateFab />
+      <ContextButton
+        accessibilityLabel="Add to Lease & Condition Log"
+        accessibilityHint="Opens the Add / Edit Lease or Log Condition form"
+        onPress={() => openLeaseCreate("lease")}
+      />
+
+      <LeaseCreateModal
+        visible={createVisible}
+        initialMode={createMode}
+        lease={activeLease ?? null}
+        defaultLogType={activeLogType}
+        defaultLeaseId={activeLease?.id ?? null}
+        todayIso={todayIso}
+        onClose={() => setCreateVisible(false)}
+        onLeaseSubmit={handleLeaseSubmit}
+        onLeaseDelete={handleLeaseDelete}
+        onLogSubmit={handleLogSubmit}
+      />
 
       <LeaseFormModal
         visible={leaseFormVisible}

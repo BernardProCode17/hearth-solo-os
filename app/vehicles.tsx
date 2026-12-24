@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+import { ContextButton } from "@/components/navigation/ContextButton";
 import {
   EmptyState,
   GroupedCard,
@@ -120,22 +121,11 @@ export default function VehiclesScreen() {
         title="Vehicles"
         backLabel="More"
         onBack={() => goBackOr("/more")}
-        right={
-          <Pressable
-            onPress={openAddModal}
-            accessibilityRole="button"
-            accessibilityLabel="Add vehicle"
-            className="flex-row items-center rounded-full border border-primary bg-surface px-3 py-1.5 active:opacity-80"
-          >
-            <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
-            <Text className="ml-1 font-inter-semibold text-sm text-primary">Add</Text>
-          </Pressable>
-        }
       />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 112 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -306,7 +296,7 @@ export default function VehiclesScreen() {
               <EmptyState
                 icon="car-outline"
                 title="No vehicles yet"
-                description="Tap Add to track insurance renewals, registration, and service dates for your car, bike, or scooter."
+                description="Tap the green + button to track insurance renewals, registration, and service dates for your car, bike, or scooter."
                 actionLabel="Add vehicle"
                 onAction={openAddModal}
                 className="py-10"
@@ -315,6 +305,12 @@ export default function VehiclesScreen() {
           </>
         )}
       </ScrollView>
+
+      <ContextButton
+        accessibilityLabel="Add vehicle"
+        accessibilityHint="Opens the Add Vehicle form"
+        onPress={openAddModal}
+      />
 
       <VehicleFormModal
         visible={modalVisible}

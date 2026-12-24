@@ -28,3 +28,5 @@ export { TimeField } from "./TimeField";
 export type { TimeFieldProps } from "./TimeField";
 export { PrivateImage } from "./PrivateImage";
 export type { PrivateImageProps } from "./PrivateImage";
+export { FormSheetModal } from "./FormSheetModal";
+export type { FormSheetModalProps } from "./FormSheetModal";

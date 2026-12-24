@@ -1,31 +1,33 @@
 import { Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { getActivePlanView } from "@/lib/planViewStore";
-import { buildQuickCreateTargetParams } from "@/lib/quickCreateRules";
 import { hearthTokens } from "@/theme/tokens";
 
-export type QuickCreateFabProps = {
+export type ContextButtonProps = {
+  /** Opens the screen's own create / edit modal directly (no chooser sheet). */
+  onPress: () => void;
+  /** e.g. "Add vehicle", "New supply", "Quick create". */
+  accessibilityLabel?: string;
+  accessibilityHint?: string;
   /** Gap above the safe-area inset (default 16). */
   bottomOffset?: number;
 };
 
 /**
- * Floating bottom-center Quick Create button (v1.7.1) for root-Stack screens
- * that have no tab bar (Supplies, Maintenance, Lease & Condition Log, Notes).
- * Mirrors the centered tab-bar FAB: same sage circle, `+` icon, and shadow.
- * Each screen keeps extra bottom scroll padding so content stays clear of it.
+ * The Context Button (v1.8.0): floating bottom-center sage `+` on root-Stack
+ * screens that have no tab bar. Same circle, icon, and shadow as the centered
+ * tab-bar FAB, but each screen wires `onPress` to its own create modal (or a
+ * single modal with a top segmented toggle). Screens keep extra bottom scroll
+ * padding (112) so content stays clear of it.
  */
-export function QuickCreateFab({ bottomOffset = 16 }: QuickCreateFabProps = {}) {
-  const pathname = usePathname();
+export function ContextButton({
+  onPress,
+  accessibilityLabel = "Quick create",
+  accessibilityHint = "Opens the create form for this screen",
+  bottomOffset = 16,
+}: ContextButtonProps) {
   const insets = useSafeAreaInsets();
-
-  const handlePress = () => {
-    const params = buildQuickCreateTargetParams(pathname, getActivePlanView());
-    router.push({ pathname: "/quick-create", params });
-  };
 
   return (
     <View
@@ -34,10 +36,10 @@ export function QuickCreateFab({ bottomOffset = 16 }: QuickCreateFabProps = {}) 
       style={{ bottom: insets.bottom + bottomOffset }}
     >
       <Pressable
-        onPress={handlePress}
+        onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel="Quick create"
-        accessibilityHint="Opens Quick Create for this screen"
+        accessibilityLabel={accessibilityLabel}
+        accessibilityHint={accessibilityHint}
         hitSlop={8}
         className="h-14 w-14 items-center justify-center rounded-full bg-primary active:opacity-80"
         style={{

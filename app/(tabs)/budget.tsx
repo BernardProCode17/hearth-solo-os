@@ -52,6 +52,7 @@ export default function BudgetScreen() {
     pendingBillIds,
     refresh,
     markBillPaid,
+    updateExpense,
   } = useBudget();
   const { refresh: refreshPurchases, refreshing: purchasesRefreshing } = usePurchases();
   const { refresh: refreshConsumables } = useConsumables();
@@ -66,6 +67,8 @@ export default function BudgetScreen() {
   const [autoOpenAdd, setAutoOpenAdd] = useState(
     () => parseSectionParam(sectionParam) === "purchases" && typeof addParam === "string" && addParam.length > 0,
   );
+  /** v1.8.0: planned expenses being marked purchased (deducts Current Funds once). */
+  const [markingExpenseIds, setMarkingExpenseIds] = useState<string[]>([]);
 
   useEffect(() => {
     const next = parseSectionParam(sectionParam);
@@ -83,6 +86,17 @@ export default function BudgetScreen() {
 
   const handleMarkPaid = (bill: BudgetBillRow) => {
     void markBillPaid(bill).catch(() => undefined);
+  };
+
+  const handleMarkPurchased = (expenseId: string) => {
+    setMarkingExpenseIds((current) =>
+      current.includes(expenseId) ? current : [...current, expenseId],
+    );
+    void updateExpense(expenseId, { status: "purchased" })
+      .catch(() => undefined)
+      .finally(() =>
+        setMarkingExpenseIds((current) => current.filter((id) => id !== expenseId)),
+      );
   };
 
   const handleRefresh = () => {
@@ -182,6 +196,8 @@ export default function BudgetScreen() {
                       expense={expense}
                       todayIso={todayIso}
                       divider={index > 0}
+                      pending={markingExpenseIds.includes(expense.id)}
+                      onMarkPurchased={() => handleMarkPurchased(expense.id)}
                     />
                   ))}
                 </GroupedCard>
@@ -189,7 +205,7 @@ export default function BudgetScreen() {
                 <EmptyState
                   icon="card-outline"
                   title="No expenses yet"
-                  description="Expenses, bill payments, and bought purchases show up here."
+                  description="Expenses, bill payments, and bought purchases show up here — planned ones keep a Planned tag until you mark them purchased."
                   className="py-6"
                 />
               )}

@@ -9,6 +9,7 @@ import { getTaxSettingsFromProfile, usePurchases } from "@/context/PurchasesCont
 import { useSafety } from "@/context/SafetyContext";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
+import { getPlannedExpensesTotal } from "@/lib/budgetRules";
 import { buildFundsOverview } from "@/lib/fundsRules";
 import { calculatePurchaseSummary, filterPurchaseItems } from "@/lib/purchaseRules";
 import { hearthTokens, tabularNums } from "@/theme/tokens";
@@ -21,7 +22,7 @@ import { hearthTokens, tabularNums } from "@/theme/tokens";
  */
 export function FundView() {
   const { user } = useAuth();
-  const { bills, currentFunds, setCurrentFunds } = useBudget();
+  const { bills, currentFunds, setCurrentFunds, expenses } = useBudget();
   const { items } = usePurchases();
   const { profile } = useSafety();
   const taxSettings = getTaxSettingsFromProfile(profile);
@@ -36,6 +37,7 @@ export function FundView() {
   const overview = buildFundsOverview({
     currentFunds,
     plannedPurchases: plannedSummary.total,
+    plannedExpenses: getPlannedExpensesTotal(expenses),
     bills,
   });
 
@@ -127,6 +129,9 @@ export function FundView() {
       <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
         Purchases (est.) {formatCAD(overview.plannedPurchases)} · Unpaid bills{" "}
         {formatCAD(overview.unpaidBills)}
+        {overview.plannedExpenses > 0
+          ? ` · Planned expenses ${formatCAD(overview.plannedExpenses)}`
+          : ""}
       </Text>
 
       {editing ? (

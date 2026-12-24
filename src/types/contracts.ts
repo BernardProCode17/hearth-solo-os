@@ -214,6 +214,13 @@ export type BudgetBillUpdate = BaseUpdate & Partial<BudgetBillFields>;
 // expenses
 // ============================================================
 
+/**
+ * v1.8.0 (migration 020 `expenses.status`): `planned` = an upcoming expense
+ * that has not been paid yet (excluded from actual spend / Current Funds and
+ * counted in Fund → Planned Spend); `purchased` = actual spend.
+ */
+export type ExpenseStatus = "planned" | "purchased";
+
 export interface ExpenseFields {
   bill_id: string | null;
   title: string;
@@ -221,6 +228,8 @@ export interface ExpenseFields {
   category: string | null;
   spent_on: IsoDate;
   note: string | null;
+  /** `planned` | `purchased` (migration 020; defaults to `purchased` in SQL). */
+  status: ExpenseStatus;
 }
 export interface ExpenseRow extends BaseRow, ExpenseFields {}
 export type ExpenseInsert = BaseInsert &

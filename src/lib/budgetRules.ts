@@ -29,6 +29,23 @@ export interface ExpenseLike {
   category: string | null;
   spent_on: IsoDate;
   created_at?: IsoTimestamp;
+  /** `planned` | `purchased` (v1.8.0, migration 020); missing = purchased. */
+  status?: string | null;
+}
+
+/** True for a planned (not-yet-paid) expense — excluded from actual spend. */
+export function isPlannedExpense(expense: { status?: string | null }): boolean {
+  return (expense.status ?? "").trim().toLowerCase() === "planned";
+}
+
+/** Planned (not-yet-paid) expenses total in cents, rounded to CAD. */
+export function getPlannedExpensesTotal(expenses: Array<Pick<ExpenseLike, "amount" | "status">>): number {
+  let cents = 0;
+  for (const expense of expenses) {
+    if (!isPlannedExpense(expense)) continue;
+    cents += toCents(expense.amount);
+  }
+  return fromCents(cents);
 }
 
 export interface BudgetMonthSummary {
@@ -204,8 +221,10 @@ export function isExpenseInMonth(
 }
 
 /**
- * Monthly summary: Income (CAD setting) − Spent (sum of this month's expenses,
- * including bill payments logged on Mark Paid), computed in integer cents.
+ * Monthly summary: Income (CAD setting) − Spent (sum of this month's
+ * PURCHASED expenses, including bill payments logged on Mark Paid), computed in
+ * integer cents. Planned expenses (v1.8.0) are not spent yet, so they are
+ * skipped here and counted in Fund → Planned Spend instead.
  */
 export function calculateBudgetSummary(
   income: number,
@@ -214,6 +233,7 @@ export function calculateBudgetSummary(
 ): BudgetMonthSummary {
   let spentCents = 0;
   for (const expense of expenses) {
+    if (isPlannedExpense(expense)) continue;
     if (!isExpenseInMonth(expense, monthKey)) continue;
     spentCents += toCents(expense.amount);
   }
@@ -241,7 +261,9 @@ export function selectMonthExpenses<T extends ExpenseLike>(
   expenses: T[],
   monthKey: string,
 ): T[] {
-  return sortExpensesDesc(expenses.filter((expense) => isExpenseInMonth(expense, monthKey)));
+  return sortExpensesDesc(
+    expenses.filter((expense) => !isPlannedExpense(expense) && isExpenseInMonth(expense, monthKey)),
+  );
 }
 
 /** Latest expenses first (spent_on desc, created_at desc, id); capped at `limit`. */

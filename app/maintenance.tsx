@@ -11,7 +11,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { QuickCreateFab } from "@/components/navigation/QuickCreateFab";
+import { ContextButton } from "@/components/navigation/ContextButton";
 import { MaintenancePhotoThumb } from "@/components/renter/MaintenancePhotoThumb";
 import { MaintenanceRequestFormModal } from "@/components/renter/MaintenanceRequestFormModal";
 import {
@@ -392,7 +392,14 @@ export default function MaintenanceScreen() {
         )}
       </ScrollView>
 
-      <QuickCreateFab />
+      <ContextButton
+        accessibilityLabel="New maintenance request"
+        accessibilityHint="Opens the maintenance request form"
+        onPress={() => {
+          setEditingRequest(null);
+          setFormVisible(true);
+        }}
+      />
 
       <MaintenancePhotoViewer photoPath={viewerPath} onClose={() => setViewerPath(null)} />
 

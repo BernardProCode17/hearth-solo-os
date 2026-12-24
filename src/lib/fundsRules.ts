@@ -13,9 +13,11 @@ export interface FundsOverview {
   currentFunds: number;
   /** Planned Purchases estimated total (incl. tax). */
   plannedPurchases: number;
+  /** Planned (not-yet-paid) expenses total (v1.8.0, expenses.status = planned). */
+  plannedExpenses: number;
   /** Sum of unpaid bill amounts. */
   unpaidBills: number;
-  /** Planned Spend = planned purchases + unpaid bills. */
+  /** Planned Spend = planned purchases + planned expenses + unpaid bills. */
   plannedSpend: number;
   /** Projected Leftover = Current Funds − Planned Spend (may be negative). */
   projectedLeftover: number;
@@ -39,18 +41,25 @@ export function getUnpaidBillsTotal(bills: FundBillLike[]): number {
 export function buildFundsOverview(input: {
   currentFunds: number;
   plannedPurchases: number;
+  /** v1.8.0: planned (not-yet-paid) expenses total; omitted = 0. */
+  plannedExpenses?: number;
   bills: FundBillLike[];
 }): FundsOverview {
   const currentCents = toCents(Number.isFinite(input.currentFunds) ? input.currentFunds : 0);
   const plannedPurchasesCents = toCents(
     Number.isFinite(input.plannedPurchases) ? Math.max(0, input.plannedPurchases) : 0,
   );
+  const plannedExpensesRaw = input.plannedExpenses ?? 0;
+  const plannedExpensesCents = toCents(
+    Number.isFinite(plannedExpensesRaw) ? Math.max(0, plannedExpensesRaw) : 0,
+  );
   const unpaidBillsCents = toCents(getUnpaidBillsTotal(input.bills));
-  const plannedSpendCents = plannedPurchasesCents + unpaidBillsCents;
+  const plannedSpendCents = plannedPurchasesCents + plannedExpensesCents + unpaidBillsCents;
 
   return {
     currentFunds: fromCents(currentCents),
     plannedPurchases: fromCents(plannedPurchasesCents),
+    plannedExpenses: fromCents(plannedExpensesCents),
     unpaidBills: fromCents(unpaidBillsCents),
     plannedSpend: fromCents(plannedSpendCents),
     projectedLeftover: fromCents(currentCents - plannedSpendCents),

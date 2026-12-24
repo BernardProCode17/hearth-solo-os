@@ -20,7 +20,7 @@ import { useSafety } from "@/context/SafetyContext";
 import { useTasks } from "@/context/TasksContext";
 import { useVehicles } from "@/context/VehiclesContext";
 import { useWork } from "@/context/WorkContext";
-import { selectNextUpcomingBill } from "@/lib/budgetRules";
+import { getPlannedExpensesTotal, selectNextUpcomingBill } from "@/lib/budgetRules";
 import { formatCAD } from "@/lib/formatCAD";
 import { buildFundsOverview } from "@/lib/fundsRules";
 import { getIdCardExpiry, getIdCardExpiryLabel } from "@/lib/idCardRules";
@@ -76,6 +76,7 @@ export default function TodayScreen() {
   } = useTasks();
   const {
     bills,
+    expenses,
     currentFunds,
     refreshing: budgetRefreshing,
     error: budgetError,
@@ -116,6 +117,7 @@ export default function TodayScreen() {
   const overview = buildFundsOverview({
     currentFunds,
     plannedPurchases: plannedSummary.total,
+    plannedExpenses: getPlannedExpensesTotal(expenses),
     bills,
   });
   const paydays = jobs

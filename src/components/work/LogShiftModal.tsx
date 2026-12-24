@@ -16,6 +16,7 @@ import {
   QuickToggleRow,
 } from "@/components/quick-create/FormControls";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
+import { DropdownField, type DropdownOption } from "@/components/settings/DropdownField";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
@@ -23,6 +24,8 @@ import {
   buildShiftDraft,
   formatHours,
   getShiftPaidHours,
+  isEarlyLeavePresetValue,
+  resolveEarlyLeaveDropdownValue,
   validateShiftDraft,
   type ShiftDraftInput,
   type ShiftPayload,
@@ -49,6 +52,22 @@ const BREAK_PRESET_OPTIONS: { value: string; label: string }[] = [
   { value: "60", label: "60 min" },
 ];
 
+/**
+ * v1.8.0: early-leave minutes are picked from a dropdown instead of typed —
+ * "" = left early with no minute count, "custom" reveals a number field for
+ * any other value (e.g. an existing 20-minute shift). Presets live in
+ * `workRules.EARLY_LEAVE_MINUTE_PRESETS` (shared with the pure rule checks).
+ */
+const EARLY_LEAVE_OPTIONS: DropdownOption[] = [
+  { value: "", label: "Not specified" },
+  { value: "15", label: "15 min" },
+  { value: "30", label: "30 min" },
+  { value: "45", label: "45 min" },
+  { value: "60", label: "1 hour" },
+  { value: "90", label: "90 min" },
+  { value: "custom", label: "Custom…" },
+];
+
 /** Fast Log Shift / Days Worked bottom-sheet modal for the Work screen. */
 export function LogShiftModal({
   visible,
@@ -65,13 +84,21 @@ export function LogShiftModal({
   const [draft, setDraft] = useState<ShiftDraftInput>(() =>
     buildShiftDraft(shift, defaultJobId, todayIso),
   );
+  const [customEarly, setCustomEarly] = useState(
+    () =>
+      !isEarlyLeavePresetValue(
+        buildShiftDraft(shift, defaultJobId, todayIso).leftEarlyMinutes,
+      ),
+  );
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!visible) return;
-    setDraft(buildShiftDraft(shift, defaultJobId, todayIso));
+    const next = buildShiftDraft(shift, defaultJobId, todayIso);
+    setDraft(next);
+    setCustomEarly(!isEarlyLeavePresetValue(next.leftEarlyMinutes));
     setError(null);
     setSaving(false);
     setDeleting(false);
@@ -80,6 +107,19 @@ export function LogShiftModal({
   const update = <K extends keyof ShiftDraftInput>(key: K, value: ShiftDraftInput[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
     setError(null);
+  };
+
+  const earlyDropdownValue = customEarly
+    ? "custom"
+    : resolveEarlyLeaveDropdownValue(draft.leftEarlyMinutes);
+
+  const handleEarlyMinutesChange = (next: string) => {
+    if (next === "custom") {
+      setCustomEarly(true);
+      return;
+    }
+    setCustomEarly(false);
+    update("leftEarlyMinutes", next);
   };
 
   const jobOptions = jobs.map((job) => ({
@@ -251,14 +291,26 @@ export function LogShiftModal({
             />
 
             {draft.leftEarly ? (
-              <QuickTextField
-                label="Left early (minutes, optional)"
-                value={draft.leftEarlyMinutes}
-                onChangeText={(value) => update("leftEarlyMinutes", value)}
-                placeholder="e.g. 30"
-                keyboardType="number-pad"
-                editable={!busy}
-              />
+              <>
+                <DropdownField
+                  label="Left early (minutes)"
+                  value={earlyDropdownValue}
+                  options={EARLY_LEAVE_OPTIONS}
+                  onChange={handleEarlyMinutesChange}
+                  disabled={busy}
+                  presentation="inline"
+                />
+                {customEarly ? (
+                  <QuickTextField
+                    label="Custom minutes"
+                    value={draft.leftEarlyMinutes}
+                    onChangeText={(value) => update("leftEarlyMinutes", value)}
+                    placeholder="e.g. 20"
+                    keyboardType="number-pad"
+                    editable={!busy}
+                  />
+                ) : null}
+              </>
             ) : null}
 
             {paidPreview !== null ? (

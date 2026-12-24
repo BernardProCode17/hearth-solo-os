@@ -12,7 +12,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { QuickCreateHeaderButton } from "@/components/navigation/QuickCreateHeaderButton";
+import { ContextButton } from "@/components/navigation/ContextButton";
 import { DocumentCard } from "@/components/vault/DocumentCard";
 import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
 import { useDocuments } from "@/context/DocumentsContext";
@@ -24,9 +24,10 @@ import { hearthTokens } from "@/theme/tokens";
 import type { DocumentRow } from "@/types/contracts";
 
 /**
- * Vault (#5): private Storage documents with search, upload/add (header + opens
- * Quick Create in a Document-only, locked form with a file picker), signed-URL
- * open, delete. Supplies are never created from Vault (v1.6.1).
+ * Vault (#5): private Storage documents with search, upload/add (Context Button
+ * opens Quick Create in a Document-only, locked form with a file picker),
+ * signed-URL open, delete. Supplies are never created from Vault (v1.6.1).
+ * v1.8.0: header + replaced by the bottom-center Context Button.
  */
 export default function VaultScreen() {
   const {
@@ -103,12 +104,11 @@ export default function VaultScreen() {
         title="Vault"
         backLabel="More"
         onBack={() => goBackOr("/more")}
-        right={<QuickCreateHeaderButton />}
       />
 
       <ScrollView
         className="flex-1"
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 112 }}
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode={KEYBOARD_DISMISS_MODE}
@@ -203,7 +203,7 @@ export default function VaultScreen() {
           <EmptyState
             icon="folder-open-outline"
             title="No documents yet"
-            description="Upload a home document to keep it in your private Vault."
+            description="Tap the green + button to upload a home document to your private Vault."
             actionLabel="Add document"
             onAction={openAddDocument}
             className="py-10"
@@ -219,6 +219,12 @@ export default function VaultScreen() {
           />
         )}
       </ScrollView>
+
+      <ContextButton
+        accessibilityLabel="Add document"
+        accessibilityHint="Opens the Add Document form"
+        onPress={openAddDocument}
+      />
     </View>
   );
 }

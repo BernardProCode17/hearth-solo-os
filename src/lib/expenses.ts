@@ -1,10 +1,12 @@
 import { getBudgetErrorMessage } from "@/lib/budgetRules";
 import { supabase } from "@/lib/supabase";
-import type { ExpenseRow, ExpenseUpdate, IsoDate } from "@/types/contracts";
+import type { ExpenseRow, ExpenseStatus, ExpenseUpdate, IsoDate } from "@/types/contracts";
 
 /**
  * Expenses data access: CRUD for one-off spending (CAD). Every write is scoped
  * by `user_id` and row-verified; Quick Create [C7] reuses these functions.
+ * v1.8.0: `status` (planned | purchased, migration 020) — omitted on insert so
+ * the SQL default `purchased` applies for every existing caller.
  */
 
 export interface ExpenseCreateInput {
@@ -14,6 +16,8 @@ export interface ExpenseCreateInput {
   spent_on?: IsoDate;
   bill_id?: string | null;
   note?: string | null;
+  /** `planned` | `purchased`; omitted → DB default `purchased`. */
+  status?: ExpenseStatus;
 }
 
 export type ExpenseUpdateInput = Partial<ExpenseCreateInput>;
@@ -60,6 +64,7 @@ export async function createExpense(
       category: input.category ?? null,
       note: input.note ?? null,
       ...(input.spent_on !== undefined ? { spent_on: input.spent_on } : {}),
+      ...(input.status !== undefined ? { status: input.status } : {}),
     })
     .select("*")
     .maybeSingle();
@@ -82,6 +87,7 @@ export async function updateExpense(
   if (patch.spent_on !== undefined) update.spent_on = patch.spent_on;
   if (patch.bill_id !== undefined) update.bill_id = patch.bill_id;
   if (patch.note !== undefined) update.note = patch.note;
+  if (patch.status !== undefined) update.status = patch.status;
 
   const { data, error } = await supabase
     .from("expenses")

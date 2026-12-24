@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 
-import { QuickCreateFab } from "@/components/navigation/QuickCreateFab";
+import { ContextButton } from "@/components/navigation/ContextButton";
 import { PurchaseListSection } from "@/components/supplies/PurchaseListSection";
+import { SuppliesCreateModal, type SuppliesCreateMode } from "@/components/supplies/SuppliesCreateModal";
 import { SupplyItemFormModal } from "@/components/supplies/SupplyItemFormModal";
 import { SupplyRow } from "@/components/supplies/SupplyRow";
 import {
@@ -16,6 +17,7 @@ import {
 import { useConsumables } from "@/context/ConsumablesContext";
 import { usePurchases } from "@/context/PurchasesContext";
 import { goBackOr } from "@/lib/navigation";
+import type { PurchaseListPayload } from "@/lib/purchaseRules";
 import {
   countLowStock,
   sortConsumablesForSupplies,
@@ -57,13 +59,16 @@ export default function SuppliesScreen() {
     restockConsumable,
     consumeConsumable,
   } = useConsumables();
-  const { refresh: refreshPurchases } = usePurchases();
+  const { refresh: refreshPurchases, createList } = usePurchases();
 
   const [section, setSection] = useState<SuppliesSection>("inventory");
   const [itemFormVisible, setItemFormVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<ConsumableRow | null>(null);
+  /** v1.8.0: Context Button modal — one sheet with New Supply | Purchase List. */
+  const [createVisible, setCreateVisible] = useState(false);
+  const [createMode, setCreateMode] = useState<SuppliesCreateMode>("supply");
   /** v1.7.0: Quick Create → "For this screen" redirect (`?add=inventory|list|item`). */
-  const [autoAdd, setAutoAdd] = useState<"list" | "item" | null>(null);
+  const [autoAdd, setAutoAdd] = useState<"item" | null>(null);
   const params = useLocalSearchParams<{ add?: string; tab?: string; t?: string }>();
   const addParam = Array.isArray(params.add) ? params.add[0] : params.add;
   const tabParam = Array.isArray(params.tab) ? params.tab[0] : params.tab;
@@ -81,9 +86,10 @@ export default function SuppliesScreen() {
     void consumeConsumable(item).catch(() => undefined);
   };
 
-  const openAddItem = () => {
-    setEditingItem(null);
-    setItemFormVisible(true);
+  /** Context Button: opens the single create modal on the matching tab. */
+  const openCreate = (mode: SuppliesCreateMode) => {
+    setCreateMode(mode);
+    setCreateVisible(true);
   };
 
   const openEditItem = (item: ConsumableRow) => {
@@ -100,14 +106,29 @@ export default function SuppliesScreen() {
     router.setParams({ add: "", tab: "", t: "" });
     if (add === "inventory") {
       setSection("inventory");
-      openAddItem();
+      openCreate("supply");
       return;
     }
-    if (add === "list" || add === "item") {
+    if (add === "list") {
       setSection("purchase_list");
-      setAutoAdd(add);
+      openCreate("list");
+      return;
+    }
+    if (add === "item") {
+      setSection("purchase_list");
+      setAutoAdd("item");
     }
   }, [addParam, tabParam]);
+
+  const handleCreateSupply = async (payload: SupplyItemPayload) => {
+    await createConsumable(payload);
+    setSection("inventory");
+  };
+
+  const handleCreateList = async (payload: PurchaseListPayload) => {
+    await createList(payload);
+    setSection("purchase_list");
+  };
 
   const handleItemSubmit = async (payload: SupplyItemPayload, itemId: string | null) => {
     if (itemId) {
@@ -207,7 +228,19 @@ export default function SuppliesScreen() {
         )}
       </ScrollView>
 
-      <QuickCreateFab />
+      <ContextButton
+        accessibilityLabel="Add to Supplies"
+        accessibilityHint="Opens the New Supply or Purchase List form"
+        onPress={() => openCreate(section === "purchase_list" ? "list" : "supply")}
+      />
+
+      <SuppliesCreateModal
+        visible={createVisible}
+        initialMode={createMode}
+        onClose={() => setCreateVisible(false)}
+        onSupplySubmit={handleCreateSupply}
+        onListSubmit={handleCreateList}
+      />
 
       <SupplyItemFormModal
         visible={itemFormVisible}
