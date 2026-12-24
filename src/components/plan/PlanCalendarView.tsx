@@ -5,7 +5,9 @@ import { router, useLocalSearchParams } from "expo-router";
 
 import { CalendarAgenda } from "@/components/plan/CalendarAgenda";
 import { CalendarGrid } from "@/components/plan/CalendarGrid";
+import { EventFormModal } from "@/components/plan/EventFormModal";
 import { MonthYearJumpModal } from "@/components/plan/MonthYearJumpModal";
+import { TaskFormModal } from "@/components/tasks/TaskFormModal";
 import { InlineError } from "@/components/ui";
 import { useBudget } from "@/context/BudgetContext";
 import { useCalendarData } from "@/context/CalendarDataContext";
@@ -23,6 +25,7 @@ import {
   getMonthKeyFromIso,
   shiftMonthKey,
   type CalendarDayCell,
+  type CalendarEventItem,
   type CalendarReminderItem,
 } from "@/lib/calendarRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
@@ -30,12 +33,12 @@ import { hearthTokens } from "@/theme/tokens";
 import type { TaskRow } from "@/types/contracts";
 
 /**
- * Plan — Calendar View (#8, extended in v1.7.0): monthly grid honoring the
- * home_profile week start + a day agenda. Sources: tasks, calendar_events,
+ * Plan — Calendar View (#8, extended in v1.7.0 / v1.8.1): monthly grid honoring
+ * the home_profile week start + a day agenda. Sources: tasks, calendar_events,
  * budget_bills, plus vehicle renewals, lease dates, maintenance visits, ID
  * card expiry, and Work schedule dates. The month title opens a month/year
- * jump sheet; agenda reminder rows tap through to their screen and carry a
- * device reminder bell.
+ * jump sheet; agenda rows tap through to their screen, and tasks / events open
+ * the Edit Task / Edit Event modals when tapped.
  */
 export function PlanCalendarView() {
   const {
@@ -113,6 +116,9 @@ export function PlanCalendarView() {
   const [monthKey, setMonthKey] = useState(todayMonthKey);
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [jumpVisible, setJumpVisible] = useState(false);
+  /** v1.8.1: agenda rows open the Edit Task / Edit Event modals. */
+  const [editingTask, setEditingTask] = useState<TaskRow | null>(null);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
 
   /** v1.7.0: Global Search jumps here with `/plan?view=calendar&date=YYYY-MM-DD`. */
   const params = useLocalSearchParams<{ date?: string; t?: string }>();
@@ -226,21 +232,13 @@ export function PlanCalendarView() {
     }
   };
 
-  const getReminderState = (item: CalendarReminderItem): "on" | "off" | null => {
-    if (!reminders.supported) return null;
-    return reminders.isReminderOn(item.id) ? "on" : "off";
+  const handleEditEvent = (item: CalendarEventItem) => {
+    setEditingEventId(item.sourceId);
   };
 
-  const handleToggleReminder = (item: CalendarReminderItem) => {
-    void reminders
-      .toggleItemReminder({
-        key: item.id,
-        date: item.date,
-        title: item.title,
-        label: item.label,
-      })
-      .catch(() => undefined);
-  };
+  const editingEvent = editingEventId
+    ? (events.find((event) => event.id === editingEventId) ?? null)
+    : null;
 
   return (
     <ScrollView
@@ -353,9 +351,9 @@ export function PlanCalendarView() {
               tasksById={tasksById}
               pendingIds={pendingIds}
               onToggleTask={handleToggleTask}
+              onEditTask={(task) => setEditingTask(task)}
+              onEditEvent={handleEditEvent}
               onOpenReminder={handleOpenReminder}
-              getReminderState={getReminderState}
-              onToggleReminder={handleToggleReminder}
             />
           </View>
         </>
@@ -367,6 +365,10 @@ export function PlanCalendarView() {
         onClose={() => setJumpVisible(false)}
         onSelectMonthKey={goToMonth}
       />
+
+      <TaskFormModal task={editingTask} onClose={() => setEditingTask(null)} />
+
+      <EventFormModal event={editingEvent} onClose={() => setEditingEventId(null)} />
     </ScrollView>
   );
 }

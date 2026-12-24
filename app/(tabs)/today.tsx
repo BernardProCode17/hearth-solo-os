@@ -4,6 +4,7 @@ import { router, useFocusEffect } from "expo-router";
 
 import { ConfirmEmailBanner } from "@/components/auth/ConfirmEmailBanner";
 import { EnergyFilterBar } from "@/components/tasks/EnergyFilterBar";
+import { TaskFormModal } from "@/components/tasks/TaskFormModal";
 import { TaskRow } from "@/components/tasks/TaskRow";
 import { MoneySnapshotCard } from "@/components/today/MoneySnapshotCard";
 import { SuppliesPulseCard } from "@/components/today/SuppliesPulseCard";
@@ -92,6 +93,8 @@ export default function TodayScreen() {
 
   const [energyFilter, setEnergyFilter] = useState<EnergyFilter>("all");
   const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
+  /** v1.8.1: task being edited (tap a task row to open the Edit Task modal). */
+  const [editingTask, setEditingTask] = useState<TaskRowData | null>(null);
   const todayIso = getLocalTodayIso();
 
   // Refresh the 1-hour avatar signed URL when Today gains focus (e.g. back from Profile).
@@ -315,6 +318,7 @@ export default function TodayScreen() {
                 pending={pendingIds.includes(task.id)}
                 divider={index > 0}
                 onToggle={() => handleToggle(task)}
+                onPress={() => setEditingTask(task)}
               />
             ))}
           </GroupedCard>
@@ -357,6 +361,7 @@ export default function TodayScreen() {
                   pending={pendingIds.includes(task.id)}
                   divider={index > 0}
                   onToggle={() => handleToggle(task)}
+                  onPress={() => setEditingTask(task)}
                 />
               ))}
             </GroupedCard>
@@ -378,6 +383,8 @@ export default function TodayScreen() {
           />
         </View>
       </ScrollView>
+
+      <TaskFormModal task={editingTask} onClose={() => setEditingTask(null)} />
     </View>
   );
 }

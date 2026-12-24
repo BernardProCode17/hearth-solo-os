@@ -1,9 +1,11 @@
 import { supabase } from "@/lib/supabase";
+import { sanitizeItemReminders } from "@/lib/itemReminderRules";
 import { getCompletionTransition } from "@/lib/taskRules";
 import type {
   EnergyLevel,
   IsoDate,
   IsoTime,
+  ItemReminder,
   TaskRecurrence,
   TaskRow,
   TaskUpdate,
@@ -13,6 +15,7 @@ import type {
  * Tasks Engine data access: CRUD for `tasks` plus completion toggling that
  * writes `task_logs` and advances recurring due dates.
  * Every write is scoped by `user_id` and verifies the affected row.
+ * v1.8.1: `reminders` (ItemReminder[], migration 021) is sanitised on write.
  */
 
 export interface TaskCreateInput {
@@ -23,6 +26,7 @@ export interface TaskCreateInput {
   due_date?: IsoDate | null;
   due_time?: IsoTime | null;
   category?: string | null;
+  reminders?: ItemReminder[];
 }
 
 export type TaskUpdateInput = Partial<TaskCreateInput>;
@@ -63,6 +67,7 @@ export async function createTask(userId: string, input: TaskCreateInput): Promis
       completed: false,
       completed_at: null,
       category: input.category ?? null,
+      reminders: sanitizeItemReminders(input.reminders),
       is_seeded: false,
     })
     .select("*")
@@ -88,6 +93,7 @@ export async function updateTask(
   if (patch.due_date !== undefined) update.due_date = patch.due_date;
   if (patch.due_time !== undefined) update.due_time = patch.due_time;
   if (patch.category !== undefined) update.category = patch.category;
+  if (patch.reminders !== undefined) update.reminders = sanitizeItemReminders(patch.reminders);
 
   const { data, error } = await supabase
     .from("tasks")

@@ -31,19 +31,19 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "today",
         title: "Today",
         icon: "today-outline",
-        body: "Your day at a glance: a named greeting, Money Snapshot (Current Funds, Projected Leftover, Next Payday), Focus Today tasks you can tick off, Up Next items (bills, maintenance, expiries), and a Supplies Pulse for anything running low. Pull down to refresh.",
+        body: "Your day at a glance: a named greeting, Money Snapshot (Current Funds, Projected Leftover, Next Payday), Focus Today tasks you can tick off, Up Next items (bills, maintenance, expiries), and a Supplies Pulse for anything running low. Tap a task's text to edit it (title, priority, category, due date and time, notes, reminders) or delete it. Pull down to refresh.",
       },
       {
         key: "quick-create",
         title: "Quick Create (+)",
         icon: "add-circle-outline",
-        body: "The green + is the Context Button: it opens the form for the screen you are on directly, with no chooser in between. Screens with two creation types open one modal with a segmented toggle at the top - Supplies (New Supply | Purchase List), Lease & Condition Log (Add / Edit Lease | Log Condition), and Notes (New Note | New Notebook). Maintenance opens the New Request form, Vehicles Add Vehicle, Vault Add Document, ID Cards Add ID Card, and Contacts Add Contact. On the tabs, the center + opens a short form for Task, Event, Expense or Bill, Note, Supply or Document, or Purchase item, highlighting the best action for that screen, with Search everything at the top (tasks, events, bills, purchases, supplies, jobs, notes, contacts, documents, ID card labels) and For this screen quick actions.",
+        body: "The green + is the Context Button: it opens the form for the screen you are on directly, with no chooser in between. Screens with two creation types open one modal with a segmented toggle at the top - Supplies (New Supply | Purchase List), Lease & Condition Log (Add / Edit Lease | Log Condition), and Notes (New Note | New Notebook). Maintenance opens the New Request form, Vehicles Add Vehicle, Vault Add Document, ID Cards Add ID Card, and Contacts Add Contact. On the tabs, the center + opens a short form for Task, Event, Expense or Bill, Note, Supply or Document, or Purchase item, highlighting the best action for that screen, with Search everything at the top (tasks, events, bills, purchases, supplies, jobs, notes, contacts, documents, ID card labels) and For this screen quick actions. New Task and New Event forms include per-item reminders.",
       },
       {
         key: "plan",
         title: "Plan",
         icon: "calendar-outline",
-        body: "Two views behind one switcher. Tasks shows Today, Upcoming, and Recurring tasks with energy dots and due dates. Calendar shows a month grid plus an agenda for the selected day — tasks, events, bills, vehicle renewals, lease dates (start, end, notice deadline, insurance), maintenance visits, ID card expiries, and Work schedule dates. Tap the month title to jump to any month or year, and tap through an agenda row to its screen.",
+        body: "Two views behind one switcher. Tasks shows Today, Upcoming, and Recurring tasks with energy dots and due dates; tap a task's text to edit or delete it. Calendar shows a month grid plus an agenda for the selected day — tasks, events, bills, vehicle renewals, lease dates (start, end, notice deadline, insurance), maintenance visits, ID card expiries, and Work schedule dates. Tap the month title to jump to any month or year, tap a task or event in the agenda to edit it (with its reminders), and tap a home record row to open its screen.",
       },
       {
         key: "budget",
@@ -136,7 +136,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "settings",
         title: "Settings",
         icon: "settings-outline",
-        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), Date reminders (on/off plus 1 hour, 1 day, or 1 week before), Data & Safety (JSON, PDF, and CSV exports plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it.",
+        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), Data & Safety (JSON, PDF, and CSV exports plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it.",
       },
       {
         key: "profile",
@@ -177,13 +177,14 @@ export const DOCS_SECTIONS: DocsSection[] = [
       },
       {
         key: "date-reminders",
-        title: "Turn on reminders for key dates",
+        title: "Set reminders for a task or event",
         icon: "notifications-outline",
-        body: "Date reminders are local notifications for vehicle renewals, lease dates, maintenance visits, ID card expiries, and Work schedule dates. Choose which dates remind you with the bell in the Plan Calendar agenda, and set how early they fire in Settings.",
+        body: "Reminders live on each task and calendar event. Pick from the quick presets, add a custom offset (any number of minutes, hours, days, or weeks before the due date or start), or set an exact date and time — add as many as you like and remove any with its ×. There is no global reminder switch: each item controls its own reminders.",
         steps: [
-          "Open Settings and expand Date reminders, then turn Date reminders on and pick 1 hour, 1 day, or 1 week before.",
-          "Open Plan, switch to Calendar, tap a day, then tap the bell on a vehicle, lease, maintenance, ID card, or work row.",
-          "Reminders fire at 9:00 AM local time for all-day dates (one hour earlier for dates that day). Web shows the bells but does not schedule notifications.",
+          "Create or edit a task (Today or Plan, Tasks) or a calendar event (Plan, Calendar — tap the event) and scroll to Reminders.",
+          "Tap a preset such as 1 hour before, or type a custom offset (for example 45 minutes, 2 hours, 3 days, 2 weeks) and tap Add offset.",
+          "For a fixed moment, switch to Exact date & time, pick the date and time, then tap Add reminder. Remove one with the × on its row.",
+          "Save the item. The first reminder asks for notification permission; reminders reschedule or cancel automatically when the item is edited, completed, or deleted. They fire on the iOS and Android app.",
         ],
       },
       {

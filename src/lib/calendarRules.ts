@@ -1,4 +1,5 @@
 import { getIdCardTypeLabel } from "@/lib/idCardRules";
+import { countItemReminders } from "@/lib/itemReminderRules";
 import { parseScheduleEntries } from "@/lib/workRules";
 import type {
   BillRecurrence,
@@ -46,6 +47,8 @@ export interface CalendarEventSource {
   ends_at: IsoTimestamp | null;
   all_day: boolean;
   location: string | null;
+  /** Per-item reminders (v1.8.1) — only the count is surfaced to the agenda row. */
+  reminders?: unknown;
 }
 
 export interface CalendarBillSource {
@@ -131,6 +134,8 @@ export interface CalendarEventItem {
   location: string | null;
   startsAt: IsoTimestamp;
   endsAt: IsoTimestamp | null;
+  /** Number of valid per-item reminders on the event (v1.8.1). */
+  reminderCount: number;
 }
 
 export interface CalendarBillItem {
@@ -383,6 +388,7 @@ export function collectCalendarItems(
       location: event.location,
       startsAt: event.starts_at,
       endsAt: event.ends_at,
+      reminderCount: countItemReminders(event.reminders),
     });
   }
 

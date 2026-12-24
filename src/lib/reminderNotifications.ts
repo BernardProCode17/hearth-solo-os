@@ -2,22 +2,17 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
-import {
-  IS_EXPO_GO_ANDROID,
-  cancelScheduledDigest,
-  getDigestPermissionGranted,
-  requestDigestPermission,
-} from "@/lib/digestNotifications";
-import { REMINDER_DEFAULT_LEAD, isReminderLeadKey, type ReminderLeadKey } from "@/lib/reminderRules";
+import { IS_EXPO_GO_ANDROID, cancelScheduledDigest, getDigestPermissionGranted, requestDigestPermission } from "@/lib/digestNotifications";
 
 export { IS_EXPO_GO_ANDROID };
 
 /**
- * Device-local date reminder notifications (v1.7.0): AsyncStorage prefs +
- * scheduled-notification map (per user), permission helpers, and one-shot
- * scheduling through expo-notifications. Mirrors `digestNotifications.ts`:
- * web is a no-op and Android Expo Go skips native scheduling (preferences
- * still save). The notification handler is already installed by
+ * Device-local per-item date reminder notifications (v1.8.1): scheduled-
+ * notification map (per user), permission helpers, and one-shot scheduling
+ * through expo-notifications for the reminders stored on Tasks and Calendar
+ * events (`tasks.reminders` / `calendar_events.reminders`, migration 021).
+ * Mirrors `digestNotifications.ts`: web is a no-op and Android Expo Go skips
+ * native scheduling. The notification handler is already installed by
  * `digestNotifications` when scheduling is available.
  */
 
@@ -29,8 +24,9 @@ export const EXPO_GO_ANDROID_REMINDER_NOTICE =
 export const REMINDER_SCHEDULING_AVAILABLE =
   REMINDER_NOTIFICATIONS_SUPPORTED && !IS_EXPO_GO_ANDROID;
 
-const PREFS_PREFIX = "hearth:reminders:prefs:v1:";
 const MAP_PREFIX = "hearth:reminders:map:v1:";
+/** v1.7.0 global prefs (enabled / lead / itemKeys) — removed in v1.8.1. */
+const LEGACY_PREFS_PREFIX = "hearth:reminders:prefs:v1:";
 
 export class ReminderSchedulingUnavailableError extends Error {
   constructor(message: string = EXPO_GO_ANDROID_REMINDER_NOTICE) {
@@ -50,17 +46,8 @@ function toSchedulingUnavailableError(error: unknown): ReminderSchedulingUnavail
   return new ReminderSchedulingUnavailableError(
     IS_EXPO_GO_ANDROID
       ? EXPO_GO_ANDROID_REMINDER_NOTICE
-      : "Scheduled reminders aren't available in this build. Your preference is saved.",
+      : "Scheduled reminders aren't available in this build. Your reminders are saved.",
   );
-}
-
-export interface ReminderPrefs {
-  /** Master switch for date reminders. */
-  enabled: boolean;
-  /** How early reminders fire (off / 1h / 1d / 1w). */
-  lead: ReminderLeadKey;
-  /** Reminder keys the user turned on (bells in the Calendar agenda). */
-  itemKeys: string[];
 }
 
 export interface ScheduledReminderRecord {
@@ -77,42 +64,16 @@ export interface ReminderNotificationInput {
   date: Date;
 }
 
-const DEFAULT_PREFS: ReminderPrefs = {
-  enabled: false,
-  lead: REMINDER_DEFAULT_LEAD,
-  itemKeys: [],
-};
-
-/** Sanitize stored reminder prefs (unknown lead falls back to the default). */
-export function sanitizeReminderPrefs(value: unknown): ReminderPrefs {
-  if (!value || typeof value !== "object") return { ...DEFAULT_PREFS };
-  const raw = value as Partial<ReminderPrefs>;
-  const keys = Array.isArray(raw.itemKeys)
-    ? Array.from(
-        new Set(
-          raw.itemKeys.filter((key): key is string => typeof key === "string" && key.length > 0),
-        ),
-      )
-    : [];
-  return {
-    enabled: raw.enabled === true,
-    lead: isReminderLeadKey(raw.lead) ? raw.lead : REMINDER_DEFAULT_LEAD,
-    itemKeys: keys,
-  };
-}
-
-export async function readReminderPrefs(userId: string): Promise<ReminderPrefs> {
+/**
+ * Remove the v1.7.0 global reminder prefs key (`enabled` / `lead` / `itemKeys`)
+ * if it still exists from an older build. v1.8.1 reminders live on the items.
+ */
+export async function clearLegacyReminderPrefs(userId: string): Promise<void> {
   try {
-    const raw = await AsyncStorage.getItem(`${PREFS_PREFIX}${userId}`);
-    if (!raw) return { ...DEFAULT_PREFS };
-    return sanitizeReminderPrefs(JSON.parse(raw));
+    await AsyncStorage.removeItem(`${LEGACY_PREFS_PREFIX}${userId}`);
   } catch {
-    return { ...DEFAULT_PREFS };
+    // Best-effort cleanup only.
   }
-}
-
-export async function writeReminderPrefs(userId: string, prefs: ReminderPrefs): Promise<void> {
-  await AsyncStorage.setItem(`${PREFS_PREFIX}${userId}`, JSON.stringify(prefs));
 }
 
 export async function readReminderMap(userId: string): Promise<ReminderScheduleMap> {

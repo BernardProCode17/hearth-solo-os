@@ -10,117 +10,80 @@ import {
 } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { useIdCards } from "@/context/IdCardsContext";
+import { useCalendarData } from "@/context/CalendarDataContext";
 import { useOnboarding } from "@/context/OnboardingContext";
-import { useRenterCare } from "@/context/RenterCareContext";
-import { useVehicles } from "@/context/VehiclesContext";
-import { useWork } from "@/context/WorkContext";
+import { useTasks } from "@/context/TasksContext";
+import { buildItemReminderPlan, diffReminderPlan } from "@/lib/itemReminderRules";
 import {
   EXPO_GO_ANDROID_REMINDER_NOTICE,
   IS_EXPO_GO_ANDROID,
   REMINDER_NOTIFICATIONS_SUPPORTED,
   REMINDER_SCHEDULING_AVAILABLE,
   cancelReminderNotification,
+  clearLegacyReminderPrefs,
   getReminderErrorMessage,
   getReminderPermissionGranted,
   isReminderSchedulingUnavailableError,
   readReminderMap,
-  readReminderPrefs,
   requestReminderPermission,
   scheduleReminderNotification,
   writeReminderMap,
-  writeReminderPrefs,
   type ReminderScheduleMap,
 } from "@/lib/reminderNotifications";
-import {
-  REMINDER_DEFAULT_HOUR,
-  REMINDER_DEFAULT_LEAD,
-  buildReminderPlan,
-  collectReminderCandidates,
-  formatReminderNotification,
-  isReminderLeadKey,
-  type ReminderCandidate,
-  type ReminderLeadKey,
-  type ReminderPlanEntry,
-} from "@/lib/reminderRules";
-import type { IsoDate } from "@/types/contracts";
-
-/** Shape the Calendar agenda passes when the user taps a reminder bell. */
-export interface ReminderItemInput {
-  key: string;
-  date: IsoDate;
-  title: string;
-  label: string;
-}
 
 export interface RemindersContextValue {
+  /** True on iOS / Android (scheduling still needs a dev build on Expo Go Android). */
   supported: boolean;
-  /** False on Android Expo Go (native channel/scheduling is unavailable there). */
   schedulingAvailable: boolean;
-  /** Master switch for date reminders. */
-  enabled: boolean;
-  /** Global lead time (off / 1h / 1d / 1w). */
-  lead: ReminderLeadKey;
-  busy: boolean;
+  /** Number of device notifications currently scheduled for item reminders. */
+  scheduledCount: number;
+  nextReminderAt: Date | null;
+  /** True once the OS notification permission is granted. */
+  permissionGranted: boolean;
   error: string | null;
   infoNote: string | null;
   clearError: () => void;
-  /** Reminder keys with a per-date bell turned on. */
-  itemKeys: string[];
-  scheduledCount: number;
-  nextReminderAt: Date | null;
-  isReminderOn: (key: string) => boolean;
-  setEnabled: (enabled: boolean) => Promise<void>;
-  setLead: (lead: ReminderLeadKey) => Promise<void>;
-  toggleItemReminder: (item: ReminderItemInput) => Promise<void>;
+  /** Request OS notification permission (first reminder added, or retry). */
+  ensurePermission: () => Promise<boolean>;
+  /** Force a resync (e.g. after returning from device settings). */
   refreshReminders: () => void;
 }
 
 const RemindersContext = createContext<RemindersContextValue | undefined>(undefined);
 
 /**
- * Date reminders (v1.7.0): opt-in device-local notifications for vehicle
- * renewals, lease dates, maintenance visits, ID card expiry, and Work
- * schedule dates. Prefs + scheduled ids live in AsyncStorage per user;
- * web is a no-op and Android Expo Go keeps preferences without scheduling.
+ * Per-item date reminders (v1.8.1, migration 021): reminders live on each
+ * Task / Calendar event (`reminders` jsonb). This provider watches the tasks +
+ * events data and keeps device-local notifications in sync — creating,
+ * rescheduling, and cancelling them whenever an item (or its reminders) is
+ * created, edited, completed, or deleted. Web is a no-op and Android Expo Go
+ * keeps the reminders on the items without scheduling. OS notification
+ * permission is requested the first time a reminder needs scheduling (shared
+ * with the daily digest flow).
  */
 export function RemindersProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const { status: onboardingStatus } = useOnboarding();
-  const { vehicles, loading: vehiclesLoading } = useVehicles();
-  const { requests, leases, loading: renterLoading } = useRenterCare();
-  const { cards, loading: cardsLoading } = useIdCards();
-  const { jobs, loading: workLoading } = useWork();
+  const { tasks, loading: tasksLoading } = useTasks();
+  const { events, loading: calendarLoading } = useCalendarData();
 
   const supported = REMINDER_NOTIFICATIONS_SUPPORTED;
   const schedulingAvailable = REMINDER_SCHEDULING_AVAILABLE;
-  const [enabled, setEnabledState] = useState(false);
-  const [lead, setLeadState] = useState<ReminderLeadKey>(REMINDER_DEFAULT_LEAD);
-  const [itemKeys, setItemKeysState] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+
   const [error, setError] = useState<string | null>(null);
   const [runtimeInfoNote, setRuntimeInfoNote] = useState<string | null>(null);
   const [scheduledCount, setScheduledCount] = useState(0);
   const [nextReminderAt, setNextReminderAt] = useState<Date | null>(null);
+  const [permissionGranted, setPermissionGranted] = useState(false);
   const [syncToken, setSyncToken] = useState(0);
   const activeUserIdRef = useRef<string | null>(null);
   const generationRef = useRef(0);
+  const permissionAskedRef = useRef(false);
 
   const ready = onboardingStatus === "complete" && user !== null;
 
-  const candidates = useMemo<ReminderCandidate[]>(
-    () =>
-      collectReminderCandidates({
-        vehicles,
-        leases,
-        maintenance: requests,
-        idCards: cards,
-        jobs,
-      }),
-    [vehicles, leases, requests, cards, jobs],
-  );
-
-  // Load prefs on user change; cancel a previous user's scheduled reminders on switch/sign-out.
+  // On sign-in / user switch: cancel the previous user's scheduled reminders,
+  // clear the legacy v1.7.0 global prefs key, and read the OS permission state.
   useEffect(() => {
     let active = true;
     const nextUserId = user?.id ?? null;
@@ -142,22 +105,19 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
     setScheduledCount(0);
     setError(null);
     setRuntimeInfoNote(null);
+    permissionAskedRef.current = false;
 
     if (!nextUserId || !supported) {
-      setEnabledState(false);
-      setLeadState(REMINDER_DEFAULT_LEAD);
-      setItemKeysState([]);
+      setPermissionGranted(false);
       return () => {
         active = false;
       };
     }
 
-    void readReminderPrefs(nextUserId)
-      .then((prefs) => {
-        if (!active) return;
-        setEnabledState(prefs.enabled);
-        setLeadState(prefs.lead);
-        setItemKeysState(prefs.itemKeys);
+    void clearLegacyReminderPrefs(nextUserId).catch(() => undefined);
+    void getReminderPermissionGranted()
+      .then((granted) => {
+        if (active) setPermissionGranted(granted);
       })
       .catch(() => undefined);
 
@@ -166,20 +126,11 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
     };
   }, [user?.id, supported, schedulingAvailable]);
 
-  // Recompute + resync scheduled reminders whenever prefs or source data change.
+  // Recompute + resync scheduled notifications whenever tasks / events change
+  // (create, edit, complete, delete) or a reminder is added / removed.
   useEffect(() => {
-    if (
-      !ready ||
-      !user ||
-      !supported ||
-      !schedulingAvailable ||
-      vehiclesLoading ||
-      renterLoading ||
-      cardsLoading ||
-      workLoading
-    ) {
-      return;
-    }
+    if (!ready || !user || !supported || !schedulingAvailable) return;
+    if (tasksLoading || calendarLoading) return;
 
     let active = true;
     generationRef.current += 1;
@@ -190,68 +141,55 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
         const map = await readReminderMap(user.id);
         if (!active || generation !== generationRef.current) return;
 
-        const cancelAll = async () => {
-          for (const record of Object.values(map)) {
-            await cancelReminderNotification(record.notificationId);
-          }
-          await writeReminderMap(user.id, {});
-          if (active && generation === generationRef.current) {
-            setScheduledCount(0);
-            setNextReminderAt(null);
-          }
-        };
+        const plan = buildItemReminderPlan({ tasks, events }, new Date());
+        const { cancel, keep, schedule } = diffReminderPlan(plan, map);
 
-        let plan: ReminderPlanEntry[] = [];
-        if (enabled && lead !== "off" && itemKeys.length > 0) {
-          const granted = await getReminderPermissionGranted();
+        for (const record of cancel) {
+          await cancelReminderNotification(record.notificationId);
+        }
+
+        const nextMap: ReminderScheduleMap = { ...keep };
+
+        if (schedule.length > 0) {
+          let granted = await getReminderPermissionGranted();
           if (!active || generation !== generationRef.current) return;
+          if (!granted && !permissionAskedRef.current) {
+            // First reminder needs scheduling → ask the OS once (shared flow).
+            permissionAskedRef.current = true;
+            granted = await requestReminderPermission();
+            if (!active || generation !== generationRef.current) return;
+          }
+          setPermissionGranted(granted);
           if (!granted) {
-            await cancelAll();
-            if (active) {
-              setRuntimeInfoNote(null);
-              setError(
-                "Notifications are off for Hearth. Enable them in device settings to get reminders.",
-              );
-            }
-            return;
-          }
-          plan = buildReminderPlan(candidates, itemKeys, lead, new Date(), REMINDER_DEFAULT_HOUR);
-        }
-
-        const planByKey = new Map(plan.map((entry) => [entry.key, entry]));
-        const nextMap: ReminderScheduleMap = {};
-
-        for (const [key, record] of Object.entries(map)) {
-          const entry = planByKey.get(key);
-          if (!entry || entry.signature !== record.signature) {
-            await cancelReminderNotification(record.notificationId);
+            setError(
+              "Notifications are off for Hearth. Enable them in device settings to get reminders.",
+            );
           } else {
-            nextMap[key] = record;
+            for (const entry of schedule) {
+              if (!active || generation !== generationRef.current) return;
+              const notificationId = await scheduleReminderNotification({
+                title: entry.title,
+                body: entry.body,
+                date: entry.triggerAt,
+              });
+              nextMap[entry.key] = {
+                notificationId,
+                signature: entry.signature,
+                triggerAtIso: entry.triggerAt.toISOString(),
+              };
+            }
+            setError(null);
           }
-        }
-
-        for (const entry of plan) {
-          if (nextMap[entry.key]) continue;
-          if (!active || generation !== generationRef.current) return;
-          const notification = formatReminderNotification(entry);
-          const notificationId = await scheduleReminderNotification({
-            title: notification.title,
-            body: notification.body,
-            date: entry.triggerAt,
-          });
-          nextMap[entry.key] = {
-            notificationId,
-            signature: entry.signature,
-            triggerAtIso: entry.triggerAt.toISOString(),
-          };
+        } else {
+          setError(null);
         }
 
         await writeReminderMap(user.id, nextMap);
         if (!active || generation !== generationRef.current) return;
-        setScheduledCount(Object.keys(nextMap).length);
-        setNextReminderAt(plan[0]?.triggerAt ?? null);
+        const scheduled = Object.values(nextMap).length;
+        setScheduledCount(scheduled);
+        setNextReminderAt(scheduled > 0 ? (plan[0]?.triggerAt ?? null) : null);
         setRuntimeInfoNote(null);
-        setError(null);
       } catch (syncError) {
         if (!active || generation !== generationRef.current) return;
         if (isReminderSchedulingUnavailableError(syncError)) {
@@ -274,140 +212,44 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
     user,
     supported,
     schedulingAvailable,
-    enabled,
-    lead,
-    itemKeys,
-    candidates,
-    vehiclesLoading,
-    renterLoading,
-    cardsLoading,
-    workLoading,
+    tasks,
+    events,
+    tasksLoading,
+    calendarLoading,
     syncToken,
   ]);
 
-  const persistPrefs = useCallback(
-    async (userId: string, next: { enabled: boolean; lead: ReminderLeadKey; itemKeys: string[] }) => {
-      await writeReminderPrefs(userId, next);
-    },
-    [],
-  );
-
-  const setEnabled = useCallback(
-    async (next: boolean) => {
-      if (!supported) {
-        setError("Date reminders are available on the iOS and Android app.");
-        return;
+  const ensurePermission = useCallback(async (): Promise<boolean> => {
+    if (!supported || !schedulingAvailable) return false;
+    try {
+      const alreadyGranted = await getReminderPermissionGranted();
+      if (alreadyGranted) {
+        setPermissionGranted(true);
+        return true;
       }
-      if (!user) {
-        setError("Sign in to change reminder settings.");
-        return;
+      permissionAskedRef.current = true;
+      const granted = await requestReminderPermission();
+      setPermissionGranted(granted);
+      if (!granted) {
+        setError(
+          "Notifications are off for Hearth. Enable them in device settings to get reminders.",
+        );
       }
-      setBusy(true);
-      setError(null);
-      setRuntimeInfoNote(null);
-      try {
-        if (!next) {
-          if (schedulingAvailable) {
-            const map = await readReminderMap(user.id);
-            for (const record of Object.values(map)) {
-              await cancelReminderNotification(record.notificationId);
-            }
-            await writeReminderMap(user.id, {});
-          }
-          await persistPrefs(user.id, { enabled: false, lead, itemKeys });
-          setEnabledState(false);
-          setScheduledCount(0);
-          setNextReminderAt(null);
-          return;
-        }
-        if (!schedulingAvailable) {
-          // Android Expo Go: save the preference without touching native APIs.
-          await persistPrefs(user.id, { enabled: true, lead, itemKeys });
-          setEnabledState(true);
-          return;
-        }
-        const granted = await requestReminderPermission();
-        if (!granted) {
-          setError(
-            "Notifications are off for Hearth. Enable them in device settings to get reminders.",
-          );
-          return;
-        }
-        await persistPrefs(user.id, { enabled: true, lead, itemKeys });
-        setEnabledState(true);
-        setSyncToken((token) => token + 1);
-      } catch (toggleError) {
-        setError(getReminderErrorMessage(toggleError));
-      } finally {
-        setBusy(false);
-      }
-    },
-    [supported, schedulingAvailable, user, lead, itemKeys, persistPrefs],
-  );
-
-  const setLead = useCallback(
-    async (nextLead: ReminderLeadKey) => {
-      if (!isReminderLeadKey(nextLead)) return;
-      setLeadState(nextLead);
-      setError(null);
-      if (!user) return;
-      try {
-        await persistPrefs(user.id, { enabled, lead: nextLead, itemKeys });
-        setSyncToken((token) => token + 1);
-      } catch {
-        // Keep the in-memory lead even if AsyncStorage fails.
-      }
-    },
-    [user, enabled, itemKeys, persistPrefs],
-  );
-
-  const toggleItemReminder = useCallback(
-    async (item: ReminderItemInput) => {
-      if (!supported) {
-        setError("Date reminders are available on the iOS and Android app.");
-        return;
-      }
-      if (!user) {
-        setError("Sign in to change reminder settings.");
-        return;
-      }
-      setError(null);
-      const turningOn = !itemKeys.includes(item.key);
-      let nextEnabled = enabled;
-      if (turningOn && !enabled) {
-        if (schedulingAvailable) {
-          const alreadyGranted = await getReminderPermissionGranted();
-          const granted = alreadyGranted || (await requestReminderPermission());
-          if (!granted) {
-            setError(
-              "Notifications are off for Hearth. Enable them in device settings to get reminders.",
-            );
-            return;
-          }
-        }
-        nextEnabled = true;
-        setEnabledState(true);
-      }
-      const nextKeys = turningOn
-        ? [...itemKeys, item.key]
-        : itemKeys.filter((key) => key !== item.key);
-      setItemKeysState(nextKeys);
-      try {
-        await persistPrefs(user.id, { enabled: nextEnabled, lead, itemKeys: nextKeys });
-        setSyncToken((token) => token + 1);
-      } catch {
-        // Keep the in-memory selection even if AsyncStorage fails.
-      }
-    },
-    [supported, schedulingAvailable, user, enabled, lead, itemKeys, persistPrefs],
-  );
+      return granted;
+    } catch (permissionError) {
+      setError(getReminderErrorMessage(permissionError));
+      return false;
+    }
+  }, [supported, schedulingAvailable]);
 
   const clearError = useCallback(() => setError(null), []);
-  const refreshReminders = useCallback(() => setSyncToken((token) => token + 1), []);
-  const isReminderOn = useCallback((key: string) => itemKeys.includes(key), [itemKeys]);
+  const refreshReminders = useCallback(() => {
+    permissionAskedRef.current = false;
+    setSyncToken((token) => token + 1);
+  }, []);
 
   const infoNote = !supported
-    ? "Date reminders are delivered on the iOS and Android app."
+    ? "Reminders fire on the iOS and Android app. Your reminders stay saved with each item."
     : IS_EXPO_GO_ANDROID
       ? EXPO_GO_ANDROID_REMINDER_NOTICE
       : runtimeInfoNote;
@@ -416,37 +258,25 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
     () => ({
       supported,
       schedulingAvailable,
-      enabled,
-      lead,
-      busy,
+      scheduledCount,
+      nextReminderAt,
+      permissionGranted,
       error,
       infoNote,
       clearError,
-      itemKeys,
-      scheduledCount,
-      nextReminderAt,
-      isReminderOn,
-      setEnabled,
-      setLead,
-      toggleItemReminder,
+      ensurePermission,
       refreshReminders,
     }),
     [
       supported,
       schedulingAvailable,
-      enabled,
-      lead,
-      busy,
+      scheduledCount,
+      nextReminderAt,
+      permissionGranted,
       error,
       infoNote,
       clearError,
-      itemKeys,
-      scheduledCount,
-      nextReminderAt,
-      isReminderOn,
-      setEnabled,
-      setLead,
-      toggleItemReminder,
+      ensurePermission,
       refreshReminders,
     ],
   );
@@ -461,4 +291,3 @@ export function useReminders(): RemindersContextValue {
   }
   return context;
 }
-

@@ -12,7 +12,6 @@ import {
 import { SettingsDataSafetyCard } from "@/components/settings/SettingsDataSafetyCard";
 import { SettingsDevSeedCard } from "@/components/settings/SettingsDevSeedCard";
 import { SettingsHomeSetupCard } from "@/components/settings/SettingsHomeSetupCard";
-import { SettingsNotificationsCard } from "@/components/settings/SettingsNotificationsCard";
 import { SettingsPreferencesCard } from "@/components/settings/SettingsPreferencesCard";
 import { AccordionCard, Card, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
@@ -116,8 +115,6 @@ export default function SettingsScreen() {
           signedIn={signedIn}
           onUpdate={updateHomeProfile}
         />
-
-        <SettingsNotificationsCard />
 
         <SettingsDataSafetyCard profileEmail={profile?.email ?? user?.email ?? null} />
 

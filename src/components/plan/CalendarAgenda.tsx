@@ -22,12 +22,12 @@ export type CalendarAgendaProps = {
   tasksById: Map<string, TaskRowData>;
   pendingIds: string[];
   onToggleTask: (task: TaskRowData) => void;
+  /** v1.8.1: tap a task row to open the Edit Task modal. */
+  onEditTask?: (task: TaskRowData) => void;
+  /** v1.8.1: tap an event row to open the Edit Event modal. */
+  onEditEvent?: (item: CalendarEventItem) => void;
   /** v1.7.0: open the screen that owns a home/work reminder item. */
   onOpenReminder?: (item: CalendarReminderItem) => void;
-  /** v1.7.0: reminder bell state for a reminder item (null = no bell). */
-  getReminderState?: (item: CalendarReminderItem) => "on" | "off" | null;
-  /** v1.7.0: toggle the device reminder for a reminder item. */
-  onToggleReminder?: (item: CalendarReminderItem) => void;
 };
 
 const BILL_RECURRENCE_LABELS: Record<BillRecurrence, string> = {
@@ -57,11 +57,13 @@ const REMINDER_SOURCE_LABELS: Record<CalendarReminderItem["type"], string> = {
 };
 
 /**
- * Selected-day agenda (v1.5 UI 2, extended in v1.7.0): one grouped hairline
- * card with flat rows — tasks (shared TaskRow with checkbox + energy dot),
- * events, bills, and home/work reminders (vehicle, lease, maintenance, ID
- * expiry, work shifts) that tap through to their screen and carry a reminder
- * bell.
+ * Selected-day agenda (v1.5 UI 2, extended in v1.7.0 / v1.8.1): one grouped
+ * hairline card with flat rows — tasks (shared TaskRow with checkbox + energy
+ * dot; tap the row to edit), events (tap to edit, bell when the event has
+ * per-item reminders), bills, and home/work record rows (vehicle, lease,
+ * maintenance, ID expiry, work shifts) that tap through to their screen.
+ * v1.8.1: per-record reminder bells were removed — reminders now live on
+ * Tasks and Calendar events.
  */
 export function CalendarAgenda({
   selectedDate,
@@ -70,9 +72,9 @@ export function CalendarAgenda({
   tasksById,
   pendingIds,
   onToggleTask,
+  onEditTask,
+  onEditEvent,
   onOpenReminder,
-  getReminderState,
-  onToggleReminder,
 }: CalendarAgendaProps) {
   const isToday = selectedDate === todayIso;
 
@@ -112,11 +114,19 @@ export function CalendarAgenda({
                   pending={pendingIds.includes(task.id)}
                   divider={divider}
                   onToggle={() => onToggleTask(task)}
+                  onPress={onEditTask ? () => onEditTask(task) : undefined}
                 />
               );
             }
             if (item.type === "event") {
-              return <CalendarEventRow key={item.id} item={item} divider={divider} />;
+              return (
+                <CalendarEventRow
+                  key={item.id}
+                  item={item}
+                  divider={divider}
+                  onPress={onEditEvent ? () => onEditEvent(item) : undefined}
+                />
+              );
             }
             if (item.type === "bill") {
               return <CalendarBillRow key={item.id} item={item} divider={divider} />;
@@ -126,9 +136,7 @@ export function CalendarAgenda({
                 key={item.id}
                 item={item}
                 divider={divider}
-                reminderState={getReminderState ? getReminderState(item) : null}
                 onOpen={onOpenReminder ? () => onOpenReminder(item) : undefined}
-                onToggleReminder={onToggleReminder ? () => onToggleReminder(item) : undefined}
               />
             );
           })}
@@ -141,15 +149,11 @@ export function CalendarAgenda({
 function CalendarReminderRow({
   item,
   divider,
-  reminderState,
   onOpen,
-  onToggleReminder,
 }: {
   item: CalendarReminderItem;
   divider: boolean;
-  reminderState: "on" | "off" | null;
   onOpen?: () => void;
-  onToggleReminder?: () => void;
 }) {
   const meta = REMINDER_META[item.type];
   const detailParts = [
@@ -183,56 +187,62 @@ function CalendarReminderRow({
           </Text>
         </View>
       </Pressable>
-      {reminderState !== null && onToggleReminder ? (
-        <Pressable
-          onPress={onToggleReminder}
-          accessibilityRole="button"
-          accessibilityLabel={
-            reminderState === "on"
-              ? `Turn off reminder for ${item.title} ${item.label}`
-              : `Remind me about ${item.title} ${item.label}`
-          }
-          accessibilityState={{ selected: reminderState === "on" }}
-          hitSlop={8}
-          className={cn(
-            "h-8 w-8 items-center justify-center rounded-full border active:opacity-80",
-            reminderState === "on"
-              ? "border-primary bg-primary-soft"
-              : "border-border bg-surface",
-          )}
-        >
-          <Ionicons
-            name={reminderState === "on" ? "notifications" : "notifications-outline"}
-            size={16}
-            color={
-              reminderState === "on"
-                ? hearthTokens.colors.primary
-                : hearthTokens.colors.textSecondary
-            }
-          />
-        </Pressable>
-      ) : null}
     </View>
   );
 }
 
-function CalendarEventRow({ item, divider }: { item: CalendarEventItem; divider: boolean }) {
+function CalendarEventRow({
+  item,
+  divider,
+  onPress,
+}: {
+  item: CalendarEventItem;
+  divider: boolean;
+  onPress?: () => void;
+}) {
   const timeLabel = item.all_day ? "All day" : (item.timeLabel ?? "Scheduled");
-  const meta = ["Event", timeLabel, item.location].filter((part) => Boolean(part)).join(" · ");
+  const reminderMeta =
+    item.reminderCount > 0
+      ? `${item.reminderCount} reminder${item.reminderCount === 1 ? "" : "s"}`
+      : null;
+  const meta = ["Event", timeLabel, item.location, reminderMeta]
+    .filter((part) => Boolean(part))
+    .join(" · ");
 
   return (
     <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
-      <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-success-soft">
-        <Ionicons name="calendar-outline" size={15} color={hearthTokens.colors.success} />
-      </View>
-      <View className="flex-1">
-        <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
-          {item.title}
-        </Text>
-        <Text className="mt-0.5 font-inter-regular text-[11px] text-text-secondary" numberOfLines={1}>
-          {meta}
-        </Text>
-      </View>
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Edit event ${item.title}`}
+        className="flex-1 flex-row items-center active:opacity-70"
+      >
+        <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-success-soft">
+          <Ionicons name="calendar-outline" size={15} color={hearthTokens.colors.success} />
+        </View>
+        <View className="flex-1">
+          <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
+            {item.title}
+          </Text>
+          <View className="mt-0.5 flex-row items-center">
+            {item.reminderCount > 0 ? (
+              <Ionicons
+                name="notifications-outline"
+                size={11}
+                color={hearthTokens.colors.primary}
+                style={{ marginRight: 4 }}
+              />
+            ) : null}
+            <Text
+              className="font-inter-regular text-[11px] text-text-secondary"
+              numberOfLines={1}
+            >
+              {meta}
+            </Text>
+          </View>
+        </View>
+      </Pressable>
     </View>
   );
 }

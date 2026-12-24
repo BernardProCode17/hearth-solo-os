@@ -14,6 +14,30 @@
 
 export type EnergyLevel = "low" | "medium" | "high";
 export type TaskRecurrence = "none" | "daily" | "weekly" | "monthly";
+
+/**
+ * Per-item date reminders (v1.8.1, migration 021): stored as a jsonb array on
+ * `tasks.reminders` and `calendar_events.reminders`.
+ * - `relative`: fire `amount` + `unit` BEFORE the item's due date/time (tasks)
+ *   or start (events).
+ * - `absolute`: fire at an exact local date + time (`at` is an ISO instant).
+ */
+export type ReminderOffsetUnit = "minutes" | "hours" | "days" | "weeks";
+
+export interface RelativeItemReminder {
+  id: string;
+  kind: "relative";
+  amount: number;
+  unit: ReminderOffsetUnit;
+}
+
+export interface AbsoluteItemReminder {
+  id: string;
+  kind: "absolute";
+  at: IsoTimestamp;
+}
+
+export type ItemReminder = RelativeItemReminder | AbsoluteItemReminder;
 export type BillRecurrence = "one_time" | "weekly" | "monthly" | "yearly";
 export type HomeType = "apartment" | "condo" | "house" | "townhouse" | "other";
 export type LaundrySetup = "in_unit" | "in_building" | "shared_laundromat" | "none";
@@ -150,6 +174,8 @@ export interface TaskFields {
   completed_at: IsoTimestamp | null;
   category: string | null;
   is_seeded: boolean;
+  /** Per-item date reminders (v1.8.1, migration 021). */
+  reminders: ItemReminder[];
 }
 export interface TaskRow extends BaseRow, TaskFields {}
 export type TaskInsert = BaseInsert & Partial<Omit<TaskFields, "title">> & { title: string };
@@ -181,6 +207,8 @@ export interface CalendarEventFields {
   ends_at: IsoTimestamp | null;
   all_day: boolean;
   location: string | null;
+  /** Per-item date reminders (v1.8.1, migration 021). */
+  reminders: ItemReminder[];
 }
 export interface CalendarEventRow extends BaseRow, CalendarEventFields {}
 export type CalendarEventInsert = BaseInsert &

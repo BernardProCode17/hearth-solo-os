@@ -1,9 +1,16 @@
 import { supabase } from "@/lib/supabase";
-import type { CalendarEventRow, CalendarEventUpdate, IsoTimestamp } from "@/types/contracts";
+import { sanitizeItemReminders } from "@/lib/itemReminderRules";
+import type {
+  CalendarEventRow,
+  CalendarEventUpdate,
+  IsoTimestamp,
+  ItemReminder,
+} from "@/types/contracts";
 
 /**
  * Calendar events data access (non-task events). Every write is scoped by
  * `user_id` and verifies the affected row; UI CRUD arrives with Quick Create [C7].
+ * v1.8.1: `reminders` (ItemReminder[], migration 021) is sanitised on write.
  */
 
 export interface CalendarEventCreateInput {
@@ -13,6 +20,7 @@ export interface CalendarEventCreateInput {
   ends_at?: IsoTimestamp | null;
   all_day?: boolean;
   location?: string | null;
+  reminders?: ItemReminder[];
 }
 
 export type CalendarEventUpdateInput = Partial<CalendarEventCreateInput>;
@@ -69,6 +77,7 @@ export async function createCalendarEvent(
       ends_at: input.ends_at ?? null,
       all_day: input.all_day ?? false,
       location: input.location ?? null,
+      reminders: sanitizeItemReminders(input.reminders),
     })
     .select("*")
     .maybeSingle();
@@ -94,6 +103,7 @@ export async function updateCalendarEvent(
   if (patch.ends_at !== undefined) update.ends_at = patch.ends_at;
   if (patch.all_day !== undefined) update.all_day = patch.all_day;
   if (patch.location !== undefined) update.location = patch.location;
+  if (patch.reminders !== undefined) update.reminders = sanitizeItemReminders(patch.reminders);
 
   if (patch.starts_at !== undefined && patch.ends_at) {
     assertRange(patch.starts_at, patch.ends_at);

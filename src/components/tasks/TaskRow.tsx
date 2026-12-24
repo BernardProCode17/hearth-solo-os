@@ -3,6 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { StatusDot, type StatusDotTone } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { countItemReminders } from "@/lib/itemReminderRules";
 import { getDueDateLabel, getRecurrenceLabel, isTaskOverdue } from "@/lib/taskRules";
 import { hearthTokens } from "@/theme/tokens";
 import type { EnergyLevel, IsoDate, TaskRow as TaskRowData } from "@/types/contracts";
@@ -14,6 +15,8 @@ export type TaskRowProps = {
   /** Draw the hairline top divider (false for the first row in a GroupedCard). */
   divider: boolean;
   onToggle: () => void;
+  /** v1.8.1: tap the row body to open the Edit Task modal. */
+  onPress?: () => void;
 };
 
 const ENERGY_TONE: Record<EnergyLevel, StatusDotTone> = {
@@ -34,8 +37,9 @@ const ENERGY_LABEL: Record<EnergyLevel, string> = {
  * badges. Lives inside a `GroupedCard` with hairline dividers. Used by Today
  * (Focus today), Plan (Tasks) and the Plan calendar agenda.
  */
-export function TaskRow({ task, todayIso, pending, divider, onToggle }: TaskRowProps) {
+export function TaskRow({ task, todayIso, pending, divider, onToggle, onPress }: TaskRowProps) {
   const overdue = isTaskOverdue(task, todayIso);
+  const reminderCount = countItemReminders(task.reminders);
   const dueLabel = getDueDateLabel(task.due_date, todayIso);
   const recurrenceLabel = getRecurrenceLabel(task.recurrence);
   const metaParts = [dueLabel, recurrenceLabel, task.category].filter((part): part is string =>
@@ -79,7 +83,13 @@ export function TaskRow({ task, todayIso, pending, divider, onToggle }: TaskRowP
         </View>
       </Pressable>
 
-      <View className="flex-1">
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Edit task ${task.title}`}
+        className="flex-1 active:opacity-70"
+      >
         <Text
           className={cn(
             "font-inter-medium text-sm",
@@ -106,13 +116,21 @@ export function TaskRow({ task, todayIso, pending, divider, onToggle }: TaskRowP
               · {metaParts.join(" · ")}
             </Text>
           ) : null}
+          {reminderCount > 0 ? (
+            <Ionicons
+              name="notifications-outline"
+              size={11}
+              color={hearthTokens.colors.primary}
+              style={{ marginLeft: 6 }}
+            />
+          ) : null}
         </View>
         {task.notes ? (
           <Text className="mt-1 font-inter-regular text-xs text-text-secondary" numberOfLines={1}>
             {task.notes}
           </Text>
         ) : null}
-      </View>
+      </Pressable>
     </View>
   );
 }

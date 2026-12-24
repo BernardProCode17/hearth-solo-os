@@ -10,6 +10,7 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 
 import { EnergyFilterSheet } from "@/components/plan/EnergyFilterSheet";
+import { TaskFormModal } from "@/components/tasks/TaskFormModal";
 import { TaskRow } from "@/components/tasks/TaskRow";
 import { EmptyState, GroupedCard, InlineError, StatusDot } from "@/components/ui";
 import { useTasks } from "@/context/TasksContext";
@@ -53,6 +54,8 @@ export function PlanTasksView() {
   const [segment, setSegment] = useState<PlanSegment>("today");
   const [energyFilter, setEnergyFilter] = useState<EnergyFilter>("all");
   const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  /** v1.8.1: task being edited (tap a task row to open the Edit Task modal). */
+  const [editingTask, setEditingTask] = useState<TaskRowData | null>(null);
 
   const todayIso = getLocalTodayIso();
   const todayGroups = selectTodayTasks(tasks, todayIso, energyFilter);
@@ -83,6 +86,7 @@ export function PlanTasksView() {
           pending={pendingIds.includes(task.id)}
           divider={index > 0}
           onToggle={() => handleToggle(task)}
+          onPress={() => setEditingTask(task)}
         />
       ))}
     </GroupedCard>
@@ -270,6 +274,8 @@ export function PlanTasksView() {
         onChange={setEnergyFilter}
         onClose={() => setFilterSheetOpen(false)}
       />
+
+      <TaskFormModal task={editingTask} onClose={() => setEditingTask(null)} />
     </ScrollView>
   );
 }

@@ -1,105 +1,11 @@
-import { useState } from "react";
+import type { QuickFormProps } from "@/components/quick-create/FormControls";
+import { TaskFormBody } from "@/components/tasks/TaskFormModal";
 
-import {
-  QuickChoiceRow,
-  QuickSaveButton,
-  QuickTextField,
-  type QuickFormProps,
-} from "@/components/quick-create/FormControls";
-import { CalendarDateField, InlineError } from "@/components/ui";
-import { useOnboarding } from "@/context/OnboardingContext";
-import { useTasks } from "@/context/TasksContext";
-import { validateTaskDraft } from "@/lib/quickCreateRules";
-import type { EnergyLevel, TaskRecurrence } from "@/types/contracts";
-
-const ENERGY_OPTIONS: { value: EnergyLevel; label: string }[] = [
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" },
-];
-
-const RECURRENCE_OPTIONS: { value: TaskRecurrence; label: string }[] = [
-  { value: "none", label: "None" },
-  { value: "daily", label: "Daily" },
-  { value: "weekly", label: "Weekly" },
-  { value: "monthly", label: "Monthly" },
-];
-
+/**
+ * Quick Create → New Task (v1.8.1): renders the shared Task form body (title,
+ * priority, category, due date + time, recurrence, notes, per-item reminders)
+ * so creating here matches the Edit Task modal.
+ */
 export function TaskQuickForm({ onSaved }: QuickFormProps) {
-  const { createTask } = useTasks();
-  const { profile } = useOnboarding();
-
-  const [title, setTitle] = useState("");
-  const [energy, setEnergy] = useState<EnergyLevel>(profile?.default_energy ?? "medium");
-  const [recurrence, setRecurrence] = useState<TaskRecurrence>("none");
-  const [dueDate, setDueDate] = useState("");
-  const [notes, setNotes] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const handleSave = async () => {
-    if (saving) return;
-
-    const result = validateTaskDraft({
-      title,
-      notes,
-      energyLevel: energy,
-      recurrence,
-      dueDate,
-    });
-    if (!result.ok) {
-      setFormError(result.error);
-      return;
-    }
-
-    setFormError(null);
-    setSaving(true);
-    try {
-      await createTask(result.payload);
-      onSaved();
-    } catch (error) {
-      setFormError(error instanceof Error ? error.message : "Could not save the task.");
-      setSaving(false);
-    }
-  };
-
-  return (
-    <>
-      {formError ? <InlineError message={formError} className="mt-3" /> : null}
-
-      <QuickTextField
-        label="Title"
-        value={title}
-        onChangeText={setTitle}
-        placeholder="e.g. Clean the fridge"
-        required
-      />
-
-      <QuickChoiceRow label="Energy level" options={ENERGY_OPTIONS} value={energy} onChange={setEnergy} />
-
-      <CalendarDateField
-        label="Due date (optional)"
-        value={dueDate}
-        onChange={setDueDate}
-        placeholder="Pick a due date"
-      />
-
-      <QuickChoiceRow
-        label="Recurrence"
-        options={RECURRENCE_OPTIONS}
-        value={recurrence}
-        onChange={setRecurrence}
-      />
-
-      <QuickTextField
-        label="Notes"
-        value={notes}
-        onChangeText={setNotes}
-        placeholder="Optional details"
-        multiline
-      />
-
-      <QuickSaveButton label="Save task" saving={saving} onPress={handleSave} />
-    </>
-  );
+  return <TaskFormBody task={null} onDone={onSaved} />;
 }
