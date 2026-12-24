@@ -25,7 +25,7 @@ export function ExInView() {
   const { user } = useAuth();
   const { expenses, monthlyIncome, setMonthlyIncome } = useBudget();
   const { profile } = useSafety();
-  const { jobs, shifts } = useWork();
+  const { jobs, shifts, incomeEntries } = useWork();
   const taxSettings = getTaxSettingsFromProfile(profile);
 
   const [editingIncome, setEditingIncome] = useState(false);
@@ -40,6 +40,7 @@ export function ExInView() {
     taxSettings,
     jobs,
     shifts,
+    incomeEntries,
   });
 
   const startEditingIncome = () => {
@@ -82,6 +83,18 @@ export function ExInView() {
   const workDetail = summary.workTrackerAvailable
     ? `Gross ${formatCAD(summary.thisMonthGrossIncome)} · Deductions & taxes ${formatCAD(summary.thisMonthDeductionsAndTaxes)} · ${formatHours(summary.thisMonthHours)} across ${summary.activeJobCount} active ${summary.activeJobCount === 1 ? "job" : "jobs"}.`
     : "Add a job in Work to estimate your income from logged shifts.";
+  const otherIncomeDetail =
+    summary.thisMonthOtherIncome > 0
+      ? `Includes ${formatCAD(summary.thisMonthOtherIncome)} other income this month.`
+      : null;
+  const lastMonthSourceLabel =
+    summary.lastMonthIncomeSource === "work"
+      ? "Work gross"
+      : summary.lastMonthIncomeSource === "other"
+        ? "Other income"
+        : summary.lastMonthOtherIncome > 0
+          ? "Income setting + other"
+          : "Income setting";
 
   const deltaChipClassName =
     summary.expensesDelta > 0
@@ -122,7 +135,7 @@ export function ExInView() {
               className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
               numberOfLines={1}
             >
-              {summary.lastMonthIncomeSource === "work" ? "Work gross" : "Income setting"}
+              {lastMonthSourceLabel}
             </Text>
           </View>
           <View className="flex-1 border-l border-border pl-3">
@@ -145,6 +158,11 @@ export function ExInView() {
         <Text className="mt-3 font-inter-regular text-[11px] text-text-secondary">
           {workDetail}
         </Text>
+        {otherIncomeDetail ? (
+          <Text className="mt-1 font-inter-regular text-[11px] text-text-secondary">
+            {otherIncomeDetail}
+          </Text>
+        ) : null}
 
         <Pressable
           onPress={() =>

@@ -15,19 +15,27 @@ import {
   QuickTextField,
   QuickToggleRow,
 } from "@/components/quick-create/FormControls";
+import { DropdownField } from "@/components/settings/DropdownField";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { InlineError } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import {
   CONTACT_RELATIONSHIP_OPTIONS,
+  MAX_CONTACT_SOCIAL_LINKS,
+  SOCIAL_PLATFORM_OPTIONS,
   buildContactDraft,
+  createSocialLink,
   validateContactDraft,
   type ContactDraftInput,
   type ContactPayload,
 } from "@/lib/contactRules";
+import { COUNTRY_OPTIONS } from "@/lib/regionalTypes";
 import { hearthTokens } from "@/theme/tokens";
 import type { ContactRow } from "@/types/contracts";
+
+/** Country dropdown: blank = not set, then the shared regional country list. */
+const CONTACT_COUNTRY_OPTIONS = [{ value: "", label: "Not set" }, ...COUNTRY_OPTIONS];
 
 export type ContactFormModalProps = {
   visible: boolean;
@@ -68,6 +76,32 @@ export function ContactFormModal({
 
   const update = <K extends keyof ContactDraftInput>(key: K, value: ContactDraftInput[K]) => {
     setDraft((current) => ({ ...current, [key]: value }));
+    setError(null);
+  };
+
+  const updateSocialLink = (id: string, patch: { platform?: string; value?: string }) => {
+    setDraft((current) => ({
+      ...current,
+      socialLinks: current.socialLinks.map((link) =>
+        link.id === id ? { ...link, ...patch } : link,
+      ),
+    }));
+    setError(null);
+  };
+
+  const addSocialLink = () => {
+    setDraft((current) => {
+      if (current.socialLinks.length >= MAX_CONTACT_SOCIAL_LINKS) return current;
+      return { ...current, socialLinks: [...current.socialLinks, createSocialLink()] };
+    });
+    setError(null);
+  };
+
+  const removeSocialLink = (id: string) => {
+    setDraft((current) => ({
+      ...current,
+      socialLinks: current.socialLinks.filter((link) => link.id !== id),
+    }));
     setError(null);
   };
 
@@ -193,23 +227,120 @@ export function ContactFormModal({
               editable={!busy}
             />
 
+            <Text className="mt-4 font-inter-medium text-sm text-text-secondary">
+              Address (optional)
+            </Text>
             <QuickTextField
-              label="Address (optional)"
+              label="Street address"
               value={draft.address}
               onChangeText={(value) => update("address", value)}
-              placeholder="Street, city"
-              multiline
+              placeholder="e.g. 123 Main St"
               editable={!busy}
             />
-
             <QuickTextField
-              label="Social handles (optional)"
-              value={draft.socialHandles}
-              onChangeText={(value) => update("socialHandles", value)}
-              placeholder="e.g. @jordan on Instagram"
-              autoCapitalize="none"
+              label="Unit"
+              value={draft.addressUnit}
+              onChangeText={(value) => update("addressUnit", value)}
+              placeholder="e.g. Apt 5"
               editable={!busy}
             />
+            <QuickTextField
+              label="City"
+              value={draft.city}
+              onChangeText={(value) => update("city", value)}
+              placeholder="e.g. Vancouver"
+              editable={!busy}
+            />
+            <QuickTextField
+              label="Province / state / region"
+              value={draft.region}
+              onChangeText={(value) => update("region", value)}
+              placeholder="e.g. BC or California"
+              editable={!busy}
+            />
+            <QuickTextField
+              label="Postal code"
+              value={draft.postalCode}
+              onChangeText={(value) => update("postalCode", value)}
+              placeholder="e.g. V6B 1A1"
+              editable={!busy}
+            />
+            <View className="mt-3">
+              <DropdownField
+                label="Country"
+                value={draft.countryCode}
+                options={CONTACT_COUNTRY_OPTIONS}
+                onChange={(value) => update("countryCode", value)}
+                placeholder="Not set"
+                presentation="inline"
+                disabled={busy}
+              />
+            </View>
+
+            <Text className="mt-4 font-inter-medium text-sm text-text-secondary">
+              Social handles (optional)
+            </Text>
+            {draft.socialLinks.length === 0 ? (
+              <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
+                Add Instagram, Facebook, X, LinkedIn, TikTok, a website, or any other handle.
+              </Text>
+            ) : null}
+            {draft.socialLinks.map((link, index) => (
+              <View
+                key={link.id}
+                className="mt-2 rounded-xl border border-border bg-surface-secondary px-3 py-2"
+              >
+                <View className="flex-row items-center justify-between">
+                  <Text className="font-inter-medium text-xs text-text-secondary">
+                    Social link {index + 1}
+                  </Text>
+                  <Pressable
+                    onPress={() => removeSocialLink(link.id)}
+                    disabled={busy}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove social link ${index + 1}`}
+                    hitSlop={8}
+                    className="active:opacity-70"
+                  >
+                    <Ionicons
+                      name="close-circle"
+                      size={18}
+                      color={hearthTokens.colors.textSecondary}
+                    />
+                  </Pressable>
+                </View>
+                <DropdownField
+                  label="Platform"
+                  value={link.platform}
+                  options={SOCIAL_PLATFORM_OPTIONS}
+                  onChange={(value) => updateSocialLink(link.id, { platform: value })}
+                  presentation="inline"
+                  disabled={busy}
+                />
+                <QuickTextField
+                  label="Handle or link"
+                  value={link.value}
+                  onChangeText={(value) => updateSocialLink(link.id, { value })}
+                  placeholder="e.g. @jordan or jordan.dev"
+                  autoCapitalize="none"
+                  editable={!busy}
+                />
+              </View>
+            ))}
+            {draft.socialLinks.length < MAX_CONTACT_SOCIAL_LINKS ? (
+              <Pressable
+                onPress={addSocialLink}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Add social link"
+                className="mt-2 flex-row items-center justify-center rounded-xl border border-primary bg-primary-soft px-4 py-2.5 active:opacity-80"
+              >
+                <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
+                <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
+                  Add social link
+                </Text>
+              </Pressable>
+            ) : null}
 
             <QuickTextField
               label="Notes (optional)"

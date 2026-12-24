@@ -30,6 +30,7 @@ export const EXPORT_TABLE_LABELS: Record<ExportTableKey, string> = {
   purchase_lists: "Purchase lists",
   jobs: "Jobs",
   work_shifts: "Work shifts",
+  income_entries: "Other income",
   maintenance_requests: "Maintenance requests",
   lease_profiles: "Lease profiles",
   condition_logs: "Condition log",

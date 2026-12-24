@@ -10,6 +10,7 @@ import {
   VAULT_MAX_BYTES,
   buildMaintenanceStoragePath,
   buildNoteStoragePath,
+  buildVehiclePhotoStoragePath,
   buildVaultStoragePath,
   isPendingStoragePath,
   validateVaultFile,
@@ -39,7 +40,7 @@ export interface UploadedVaultFile {
 export async function uploadVaultFile(
   userId: string,
   file: VaultFileInput,
-  options: { folder?: "maintenance" | "notes" } = {},
+  options: { folder?: "maintenance" | "notes" | "vehicles" } = {},
 ): Promise<UploadedVaultFile> {
   const validation = validateVaultFile({ mimeType: file.mimeType, size: file.size });
   if (!validation.ok) {
@@ -51,7 +52,9 @@ export async function uploadVaultFile(
       ? buildMaintenanceStoragePath(userId, file.name)
       : options.folder === "notes"
         ? buildNoteStoragePath(userId, file.name)
-        : buildVaultStoragePath(userId, file.name);
+        : options.folder === "vehicles"
+          ? buildVehiclePhotoStoragePath(userId, file.name)
+          : buildVaultStoragePath(userId, file.name);
   const contentType = validation.mimeType;
 
   let bytes: ArrayBuffer;

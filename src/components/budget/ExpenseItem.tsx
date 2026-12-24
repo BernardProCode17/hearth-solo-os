@@ -13,21 +13,26 @@ export type ExpenseItemProps = {
   todayIso: IsoDate;
   /** Draw the hairline top divider (false for the first row in a GroupedCard). */
   divider?: boolean;
+  /** v1.9.0: tap the row to open the Edit expense modal. */
+  onPress?: () => void;
   /** v1.8.0: mark a PLANNED expense as purchased (deducts Current Funds once). */
   onMarkPurchased?: () => void;
   pending?: boolean;
 };
 
 /**
- * Recent expense flat row (v1.5 UI 2): hairline-divided row inside a
+ * Expense history flat row (v1.5 UI 2 + v1.9.0): hairline-divided row inside a
  * GroupedCard — soft icon circle (receipt for bill payments), title, one
  * middot meta line (`Dec 18 · Grocery · Bill`) and a right-aligned tabular
  * amount. v1.8.0: planned expenses get a Planned tag + "Mark purchased".
+ * v1.9.0: the left block is pressable to edit (never nested around the
+ * "Mark purchased" button).
  */
 export function ExpenseItem({
   expense,
   todayIso,
   divider = false,
+  onPress,
   onMarkPurchased,
   pending = false,
 }: ExpenseItemProps) {
@@ -43,27 +48,38 @@ export function ExpenseItem({
 
   return (
     <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
-      <View
-        className={cn(
-          "mr-3 h-8 w-8 items-center justify-center rounded-full",
-          tone === "warning" ? "bg-warning-soft" : "bg-primary-soft",
-        )}
+      <Pressable
+        onPress={onPress}
+        disabled={!onPress}
+        accessibilityRole={onPress ? "button" : undefined}
+        accessibilityLabel={onPress ? `Edit expense ${expense.title}` : undefined}
+        className="flex-1 flex-row items-center active:opacity-70"
       >
-        <Ionicons
-          name={planned ? "time-outline" : isBillPayment ? "receipt-outline" : "card-outline"}
-          size={15}
-          color={tone === "warning" ? hearthTokens.colors.warning : hearthTokens.colors.primary}
-        />
-      </View>
+        <View
+          className={cn(
+            "mr-3 h-8 w-8 items-center justify-center rounded-full",
+            tone === "warning" ? "bg-warning-soft" : "bg-primary-soft",
+          )}
+        >
+          <Ionicons
+            name={planned ? "time-outline" : isBillPayment ? "receipt-outline" : "card-outline"}
+            size={15}
+            color={tone === "warning" ? hearthTokens.colors.warning : hearthTokens.colors.primary}
+          />
+        </View>
 
-      <View className="flex-1">
-        <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
-          {expense.title}
-        </Text>
-        <Text className="mt-0.5 font-inter-regular text-[11px] text-text-secondary" numberOfLines={1}>
-          {metaParts.join(" · ")}
-        </Text>
-      </View>
+        <View className="flex-1">
+          <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
+            {expense.title}
+          </Text>
+          <Text
+            className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+            numberOfLines={1}
+          >
+            {metaParts.join(" · ")}
+          </Text>
+        </View>
+      </Pressable>
 
       <View className="ml-2 items-end">
         <Text

@@ -37,6 +37,7 @@ import {
   type ProfileUpdateInput,
 } from "@/lib/profile";
 import { inferImageMimeType } from "@/lib/privateImage";
+import { getCountryOptions, normalizeCountryCode } from "@/lib/regionalTypes";
 import { invalidateSignedUrl } from "@/lib/signedUrlCache";
 import {
   AVATAR_MAX_BYTES,
@@ -49,6 +50,7 @@ import {
 } from "@/lib/profileRules";
 import {
   DEFAULT_COUNTRY_CODE,
+  DEFAULT_REGION_CODE,
   formatTaxRatePercent,
   getRegionOptions,
   getRegionPreset,
@@ -109,7 +111,10 @@ export default function ProfileScreen() {
   const avatarPath = avatarRemoved ? null : (profile?.avatar_url ?? null);
   const hasAvatarToRemove = Boolean(avatarFile) || Boolean(profile?.avatar_url && !avatarRemoved);
 
-  const regionPreset = getRegionPreset(DEFAULT_COUNTRY_CODE, draft.regionCode);
+  const countryCode = normalizeCountryCode(draft.countryCode);
+  const isCanada = countryCode === DEFAULT_COUNTRY_CODE;
+  const countryOptions = getCountryOptions(countryCode);
+  const regionPreset = getRegionPreset(countryCode, draft.regionCode);
   const parsedCustomRate = parseCustomTaxRateInput(draft.customTaxRate);
   const taxSummaryText =
     parsedCustomRate.ok && parsedCustomRate.rate !== null
@@ -137,6 +142,7 @@ export default function ProfileScreen() {
     profile?.address_unit,
     profile?.emergency_contact_name,
     profile?.emergency_contact_phone,
+    profile?.country_code,
     profile?.region_code,
     profile?.custom_tax_rate,
     profile?.tax_inclusive,
@@ -515,13 +521,34 @@ export default function ProfileScreen() {
                 editable={signedIn && !saving}
               />
               <DropdownField
-                label="Province / territory"
-                value={draft.regionCode}
-                options={REGION_OPTIONS}
-                onChange={(value) => updateField("regionCode", value)}
-                placeholder="Select a province or territory"
+                label="Country"
+                value={countryCode}
+                options={countryOptions}
+                onChange={(value) => {
+                  updateField("countryCode", value);
+                  if (value === DEFAULT_COUNTRY_CODE) updateField("regionCode", DEFAULT_REGION_CODE);
+                }}
+                placeholder="Select your country"
                 disabled={!signedIn || saving}
               />
+              {isCanada ? (
+                <DropdownField
+                  label="Province / territory"
+                  value={draft.regionCode}
+                  options={REGION_OPTIONS}
+                  onChange={(value) => updateField("regionCode", value)}
+                  placeholder="Select a province or territory"
+                  disabled={!signedIn || saving}
+                />
+              ) : (
+                <QuickTextField
+                  label="Region / state"
+                  value={draft.regionCode}
+                  onChangeText={(value) => updateField("regionCode", value)}
+                  placeholder="e.g. California"
+                  editable={signedIn && !saving}
+                />
+              )}
               <QuickTextField
                 label="Postal code"
                 value={draft.postalCode}
@@ -530,10 +557,7 @@ export default function ProfileScreen() {
                 autoCapitalize="none"
                 editable={signedIn && !saving}
               />
-              <View className="mt-3 flex-row items-center justify-between rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
-                <Text className="font-inter-medium text-sm text-text-secondary">Country</Text>
-                <Text className="font-inter-semibold text-sm text-text-primary">Canada</Text>
-              </View>
+
             </AccordionCard>
             <AccordionCard title="Tax" icon="receipt-outline">
               <Text className="mt-3 font-inter-regular text-xs text-text-secondary">

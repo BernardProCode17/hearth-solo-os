@@ -23,6 +23,7 @@ export const EXPORT_TABLE_KEYS = [
   "purchase_lists",
   "jobs",
   "work_shifts",
+  "income_entries",
   "maintenance_requests",
   "lease_profiles",
   "condition_logs",

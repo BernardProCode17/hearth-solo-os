@@ -3,13 +3,13 @@ import {
   type TransportType,
 } from "@/lib/onboardingRules";
 import {
-  DEFAULT_COUNTRY_CODE,
   DEFAULT_CURRENCY_CODE,
   DEFAULT_REGION_CODE,
   formatCustomTaxRateInput,
   isKnownRegion,
   parseCustomTaxRateInput,
 } from "@/lib/taxPresets";
+import { DEFAULT_COUNTRY_CODE, normalizeCountryCode } from "@/lib/regionalTypes";
 import type { CurrencyCode } from "@/types/contracts";
 
 /**
@@ -35,6 +35,8 @@ export interface ProfileDraftInput {
   propertyName: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
+  /** Country code (v1.9.0) — CA default; drives regional ID/Vault type chips. */
+  countryCode: string;
   regionCode: string;
   /** Raw custom tax rate percent input (blank = use the region preset). */
   customTaxRate: string;
@@ -104,9 +106,19 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
     return { ok: false, error: "Keep the property name under 80 characters." };
   }
 
-  const regionCode = draft.regionCode.trim().toUpperCase() || DEFAULT_REGION_CODE;
-  if (!isKnownRegion(DEFAULT_COUNTRY_CODE, regionCode)) {
-    return { ok: false, error: "Choose a valid province or territory." };
+  const countryCode = normalizeCountryCode(draft.countryCode);
+  let regionCode: string;
+  if (countryCode === DEFAULT_COUNTRY_CODE) {
+    regionCode = draft.regionCode.trim().toUpperCase() || DEFAULT_REGION_CODE;
+    if (!isKnownRegion(countryCode, regionCode)) {
+      return { ok: false, error: "Choose a valid province or territory." };
+    }
+  } else {
+    // Outside Canada the region/state is free text (v1.9.0).
+    regionCode = draft.regionCode.trim().toUpperCase();
+    if (regionCode.length > 40) {
+      return { ok: false, error: "Keep your region or state under 40 characters." };
+    }
   }
   const customRateResult = parseCustomTaxRateInput(draft.customTaxRate);
   if (!customRateResult.ok) {
@@ -130,7 +142,7 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
       property_name: propertyName,
       emergency_contact_name: emergencyContactName,
       emergency_contact_phone: emergencyContactPhone,
-      country_code: DEFAULT_COUNTRY_CODE,
+      country_code: countryCode,
       region_code: regionCode,
       currency_code: DEFAULT_CURRENCY_CODE,
       tax_inclusive: draft.taxInclusive,
@@ -151,6 +163,7 @@ export interface ProfileLikeForDraft {
   property_name?: string | null;
   emergency_contact_name: string | null;
   emergency_contact_phone: string | null;
+  country_code?: string | null;
   region_code?: string | null;
   custom_tax_rate?: number | null;
   tax_inclusive?: boolean | null;
@@ -173,6 +186,7 @@ export function buildProfileDraft(
     propertyName: row?.property_name ?? "",
     emergencyContactName: row?.emergency_contact_name ?? "",
     emergencyContactPhone: row?.emergency_contact_phone ?? "",
+    countryCode: row?.country_code ?? DEFAULT_COUNTRY_CODE,
     regionCode: row?.region_code ?? DEFAULT_REGION_CODE,
     customTaxRate: formatCustomTaxRateInput(row?.custom_tax_rate ?? null),
     taxInclusive: row?.tax_inclusive ?? false,

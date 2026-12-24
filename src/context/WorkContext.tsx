@@ -11,6 +11,14 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import {
+  createIncomeEntry as createIncomeEntryRequest,
+  deleteIncomeEntry as deleteIncomeEntryRequest,
+  fetchIncomeEntries,
+  updateIncomeEntry as updateIncomeEntryRequest,
+  type IncomeEntryCreateInput,
+  type IncomeEntryUpdateInput,
+} from "@/lib/incomeEntries";
+import {
   createJob as createJobRequest,
   createWorkShift as createWorkShiftRequest,
   deleteWorkShift as deleteWorkShiftRequest,
@@ -25,11 +33,13 @@ import {
   type WorkShiftUpdateInput,
 } from "@/lib/work";
 import { getWorkErrorMessage } from "@/lib/workRules";
-import type { JobRow, WorkShiftRow } from "@/types/contracts";
+import type { IncomeEntryRow, JobRow, WorkShiftRow } from "@/types/contracts";
 
 export interface WorkContextValue {
   jobs: JobRow[];
   shifts: WorkShiftRow[];
+  /** Other / jobless income entries (v1.9.0, `income_entries`). */
+  incomeEntries: IncomeEntryRow[];
   loading: boolean;
   refreshing: boolean;
   error: string | null;
@@ -43,6 +53,12 @@ export interface WorkContextValue {
   createShift: (input: WorkShiftCreateInput) => Promise<WorkShiftRow>;
   updateShift: (shiftId: string, patch: WorkShiftUpdateInput) => Promise<WorkShiftRow>;
   deleteShift: (shiftId: string) => Promise<void>;
+  createIncomeEntry: (input: IncomeEntryCreateInput) => Promise<IncomeEntryRow>;
+  updateIncomeEntry: (
+    incomeEntryId: string,
+    patch: IncomeEntryUpdateInput,
+  ) => Promise<IncomeEntryRow>;
+  deleteIncomeEntry: (incomeEntryId: string) => Promise<void>;
 }
 
 const WorkContext = createContext<WorkContextValue | undefined>(undefined);
@@ -59,6 +75,7 @@ export function WorkProvider({ children }: { children: ReactNode }) {
 
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [shifts, setShifts] = useState<WorkShiftRow[]>([]);
+  const [incomeEntries, setIncomeEntries] = useState<IncomeEntryRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +89,7 @@ export function WorkProvider({ children }: { children: ReactNode }) {
     if (!ready || !user) {
       setJobs([]);
       setShifts([]);
+      setIncomeEntries([]);
       setLoading(false);
       setRefreshing(false);
       setError(null);
@@ -83,11 +101,12 @@ export function WorkProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
 
-    Promise.all([fetchJobs(user.id), fetchWorkShifts(user.id)])
-      .then(([jobRows, shiftRows]) => {
+    Promise.all([fetchJobs(user.id), fetchWorkShifts(user.id), fetchIncomeEntries(user.id)])
+      .then(([jobRows, shiftRows, incomeRows]) => {
         if (!active) return;
         setJobs(jobRows);
         setShifts(shiftRows);
+        setIncomeEntries(incomeRows);
       })
       .catch((loadError: unknown) => {
         if (!active) return;
@@ -108,12 +127,14 @@ export function WorkProvider({ children }: { children: ReactNode }) {
     setRefreshing(true);
     setError(null);
     try {
-      const [jobRows, shiftRows] = await Promise.all([
+      const [jobRows, shiftRows, incomeRows] = await Promise.all([
         fetchJobs(user.id),
         fetchWorkShifts(user.id),
+        fetchIncomeEntries(user.id),
       ]);
       setJobs(jobRows);
       setShifts(shiftRows);
+      setIncomeEntries(incomeRows);
       return true;
     } catch (loadError) {
       setError(getWorkErrorMessage(loadError));
@@ -230,10 +251,63 @@ export function WorkProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const createIncomeEntry = useCallback(
+    async (input: IncomeEntryCreateInput): Promise<IncomeEntryRow> => {
+      if (!user) throw new Error("Sign in to add income.");
+      setActionError(null);
+      try {
+        const created = await createIncomeEntryRequest(user.id, input);
+        setIncomeEntries((current) => [created, ...current]);
+        return created;
+      } catch (mutationError) {
+        const message = getWorkErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
+
+  const updateIncomeEntry = useCallback(
+    async (incomeEntryId: string, patch: IncomeEntryUpdateInput): Promise<IncomeEntryRow> => {
+      if (!user) throw new Error("Sign in to add income.");
+      setActionError(null);
+      try {
+        const updated = await updateIncomeEntryRequest(user.id, incomeEntryId, patch);
+        setIncomeEntries((current) =>
+          current.map((entry) => (entry.id === updated.id ? updated : entry)),
+        );
+        return updated;
+      } catch (mutationError) {
+        const message = getWorkErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
+
+  const deleteIncomeEntry = useCallback(
+    async (incomeEntryId: string): Promise<void> => {
+      if (!user) throw new Error("Sign in to add income.");
+      setActionError(null);
+      try {
+        await deleteIncomeEntryRequest(user.id, incomeEntryId);
+        setIncomeEntries((current) => current.filter((entry) => entry.id !== incomeEntryId));
+      } catch (mutationError) {
+        const message = getWorkErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user],
+  );
+
   const value = useMemo<WorkContextValue>(
     () => ({
       jobs,
       shifts,
+      incomeEntries,
       loading,
       refreshing,
       error,
@@ -246,10 +320,14 @@ export function WorkProvider({ children }: { children: ReactNode }) {
       createShift,
       updateShift,
       deleteShift,
+      createIncomeEntry,
+      updateIncomeEntry,
+      deleteIncomeEntry,
     }),
     [
       jobs,
       shifts,
+      incomeEntries,
       loading,
       refreshing,
       error,
@@ -262,6 +340,9 @@ export function WorkProvider({ children }: { children: ReactNode }) {
       createShift,
       updateShift,
       deleteShift,
+      createIncomeEntry,
+      updateIncomeEntry,
+      deleteIncomeEntry,
     ],
   );
 

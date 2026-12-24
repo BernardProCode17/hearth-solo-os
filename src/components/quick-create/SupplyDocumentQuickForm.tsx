@@ -12,8 +12,8 @@ import {
 import { InlineError } from "@/components/ui";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { useDocuments } from "@/context/DocumentsContext";
+import { useSafety } from "@/context/SafetyContext";
 import {
-  DOCUMENT_TYPE_OPTIONS,
   buildPendingDocumentPath,
   validateDocumentDraft,
   validateSupplyDraft,
@@ -25,6 +25,7 @@ import {
   validateVaultFile,
 } from "@/lib/vaultRules";
 import type { VaultFileInput } from "@/lib/vaultStorage";
+import { getRegionalDocumentTypeOptions } from "@/lib/regionalTypes";
 import { hearthTokens } from "@/theme/tokens";
 import type { DocumentType } from "@/types/contracts";
 
@@ -32,21 +33,6 @@ const MODE_OPTIONS: { value: SupplyDocumentMode; label: string }[] = [
   { value: "supply", label: "Supply" },
   { value: "document", label: "Document" },
 ];
-
-const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
-  id: "ID",
-  lease: "Lease",
-  insurance: "Insurance",
-  medical: "Medical",
-  pet: "Pet",
-  warranty: "Warranty",
-  tax: "Tax",
-  other: "Other",
-};
-
-const DOCUMENT_TYPE_CHOICES: { value: DocumentType; label: string }[] = DOCUMENT_TYPE_OPTIONS.map(
-  (value) => ({ value, label: DOCUMENT_TYPE_LABELS[value] }),
-);
 
 export type SupplyDocumentQuickFormProps = QuickFormProps & {
   initialMode: SupplyDocumentMode;
@@ -65,6 +51,7 @@ export function SupplyDocumentQuickForm({
 }: SupplyDocumentQuickFormProps) {
   const { createConsumable } = useConsumables();
   const { createDocument, uploadDocument } = useDocuments();
+  const { profile } = useSafety();
 
   const [mode, setMode] = useState<SupplyDocumentMode>(lockMode ?? initialMode);
   const [name, setName] = useState("");
@@ -77,6 +64,7 @@ export function SupplyDocumentQuickForm({
   const [pickedFile, setPickedFile] = useState<VaultFileInput | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const documentTypeChoices = getRegionalDocumentTypeOptions(profile?.country_code ?? null, docType);
 
   const handlePickFile = async () => {
     try {
@@ -226,7 +214,7 @@ export function SupplyDocumentQuickForm({
 
           <QuickChoiceRow
             label="Document type"
-            options={DOCUMENT_TYPE_CHOICES}
+            options={documentTypeChoices}
             value={docType}
             onChange={setDocType}
           />

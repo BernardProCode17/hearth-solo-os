@@ -1,4 +1,5 @@
 import { parseIsoDateInput } from "@/lib/quickCreateRules";
+import { ID_CARD_TYPE_LABELS, getIdCardTypeLabel, isIdCardType } from "@/lib/regionalTypes";
 import { formatShortDate } from "@/lib/taskRules";
 import { diffDaysIso } from "@/lib/workRules";
 import type { IdCardType, IsoDate, IsoTimestamp } from "@/types/contracts";
@@ -10,28 +11,16 @@ import type { IdCardType, IsoDate, IsoTimestamp } from "@/types/contracts";
  * source for the masked display.
  */
 
-export const ID_CARD_TYPE_OPTIONS: { value: IdCardType; label: string }[] = [
-  { value: "passport", label: "Passport" },
-  { value: "drivers_license", label: "Driver's licence" },
-  { value: "health_card", label: "Health card" },
-  { value: "national_id", label: "National ID" },
-  { value: "student_id", label: "Student ID" },
-  { value: "other", label: "Other" },
-];
+/** All ID card types as chips (regional ordering lives in regionalTypes). */
+export const ID_CARD_TYPE_OPTIONS: { value: IdCardType; label: string }[] = (
+  Object.keys(ID_CARD_TYPE_LABELS) as IdCardType[]
+).map((value) => ({ value, label: ID_CARD_TYPE_LABELS[value] }));
+
+export { getIdCardTypeLabel, isIdCardType };
 
 /** Cards expiring within this many days raise an "Expiring soon" warning. */
 export const ID_EXPIRY_WARNING_DAYS = 90;
 
-export function isIdCardType(value: unknown): value is IdCardType {
-  return (
-    typeof value === "string" && ID_CARD_TYPE_OPTIONS.some((option) => option.value === value)
-  );
-}
-
-export function getIdCardTypeLabel(type: string | null | undefined): string {
-  const match = ID_CARD_TYPE_OPTIONS.find((option) => option.value === type);
-  return match?.label ?? "Other";
-}
 
 // ------------------------------------------------------------------
 // Masking (ID numbers are masked by default; tap the eye to reveal)

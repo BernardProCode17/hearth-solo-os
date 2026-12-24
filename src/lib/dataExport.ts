@@ -55,7 +55,7 @@ async function selectSingleRow<T>(table: ExportTableKey, userId: string): Promis
 }
 
 export async function fetchAllUserData(userId: string): Promise<DataExportData> {
-  const [profiles, home_profile, tasks, task_logs, calendar_events, budget_bills, expenses, notes, notebooks, consumables, documents, emergency_card, purchase_items, purchase_lists, jobs, work_shifts, maintenance_requests, lease_profiles, condition_logs, vehicles, id_cards, contacts] =
+  const [profiles, home_profile, tasks, task_logs, calendar_events, budget_bills, expenses, notes, notebooks, consumables, documents, emergency_card, purchase_items, purchase_lists, jobs, work_shifts, income_entries, maintenance_requests, lease_profiles, condition_logs, vehicles, id_cards, contacts] =
     await Promise.all([
       selectSingleRow("profiles", userId),
       selectSingleRow("home_profile", userId),
@@ -73,6 +73,7 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
       selectAll("purchase_lists", userId),
       selectAll("jobs", userId),
       selectAll("work_shifts", userId),
+      selectAll("income_entries", userId),
       selectAll("maintenance_requests", userId),
       selectAll("lease_profiles", userId),
       selectAll("condition_logs", userId),
@@ -98,6 +99,7 @@ export async function fetchAllUserData(userId: string): Promise<DataExportData> 
     purchase_lists,
     jobs,
     work_shifts,
+    income_entries,
     maintenance_requests,
     lease_profiles,
     condition_logs,

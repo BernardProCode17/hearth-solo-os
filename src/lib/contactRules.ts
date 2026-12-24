@@ -1,10 +1,16 @@
 import { getProfileInitials, isLikelyEmail } from "@/lib/profileRules";
-import type { ContactRelationship, IsoTimestamp } from "@/types/contracts";
+import { getCountryLabel, isKnownCountry, normalizeCountryCode } from "@/lib/regionalTypes";
+import type {
+  ContactRelationship,
+  ContactSocialLink,
+  IsoTimestamp,
+} from "@/types/contracts";
 
 /**
- * Pure contact book rules (v1.4): relationship options, draft validation,
- * search + relationship filtering, favorites-first sorting, initials, and
- * tel:/mailto: link builders. Zero runtime dependencies beyond pure helpers.
+ * Pure contact book rules (v1.4 + v1.9.0 Batch 3): relationship options, draft
+ * validation (structured address + multiple social links), search + filtering,
+ * favorites-first sorting, initials, and tel:/mailto: link builders. Zero
+ * runtime dependencies beyond pure helpers.
  */
 
 export const CONTACT_RELATIONSHIP_OPTIONS: { value: ContactRelationship; label: string }[] = [
@@ -29,6 +35,60 @@ export function getContactRelationshipLabel(value: string | null | undefined): s
   return match?.label ?? "Other";
 }
 
+/** Platforms offered per social handle row (v1.9.0). */
+export const SOCIAL_PLATFORM_OPTIONS: { value: string; label: string }[] = [
+  { value: "instagram", label: "Instagram" },
+  { value: "facebook", label: "Facebook" },
+  { value: "x", label: "X / Twitter" },
+  { value: "linkedin", label: "LinkedIn" },
+  { value: "tiktok", label: "TikTok" },
+  { value: "website", label: "Website" },
+  { value: "other", label: "Other" },
+];
+
+/** Maximum social handle rows per contact. */
+export const MAX_CONTACT_SOCIAL_LINKS = 8;
+
+export function isSocialPlatform(value: unknown): value is string {
+  return (
+    typeof value === "string" && SOCIAL_PLATFORM_OPTIONS.some((option) => option.value === value)
+  );
+}
+
+export function getSocialPlatformLabel(value: string | null | undefined): string {
+  const match = SOCIAL_PLATFORM_OPTIONS.find((option) => option.value === value);
+  return match?.label ?? "Other";
+}
+
+/** New empty social link row (stable id for list keys). */
+export function createSocialLink(platform = "instagram"): ContactSocialLink {
+  return {
+    id: `sl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    platform,
+    value: "",
+  };
+}
+
+/** Trim + drop empty handles + normalise unknown platforms to "other". */
+export function normalizeSocialLinks(
+  links: ContactSocialLink[] | null | undefined,
+): ContactSocialLink[] {
+  if (!Array.isArray(links)) return [];
+  const cleaned: ContactSocialLink[] = [];
+  for (const link of links) {
+    if (!link || typeof link.value !== "string") continue;
+    const value = link.value.trim();
+    if (value.length === 0) continue;
+    cleaned.push({
+      id: typeof link.id === "string" && link.id.length > 0 ? link.id : createSocialLink().id,
+      platform: isSocialPlatform(link.platform) ? link.platform : "other",
+      value,
+    });
+    if (cleaned.length >= MAX_CONTACT_SOCIAL_LINKS) break;
+  }
+  return cleaned;
+}
+
 export interface ContactLike {
   id: string;
   full_name: string;
@@ -36,7 +96,15 @@ export interface ContactLike {
   phone: string | null;
   email: string | null;
   address: string | null;
+  /** Structured address parts (v1.9.0, migration 022). */
+  address_unit?: string | null;
+  city?: string | null;
+  region?: string | null;
+  postal_code?: string | null;
+  country_code?: string | null;
   social_handles: string | null;
+  /** Multiple social handles/links (v1.9.0, migration 022). */
+  social_links?: ContactSocialLink[] | null;
   notes: string | null;
   is_favorite: boolean;
   updated_at?: IsoTimestamp;
@@ -48,8 +116,16 @@ export interface ContactDraftInput {
   relationship: ContactRelationship;
   phone: string;
   email: string;
+  /** Street address line. */
   address: string;
+  addressUnit: string;
+  city: string;
+  region: string;
+  postalCode: string;
+  countryCode: string;
+  /** Legacy single-text handles (kept so older rows are never lost). */
   socialHandles: string;
+  socialLinks: ContactSocialLink[];
   notes: string;
   isFavorite: boolean;
 }
@@ -60,7 +136,13 @@ export interface ContactPayload {
   phone: string | null;
   email: string | null;
   address: string | null;
+  address_unit: string | null;
+  city: string | null;
+  region: string | null;
+  postal_code: string | null;
+  country_code: string | null;
   social_handles: string | null;
+  social_links: ContactSocialLink[];
   notes: string | null;
   is_favorite: boolean;
 }
@@ -77,7 +159,13 @@ export function buildContactDraft(contact: ContactLike | null): ContactDraftInpu
       phone: "",
       email: "",
       address: "",
+      addressUnit: "",
+      city: "",
+      region: "",
+      postalCode: "",
+      countryCode: "",
       socialHandles: "",
+      socialLinks: [],
       notes: "",
       isFavorite: false,
     };
@@ -88,7 +176,13 @@ export function buildContactDraft(contact: ContactLike | null): ContactDraftInpu
     phone: contact.phone ?? "",
     email: contact.email ?? "",
     address: contact.address ?? "",
+    addressUnit: contact.address_unit ?? "",
+    city: contact.city ?? "",
+    region: contact.region ?? "",
+    postalCode: contact.postal_code ?? "",
+    countryCode: contact.country_code ?? "",
     socialHandles: contact.social_handles ?? "",
+    socialLinks: normalizeSocialLinks(contact.social_links),
     notes: contact.notes ?? "",
     isFavorite: contact.is_favorite,
   };
@@ -97,6 +191,19 @@ export function buildContactDraft(contact: ContactLike | null): ContactDraftInpu
 function blankToNull(value: string): string | null {
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function optionalField(
+  value: string,
+  label: string,
+  maxLength: number,
+): { ok: true; value: string | null } | { ok: false; error: string } {
+  const trimmed = value.trim();
+  if (trimmed.length === 0) return { ok: true, value: null };
+  if (trimmed.length > maxLength) {
+    return { ok: false, error: `Keep the ${label} under ${maxLength + 1} characters.` };
+  }
+  return { ok: true, value: trimmed };
 }
 
 export function validateContactDraft(draft: ContactDraftInput): ContactDraftResult {
@@ -119,6 +226,25 @@ export function validateContactDraft(draft: ContactDraftInput): ContactDraftResu
     }
   }
 
+  const unit = optionalField(draft.addressUnit, "unit", 20);
+  if (!unit.ok) return unit;
+  const city = optionalField(draft.city, "city", 60);
+  if (!city.ok) return city;
+  const region = optionalField(draft.region, "region or state", 40);
+  if (!region.ok) return region;
+  const postalCode = optionalField(draft.postalCode, "postal code", 12);
+  if (!postalCode.ok) return postalCode;
+
+  let countryCode: string | null = null;
+  const countryRaw = draft.countryCode.trim();
+  if (countryRaw.length > 0) {
+    const normalized = normalizeCountryCode(countryRaw);
+    if (!isKnownCountry(normalized)) {
+      return { ok: false, error: "Choose a country from the list." };
+    }
+    countryCode = normalized;
+  }
+
   return {
     ok: true,
     payload: {
@@ -127,11 +253,59 @@ export function validateContactDraft(draft: ContactDraftInput): ContactDraftResu
       phone,
       email,
       address: blankToNull(draft.address),
+      address_unit: unit.value,
+      city: city.value,
+      region: region.value,
+      postal_code: postalCode.value,
+      country_code: countryCode,
       social_handles: blankToNull(draft.socialHandles),
+      social_links: normalizeSocialLinks(draft.socialLinks),
       notes: blankToNull(draft.notes),
       is_favorite: Boolean(draft.isFavorite),
     },
   };
+}
+
+/**
+ * One-line address for the contact card: "Unit 5 123 Main St · Vancouver, BC
+ * V6B 1A1 · Canada". Blank parts are skipped; falls back to the legacy street
+ * line when no structured parts exist.
+ */
+export function formatContactAddress(
+  contact: Pick<
+    ContactLike,
+    "address" | "address_unit" | "city" | "region" | "postal_code" | "country_code"
+  >,
+): string {
+  const street = [contact.address_unit?.trim(), contact.address?.trim()]
+    .filter((part): part is string => Boolean(part && part.length > 0))
+    .join(" ");
+  const regionPostal = [contact.region?.trim(), contact.postal_code?.trim()]
+    .filter((part): part is string => Boolean(part && part.length > 0))
+    .join(" ");
+  const cityLine = [contact.city?.trim(), regionPostal]
+    .filter((part): part is string => Boolean(part && part.length > 0))
+    .join(", ");
+  const country =
+    contact.country_code && isKnownCountry(contact.country_code)
+      ? getCountryLabel(contact.country_code)
+      : "";
+  return [street, cityLine, country]
+    .filter((part): part is string => Boolean(part && part.length > 0))
+    .join(" · ");
+}
+
+/** Social links as "Instagram @jordan · Website jordan.dev" (legacy text as fallback). */
+export function formatContactSocials(
+  contact: Pick<ContactLike, "social_links" | "social_handles">,
+): string {
+  const links = normalizeSocialLinks(contact.social_links);
+  if (links.length > 0) {
+    return links
+      .map((link) => `${getSocialPlatformLabel(link.platform)} ${link.value}`)
+      .join(" · ");
+  }
+  return (contact.social_handles ?? "").trim();
 }
 
 export type ContactRelationshipFilter = ContactRelationship | "all";
@@ -152,7 +326,15 @@ export function filterContacts<T extends ContactLike>(
       contact.phone ?? "",
       contact.email ?? "",
       contact.address ?? "",
+      contact.address_unit ?? "",
+      contact.city ?? "",
+      contact.region ?? "",
+      contact.postal_code ?? "",
+      contact.country_code && isKnownCountry(contact.country_code)
+        ? getCountryLabel(contact.country_code)
+        : "",
       contact.social_handles ?? "",
+      formatContactSocials(contact),
       contact.notes ?? "",
     ]
       .join(" ")

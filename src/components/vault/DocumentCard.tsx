@@ -14,7 +14,7 @@ import type { DocumentRow, DocumentType, IsoDate } from "@/types/contracts";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
-const TYPE_ICON: Record<DocumentType, IoniconName> = {
+const TYPE_ICON: Partial<Record<DocumentType, IoniconName>> = {
   id: "card-outline",
   lease: "document-text-outline",
   insurance: "shield-checkmark-outline",
@@ -22,6 +22,23 @@ const TYPE_ICON: Record<DocumentType, IoniconName> = {
   pet: "paw-outline",
   warranty: "ribbon-outline",
   tax: "calculator-outline",
+  passport: "book-outline",
+  drivers_licence: "car-outline",
+  birth_certificate: "ribbon-outline",
+  marriage_certificate: "heart-outline",
+  citizenship: "flag-outline",
+  immigration: "airplane-outline",
+  health_card: "medkit-outline",
+  benefits: "cash-outline",
+  pension: "wallet-outline",
+  employment: "briefcase-outline",
+  education: "school-outline",
+  vehicle_registration: "car-sport-outline",
+  utility_bill: "flash-outline",
+  bank_statement: "receipt-outline",
+  mortgage: "home-outline",
+  tenancy: "key-outline",
+  council_tax: "business-outline",
   other: "document-attach-outline",
 };
 
@@ -60,7 +77,7 @@ export function DocumentCard({
   const isPendingFile = isPendingStoragePath(document.storage_path);
   const sizeLabel = formatFileSize(document.size_bytes);
   const updatedLabel = getDocumentUpdatedLabel(document.updated_at, todayIso);
-  const icon = TYPE_ICON[document.doc_type];
+  const icon = TYPE_ICON[document.doc_type] ?? "document-attach-outline";
   const metaParts = [
     getDocumentTypeLabel(document.doc_type),
     isPendingFile ? "No file yet" : updatedLabel,

@@ -5,6 +5,8 @@ import { cn } from "@/lib/cn";
 import {
   buildMailtoHref,
   buildTelHref,
+  formatContactAddress,
+  formatContactSocials,
   getContactInitials,
   getContactRelationshipLabel,
 } from "@/lib/contactRules";
@@ -35,6 +37,8 @@ export function ContactCard({
 }: ContactCardProps) {
   const telHref = buildTelHref(contact.phone);
   const mailtoHref = buildMailtoHref(contact.email);
+  const addressLine = formatContactAddress(contact);
+  const socialsLine = formatContactSocials(contact);
   const metaParts = [getContactRelationshipLabel(contact.relationship), contact.phone].filter(
     (part): part is string => Boolean(part),
   );
@@ -135,20 +139,20 @@ export function ContactCard({
         </View>
       ) : null}
 
-      {contact.address ? (
+      {addressLine.length > 0 ? (
         <Text
           className="mt-1 font-inter-regular text-[11px] text-text-secondary"
-          numberOfLines={1}
+          numberOfLines={2}
         >
-          {contact.address}
+          {addressLine}
         </Text>
       ) : null}
-      {contact.social_handles ? (
+      {socialsLine.length > 0 ? (
         <Text
           className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
-          numberOfLines={1}
+          numberOfLines={2}
         >
-          {contact.social_handles}
+          {socialsLine}
         </Text>
       ) : null}
       {contact.notes ? (

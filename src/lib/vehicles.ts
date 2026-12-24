@@ -12,7 +12,7 @@ export type VehicleCreateInput = VehiclePayload;
 export type VehicleUpdateInput = Partial<VehiclePayload>;
 
 const VEHICLE_COLUMNS =
-  "id, user_id, name, vehicle_type, make_model, plate_or_serial, insurance_renewal_date, registration_renewal_date, last_service_date, next_service_date, notes, created_at, updated_at";
+  "id, user_id, name, vehicle_type, make_model, plate_or_serial, insurance_renewal_date, registration_renewal_date, last_service_date, next_service_date, photo_path, notes, created_at, updated_at";
 
 function normalizeName(name: string): string {
   const trimmed = name.trim();

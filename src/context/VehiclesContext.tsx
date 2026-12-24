@@ -19,6 +19,7 @@ import {
   type VehicleCreateInput,
   type VehicleUpdateInput,
 } from "@/lib/vehicles";
+import { removeVaultFile, uploadVaultFile, type VaultFileInput } from "@/lib/vaultStorage";
 import type { VehicleRow } from "@/types/contracts";
 
 export interface VehiclesContextValue {
@@ -32,6 +33,11 @@ export interface VehiclesContextValue {
   createVehicle: (input: VehicleCreateInput) => Promise<VehicleRow>;
   updateVehicle: (vehicleId: string, patch: VehicleUpdateInput) => Promise<VehicleRow>;
   deleteVehicle: (vehicleId: string) => Promise<void>;
+  /** Upload / replace / remove the private Vault photo for a vehicle. */
+  setVehiclePhoto: (
+    vehicleId: string,
+    change: { file: VaultFileInput | null; remove: boolean },
+  ) => Promise<VehicleRow>;
 }
 
 const VehiclesContext = createContext<VehiclesContextValue | undefined>(undefined);
@@ -155,6 +161,43 @@ export function VehiclesProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  const setVehiclePhoto = useCallback(
+    async (
+      vehicleId: string,
+      change: { file: VaultFileInput | null; remove: boolean },
+    ): Promise<VehicleRow> => {
+      if (!user) throw new Error("Sign in to manage vehicles.");
+      setActionError(null);
+      const previous = vehicles.find((vehicle) => vehicle.id === vehicleId)?.photo_path ?? null;
+      try {
+        let nextPath: string | null = previous;
+        if (change.file) {
+          const uploaded = await uploadVaultFile(user.id, change.file, { folder: "vehicles" });
+          nextPath = uploaded.storage_path;
+        } else if (change.remove) {
+          nextPath = null;
+        }
+        if (nextPath === previous) {
+          const existing = vehicles.find((vehicle) => vehicle.id === vehicleId);
+          if (existing) return existing;
+        }
+        const updated = await updateVehicleRequest(user.id, vehicleId, { photo_path: nextPath });
+        setVehicles((current) =>
+          current.map((vehicle) => (vehicle.id === updated.id ? updated : vehicle)),
+        );
+        if (previous && previous !== nextPath) {
+          void removeVaultFile(previous).catch(() => undefined);
+        }
+        return updated;
+      } catch (mutationError) {
+        const message = getVehicleErrorMessage(mutationError);
+        setActionError(message);
+        throw new Error(message);
+      }
+    },
+    [user, vehicles],
+  );
+
   const value = useMemo<VehiclesContextValue>(
     () => ({
       vehicles,
@@ -167,6 +210,7 @@ export function VehiclesProvider({ children }: { children: ReactNode }) {
       createVehicle,
       updateVehicle,
       deleteVehicle,
+      setVehiclePhoto,
     }),
     [
       vehicles,
@@ -179,6 +223,7 @@ export function VehiclesProvider({ children }: { children: ReactNode }) {
       createVehicle,
       updateVehicle,
       deleteVehicle,
+      setVehiclePhoto,
     ],
   );
 

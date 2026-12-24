@@ -10,9 +10,9 @@ import type { IsoDate, IsoTimestamp, VehicleType } from "@/types/contracts";
  */
 
 export const VEHICLE_TYPE_OPTIONS: { value: VehicleType; label: string }[] = [
-  { value: "car", label: "Car" },
-  { value: "bike", label: "Bike" },
-  { value: "scooter", label: "Scooter" },
+  { value: "car", label: "Car / truck" },
+  { value: "bike", label: "Bike / e-bike" },
+  { value: "scooter", label: "E-scooter / moped" },
   { value: "motorcycle", label: "Motorcycle" },
   { value: "other", label: "Other" },
 ];
@@ -31,6 +31,48 @@ export function getVehicleTypeLabel(type: string | null | undefined): string {
   return match?.label ?? "Other";
 }
 
+
+/** Which fields a vehicle type shows / requires (v1.9.0, Batch 3). */
+export interface VehicleTypeFieldConfig {
+  makeModel: boolean;
+  plateOrSerial: boolean;
+  insurance: boolean;
+  registration: boolean;
+  service: boolean;
+  requireMakeModel: boolean;
+  requirePlate: boolean;
+  requireInsurance: boolean;
+}
+
+export function getVehicleTypeFieldConfig(
+  type: VehicleType | string | null | undefined,
+): VehicleTypeFieldConfig {
+  const resolved: VehicleType = isVehicleType(type) ? type : "other";
+  if (resolved === "car" || resolved === "motorcycle") {
+    return {
+      makeModel: true,
+      plateOrSerial: true,
+      insurance: true,
+      registration: true,
+      service: true,
+      requireMakeModel: true,
+      requirePlate: true,
+      requireInsurance: true,
+    };
+  }
+  // E-scooter / moped, bike / e-bike, other: name only (plus notes + photo).
+  return {
+    makeModel: false,
+    plateOrSerial: false,
+    insurance: false,
+    registration: false,
+    service: false,
+    requireMakeModel: false,
+    requirePlate: false,
+    requireInsurance: false,
+  };
+}
+
 export interface VehicleLike {
   id: string;
   name: string;
@@ -42,6 +84,8 @@ export interface VehicleLike {
   last_service_date: IsoDate | null;
   next_service_date: IsoDate | null;
   notes: string | null;
+  /** Optional private Vault photo path (migration 022, v1.9.0). */
+  photo_path?: string | null;
   updated_at?: IsoTimestamp;
   created_at?: IsoTimestamp;
 }
@@ -68,6 +112,7 @@ export interface VehiclePayload {
   registration_renewal_date: IsoDate | null;
   last_service_date: IsoDate | null;
   next_service_date: IsoDate | null;
+  photo_path: string | null;
   notes: string | null;
 }
 
@@ -126,30 +171,53 @@ export function validateVehicleDraft(draft: VehicleDraftInput): VehicleDraftResu
   if (!isVehicleType(draft.vehicleType)) {
     return { ok: false, error: "Choose a vehicle type." };
   }
+  if (!VEHICLE_TYPE_OPTIONS.some((option) => option.value === draft.vehicleType)) {
+    return { ok: false, error: "Choose a vehicle type." };
+  }
 
-  const insurance = parseOptionalDate(draft.insuranceRenewalDate, "Insurance renewal date");
+  const fields = getVehicleTypeFieldConfig(draft.vehicleType);
+  const makeModel = fields.makeModel ? blankToNull(draft.makeModel) : null;
+  const plateOrSerial = fields.plateOrSerial ? blankToNull(draft.plateOrSerial) : null;
+  if (fields.requireMakeModel && !makeModel) {
+    return { ok: false, error: "Enter the make and model." };
+  }
+  if (fields.requirePlate && !plateOrSerial) {
+    return { ok: false, error: "Enter the plate or serial number." };
+  }
+
+  const insurance = fields.insurance
+    ? parseOptionalDate(draft.insuranceRenewalDate, "Insurance renewal date")
+    : ({ ok: true, iso: null } as const);
   if (!insurance.ok) return insurance;
-  const registration = parseOptionalDate(
-    draft.registrationRenewalDate,
-    "Registration renewal date",
-  );
+  const registration = fields.registration
+    ? parseOptionalDate(draft.registrationRenewalDate, "Registration renewal date")
+    : ({ ok: true, iso: null } as const);
   if (!registration.ok) return registration;
-  const lastService = parseOptionalDate(draft.lastServiceDate, "Last service date");
+  const lastService = fields.service
+    ? parseOptionalDate(draft.lastServiceDate, "Last service date")
+    : ({ ok: true, iso: null } as const);
   if (!lastService.ok) return lastService;
-  const nextService = parseOptionalDate(draft.nextServiceDate, "Next service date");
+  const nextService = fields.service
+    ? parseOptionalDate(draft.nextServiceDate, "Next service date")
+    : ({ ok: true, iso: null } as const);
   if (!nextService.ok) return nextService;
+
+  if (fields.requireInsurance && !insurance.iso) {
+    return { ok: false, error: "Add the insurance renewal date." };
+  }
 
   return {
     ok: true,
     payload: {
       name,
       vehicle_type: draft.vehicleType,
-      make_model: blankToNull(draft.makeModel),
-      plate_or_serial: blankToNull(draft.plateOrSerial),
+      make_model: makeModel,
+      plate_or_serial: plateOrSerial,
       insurance_renewal_date: insurance.iso,
       registration_renewal_date: registration.iso,
       last_service_date: lastService.iso,
       next_service_date: nextService.iso,
+      photo_path: null,
       notes: blankToNull(draft.notes),
     },
   };

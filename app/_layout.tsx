@@ -1,8 +1,9 @@
 import "../global.css";
 
-import { useState } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Platform, View } from "react-native";
 import { Stack } from "expo-router";
+import * as ScreenOrientation from "expo-screen-orientation";
 import { StatusBar } from "expo-status-bar";
 import {
   Inter_400Regular,
@@ -41,6 +42,17 @@ export default function RootLayout() {
   });
   const [splashFinished, setSplashFinished] = useState(false);
   const fontsReady = fontsLoaded || Boolean(fontsError);
+
+  // v1.9.0 (Batch 3): tablets are supported (`supportsTablet: true` + portrait
+  // manifest orientation) — the runtime lock keeps every screen portrait only.
+  // Best effort: iPadOS requires UIRequiresFullScreen for a hard lock, so a
+  // rejected lock is ignored and the manifest orientation still applies.
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT).catch(
+      () => undefined,
+    );
+  }, []);
 
   if (!fontsReady) {
     // Branded splash paints immediately while Inter loads (no blank frame).

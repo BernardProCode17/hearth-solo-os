@@ -50,7 +50,24 @@ export type DocumentType =
   | "pet"
   | "warranty"
   | "tax"
-  | "other";
+  | "other"
+  | "passport"
+  | "drivers_licence"
+  | "birth_certificate"
+  | "marriage_certificate"
+  | "citizenship"
+  | "immigration"
+  | "health_card"
+  | "benefits"
+  | "pension"
+  | "employment"
+  | "education"
+  | "vehicle_registration"
+  | "utility_bill"
+  | "bank_statement"
+  | "mortgage"
+  | "tenancy"
+  | "council_tax";
 export type CurrencyCode = "CAD";
 
 // ============================================================
@@ -461,6 +478,30 @@ export type WorkShiftInsert = BaseInsert &
     hours_worked: number;
   };
 export type WorkShiftUpdate = BaseUpdate & Partial<WorkShiftFields>;
+// ============================================================
+// income_entries (migration 022_batch3.sql, v1.9.0)
+// ============================================================
+
+export type OtherIncomeCategory =
+  | "freelance"
+  | "benefits"
+  | "gift"
+  | "rental"
+  | "investment"
+  | "refund"
+  | "other";
+
+export interface IncomeEntryFields {
+  label: string;
+  category: OtherIncomeCategory;
+  amount: number;
+  received_on: IsoDate;
+  notes: string | null;
+}
+export interface IncomeEntryRow extends BaseRow, IncomeEntryFields {}
+export type IncomeEntryInsert = BaseInsert &
+  Partial<Omit<IncomeEntryFields, "label">> & { label: string };
+export type IncomeEntryUpdate = BaseUpdate & Partial<IncomeEntryFields>;
 
 // ============================================================
 // maintenance_requests + lease_profiles + condition_logs (migration 013_renter_care.sql)
@@ -557,6 +598,8 @@ export interface VehicleFields {
   registration_renewal_date: IsoDate | null;
   last_service_date: IsoDate | null;
   next_service_date: IsoDate | null;
+  /** Optional private Vault photo path (<uid>/vehicles/...), migration 022 (v1.9.0). */
+  photo_path: string | null;
   notes: string | null;
 }
 export interface VehicleRow extends BaseRow, VehicleFields {}
@@ -574,7 +617,14 @@ export type IdCardType =
   | "health_card"
   | "national_id"
   | "student_id"
-  | "other";
+  | "other"
+  | "photo_id"
+  | "tax_card"
+  | "residence_permit"
+  | "medicare_card"
+  | "military_id"
+  | "senior_card"
+  | "transit_card";
 
 export interface IdCardFields {
   card_type: IdCardType;
@@ -604,13 +654,31 @@ export type ContactRelationship =
   | "work"
   | "other";
 
+/** One social handle/link on a contact (v1.9.0, migration 022). */
+export interface ContactSocialLink {
+  id: string;
+  /** e.g. instagram, x, linkedin, facebook, tiktok, website, other. */
+  platform: string;
+  /** Handle, username, or URL. */
+  value: string;
+}
+
 export interface ContactFields {
   full_name: string;
   relationship: ContactRelationship;
   phone: string | null;
   email: string | null;
+  /** Street address line (structured parts below, v1.9.0). */
   address: string | null;
+  address_unit: string | null;
+  city: string | null;
+  region: string | null;
+  postal_code: string | null;
+  country_code: string | null;
+  /** Legacy single-text social handles (v1.4) — kept for older rows. */
   social_handles: string | null;
+  /** Multiple social handles/links (v1.9.0, migration 022). */
+  social_links: ContactSocialLink[];
   notes: string | null;
   is_favorite: boolean;
 }
@@ -686,6 +754,11 @@ export interface TableContracts {
     Row: WorkShiftRow;
     Insert: WorkShiftInsert;
     Update: WorkShiftUpdate;
+  };
+  income_entries: {
+    Row: IncomeEntryRow;
+    Insert: IncomeEntryInsert;
+    Update: IncomeEntryUpdate;
   };
   maintenance_requests: {
     Row: MaintenanceRequestRow;

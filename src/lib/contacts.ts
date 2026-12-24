@@ -11,7 +11,7 @@ export type ContactCreateInput = ContactPayload;
 export type ContactUpdateInput = Partial<ContactPayload>;
 
 const CONTACT_COLUMNS =
-  "id, user_id, full_name, relationship, phone, email, address, social_handles, notes, is_favorite, created_at, updated_at";
+  "id, user_id, full_name, relationship, phone, email, address, address_unit, city, region, postal_code, country_code, social_handles, social_links, notes, is_favorite, created_at, updated_at";
 
 function normalizeName(name: string): string {
   const trimmed = name.trim();

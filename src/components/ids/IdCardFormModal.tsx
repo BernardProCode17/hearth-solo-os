@@ -19,11 +19,11 @@ import { QuickSaveButton, QuickTextField } from "@/components/quick-create/FormC
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useSafety } from "@/context/SafetyContext";
 import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { getImageExtensionForMime, inferImageMimeType } from "@/lib/privateImage";
 import {
-  ID_CARD_TYPE_OPTIONS,
   buildIdCardDraft,
   validateIdCardDraft,
   type IdCardDraftInput,
@@ -31,6 +31,7 @@ import {
 import type { IdCardSavePayload } from "@/lib/idCards";
 import { VAULT_ALLOWED_MIME_TYPES, validateVaultFile } from "@/lib/vaultRules";
 import { removeVaultFile, uploadVaultFile, type VaultFileInput } from "@/lib/vaultStorage";
+import { getRegionalIdCardTypeOptions } from "@/lib/regionalTypes";
 import { hearthTokens } from "@/theme/tokens";
 import type { IdCardRow } from "@/types/contracts";
 
@@ -64,6 +65,7 @@ export function IdCardFormModal({
   const [draft, setDraft] = useState<IdCardDraftInput>(() => buildIdCardDraft(card));
   const [pickedFront, setPickedFront] = useState<VaultFileInput | null>(null);
   const [pickedBack, setPickedBack] = useState<VaultFileInput | null>(null);
+  const { profile } = useSafety();
   const [removeFront, setRemoveFront] = useState(false);
   const [removeBack, setRemoveBack] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -300,7 +302,7 @@ export function IdCardFormModal({
 
             <OptionChipGroup
               label="ID type"
-              options={ID_CARD_TYPE_OPTIONS}
+              options={getRegionalIdCardTypeOptions(profile?.country_code ?? null, draft.cardType)}
               value={draft.cardType}
               onChange={(value) => update("cardType", value)}
               disabled={busy}

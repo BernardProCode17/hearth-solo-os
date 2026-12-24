@@ -1,3 +1,4 @@
+import { getDocumentTypeLabel } from "@/lib/regionalTypes";
 import type { DocumentType, IsoTimestamp } from "@/types/contracts";
 
 /**
@@ -16,20 +17,7 @@ export interface DocumentLike {
   created_at?: IsoTimestamp;
 }
 
-export const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
-  id: "ID",
-  lease: "Lease",
-  insurance: "Insurance",
-  medical: "Medical",
-  pet: "Pet",
-  warranty: "Warranty",
-  tax: "Tax",
-  other: "Other",
-};
-
-export function getDocumentTypeLabel(type: DocumentType): string {
-  return DOCUMENT_TYPE_LABELS[type];
-}
+export { DOCUMENT_TYPE_LABELS, getDocumentTypeLabel } from "@/lib/regionalTypes";
 
 const MONTHS_SHORT = [
   "Jan",
@@ -123,6 +111,26 @@ export function buildNoteStoragePath(
     throw new Error("A signed-in user is required to store files.");
   }
   return `${owner}/${NOTES_PHOTO_FOLDER}/${now}-${sanitizeFileName(fileName)}`;
+}
+
+/** Sub-folder inside the private `vault` bucket used by vehicle photos (v1.9.0). */
+export const VEHICLE_PHOTO_FOLDER = "vehicles";
+
+/**
+ * Vehicle photo object path: `<userId>/vehicles/<timestamp>-<safeFileName>`.
+ * The first folder is still the user id, so the `vault` bucket RLS
+ * (`(storage.foldername(name))[1] = auth.uid()::text`) allows it unchanged.
+ */
+export function buildVehiclePhotoStoragePath(
+  userId: string,
+  fileName: string,
+  now: number = Date.now(),
+): string {
+  const owner = userId.trim();
+  if (owner.length === 0) {
+    throw new Error("A signed-in user is required to store files.");
+  }
+  return `${owner}/${VEHICLE_PHOTO_FOLDER}/${now}-${sanitizeFileName(fileName)}`;
 }
 
 /** Metadata-only rows created by Quick Create use a `pending/...` placeholder path. */

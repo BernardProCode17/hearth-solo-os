@@ -7,8 +7,10 @@ import {
   QuickTextField,
   type QuickFormProps,
 } from "@/components/quick-create/FormControls";
+import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { useBudget } from "@/context/BudgetContext";
+import { getBillCategoryOptions, getExpenseCategoryOptions } from "@/lib/expenseRules";
 import { validateBillDraft, validateExpenseDraft } from "@/lib/quickCreateRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
 import type { BillRecurrence, ExpenseStatus } from "@/types/contracts";
@@ -24,6 +26,9 @@ const MODE_OPTIONS: { value: MoneyMode; label: string }[] = [
  * v1.8.0 (migration 020 `expenses.status`): Expense-only status pills right
  * under Expense | Bill. Purchased = actual spend now (deducts Current Funds);
  * Planned = upcoming, counted in Fund → Planned Spend until marked purchased.
+ * v1.9.0 (Batch 3): Quick Create expenses default to **Planned** — nothing is
+ * posted as spent until the user confirms it was paid. Categories come from
+ * the shared presets (`expenseRules`) with a free-text custom override.
  */
 const EXPENSE_STATUS_OPTIONS: { value: ExpenseStatus; label: string }[] = [
   { value: "planned", label: "Planned" },
@@ -41,7 +46,7 @@ export function MoneyQuickForm({ onSaved }: QuickFormProps) {
   const { createExpense, createBill } = useBudget();
 
   const [mode, setMode] = useState<MoneyMode>("expense");
-  const [expenseStatus, setExpenseStatus] = useState<ExpenseStatus>("purchased");
+  const [expenseStatus, setExpenseStatus] = useState<ExpenseStatus>("planned");
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
   const [category, setCategory] = useState("");
@@ -51,6 +56,12 @@ export function MoneyQuickForm({ onSaved }: QuickFormProps) {
   const [recurrence, setRecurrence] = useState<BillRecurrence>("monthly");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  const categoryOptions =
+    mode === "expense" ? getExpenseCategoryOptions(category) : getBillCategoryOptions(category);
+  const selectedCategory =
+    categoryOptions.find((option) => option.value.toLowerCase() === category.trim().toLowerCase())
+      ?.value ?? null;
 
   const handleSave = async () => {
     if (saving) return;
@@ -116,8 +127,8 @@ export function MoneyQuickForm({ onSaved }: QuickFormProps) {
           />
           <Text className="mt-1.5 font-inter-regular text-xs text-text-secondary">
             {expenseStatus === "planned"
-              ? "Planned expenses aren't counted as spent yet — they count in Fund → Planned Spend until you mark them purchased."
-              : "Purchased expenses are logged as spent now and subtract from Current Funds."}
+              ? "Planned (default) — not posted as spent yet. It counts in Fund → Planned Spend until you mark it purchased."
+              : "Already paid — logged as spent now and subtracted from Current Funds."}
           </Text>
         </>
       ) : null}
@@ -139,11 +150,20 @@ export function MoneyQuickForm({ onSaved }: QuickFormProps) {
         required
       />
 
-      <QuickTextField
+      <OptionChipGroup
         label="Category"
+        options={categoryOptions}
+        value={selectedCategory}
+        onChange={(value) => setCategory(value)}
+        disabled={saving}
+      />
+
+      <QuickTextField
+        label="Custom category (optional)"
         value={category}
         onChangeText={setCategory}
-        placeholder="Optional, e.g. Utilities"
+        placeholder="Or type your own"
+        editable={!saving}
       />
 
       {mode === "expense" ? (

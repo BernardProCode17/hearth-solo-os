@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from "expo-router";
 
 import { ContactCard } from "@/components/contacts/ContactCard";
 import { ContactFormModal } from "@/components/contacts/ContactFormModal";
+import { ContactImportModal } from "@/components/contacts/ContactImportModal";
 import { ContextButton } from "@/components/navigation/ContextButton";
 import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
 import { useContacts } from "@/context/ContactsContext";
@@ -24,6 +25,10 @@ import {
   type ContactPayload,
   type ContactRelationshipFilter,
 } from "@/lib/contactRules";
+import {
+  IMPORTED_CONTACT_RELATIONSHIP,
+  type ContactImportCandidate,
+} from "@/lib/contactImportRules";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import { hearthTokens } from "@/theme/tokens";
@@ -53,6 +58,7 @@ export default function ContactsScreen() {
   const [favoritePendingIds, setFavoritePendingIds] = useState<string[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingContact, setEditingContact] = useState<ContactRow | null>(null);
+  const [importVisible, setImportVisible] = useState(false);
 
   const trimmedQuery = query.trim();
   const counts = countContactsByRelationship(contacts);
@@ -104,6 +110,28 @@ export default function ContactsScreen() {
 
   const handleDelete = async (contact: ContactRow) => {
     await deleteContact(contact.id);
+  };
+
+  /** Import the picked candidates as new contacts (one create per contact). */
+  const handleImportCandidates = async (candidates: ContactImportCandidate[]) => {
+    for (const candidate of candidates) {
+      await createContact({
+        full_name: candidate.fullName,
+        relationship: IMPORTED_CONTACT_RELATIONSHIP,
+        phone: candidate.phone,
+        email: candidate.email,
+        address: candidate.address,
+        address_unit: candidate.addressUnit,
+        city: candidate.city,
+        region: candidate.region,
+        postal_code: candidate.postalCode,
+        country_code: candidate.countryCode,
+        social_handles: null,
+        social_links: candidate.socialLinks,
+        notes: candidate.notes,
+        is_favorite: false,
+      });
+    }
   };
 
   const handleToggleFavorite = (contact: ContactRow) => {
@@ -206,11 +234,23 @@ export default function ContactsScreen() {
           })}
         </View>
 
-        <Text className="mt-3 font-inter-medium text-sm text-text-secondary">
-          {filtersActive
-            ? `${displayContacts.length} of ${contacts.length} ${contacts.length === 1 ? "contact" : "contacts"}`
-            : `${contacts.length} ${contacts.length === 1 ? "contact" : "contacts"}`}
-        </Text>
+        <View className="mt-3 flex-row items-center justify-between">
+          <Text className="font-inter-medium text-sm text-text-secondary">
+            {filtersActive
+              ? `${displayContacts.length} of ${contacts.length} ${contacts.length === 1 ? "contact" : "contacts"}`
+              : `${contacts.length} ${contacts.length === 1 ? "contact" : "contacts"}`}
+          </Text>
+          <Pressable
+            onPress={() => setImportVisible(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Import contacts"
+            hitSlop={6}
+            className="flex-row items-center rounded-full border border-border bg-surface px-3 py-1.5 active:opacity-80"
+          >
+            <Ionicons name="download-outline" size={14} color={hearthTokens.colors.primary} />
+            <Text className="ml-1.5 font-inter-semibold text-xs text-primary">Import</Text>
+          </Pressable>
+        </View>
 
         {error ? (
           <InlineError
@@ -277,6 +317,13 @@ export default function ContactsScreen() {
         onClose={() => setModalVisible(false)}
         onSubmit={handleSubmit}
         onDelete={handleDelete}
+      />
+
+      <ContactImportModal
+        visible={importVisible}
+        existingContacts={contacts}
+        onClose={() => setImportVisible(false)}
+        onImport={handleImportCandidates}
       />
     </View>
   );

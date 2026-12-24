@@ -371,11 +371,31 @@ function stepNextPayday(anchor: IsoDate, frequency: WorkPayFrequency): IsoDate |
 }
 
 /**
+ * Payday one period before `anchor` (v1.9.0, Batch 3): used to walk back
+ * through previous pay cycles. Mirrors `stepNextPayday` in reverse.
+ */
+function stepPreviousPayday(anchor: IsoDate, frequency: WorkPayFrequency): IsoDate | null {
+  if (frequency === "weekly") return addDaysToIso(anchor, -7);
+  if (frequency === "biweekly") return addDaysToIso(anchor, -14);
+  if (frequency === "monthly") return addMonthsClamped(anchor, -1);
+  // Semi-monthly: paid on the 1st and 16th of each month.
+  const { year, month, day } = parseIsoDateParts(anchor);
+  if (day >= 16) return makeIsoDate(year, month, 1);
+  const prevMonthTotal = year * 12 + (month - 1) - 1;
+  const prevYear = Math.floor(prevMonthTotal / 12);
+  const prevMonth = (((prevMonthTotal % 12) + 12) % 12) + 1;
+  return makeIsoDate(prevYear, prevMonth, 16);
+}
+
+/**
  * Next payday (>= today) for a job, advancing from its `next_payday` anchor
  * by `pay_frequency` until the date lands on or after today. Null when the
  * job has no anchor date.
  */
-export function getNextPayday(job: JobLike, todayIso: IsoDate): IsoDate | null {
+export function getNextPayday(
+  job: Pick<JobLike, "next_payday" | "pay_frequency">,
+  todayIso: IsoDate,
+): IsoDate | null {
   const anchor = job.next_payday;
   if (!anchor) return null;
   if (anchor >= todayIso) return anchor;
@@ -1091,4 +1111,232 @@ export function buildJobDetailRows(job: JobDetailLike, todayIso: IsoDate): JobDe
   rows.push({ label: "Job type", value: getJobTypeLabel(job.job_type) });
   rows.push({ label: "Status", value: job.is_active ? "Active" : "Archived" });
   return rows;
+}
+
+// ------------------------------------------------------------------
+// Pay cycles (v1.9.0, Batch 3): the period closed by a job's payday
+// ------------------------------------------------------------------
+
+export interface PayCycleJobInput {
+  pay_frequency: WorkPayFrequency;
+  next_payday: IsoDate | null;
+}
+
+export interface PayCycle {
+  startIso: IsoDate;
+  endIso: IsoDate;
+  /** Payday that closes the cycle (null when derived from today's calendar). */
+  paydayIso: IsoDate | null;
+  /** Inclusive length in days. */
+  days: number;
+  /** e.g. "Nov 30 – Dec 13". */
+  label: string;
+}
+
+const PAY_CYCLE_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function formatCycleDay(iso: IsoDate): string {
+  const { month, day } = parseIsoDateParts(iso);
+  return `${PAY_CYCLE_MONTHS[month - 1]} ${day}`;
+}
+
+export function formatPayCycleRangeLabel(startIso: IsoDate, endIso: IsoDate): string {
+  const startYear = startIso.slice(0, 4);
+  const endYear = endIso.slice(0, 4);
+  if (startYear === endYear) return `${formatCycleDay(startIso)} – ${formatCycleDay(endIso)}`;
+  return `${formatCycleDay(startIso)}, ${startYear} – ${formatCycleDay(endIso)}, ${endYear}`;
+}
+
+function buildCycle(startIso: IsoDate, endIso: IsoDate, paydayIso: IsoDate | null): PayCycle {
+  return {
+    startIso,
+    endIso,
+    paydayIso,
+    days: diffDaysIso(startIso, endIso) + 1,
+    label: formatPayCycleRangeLabel(startIso, endIso),
+  };
+}
+
+/**
+ * The pay cycle containing `todayIso` for a job. Anchored jobs use the payday
+ * that closes the cycle (`next_payday` + `pay_frequency`): weekly = 7 days,
+ * biweekly = 14 days, semi-monthly = the 1st–15th or 16th–end, monthly =
+ * (previous payday + 1) → payday. Jobs without a payday anchor fall back to
+ * the calendar period containing today.
+ */
+export function getPayCycleForJob(job: PayCycleJobInput, todayIso: IsoDate): PayCycle {
+  const frequency = job.pay_frequency;
+  const payday = getNextPayday(job, todayIso);
+  if (payday) {
+    if (frequency === "weekly") return buildCycle(addDaysToIso(payday, -6), payday, payday);
+    if (frequency === "biweekly") return buildCycle(addDaysToIso(payday, -13), payday, payday);
+    if (frequency === "monthly") {
+      return buildCycle(addDaysToIso(addMonthsClamped(payday, -1), 1), payday, payday);
+    }
+    const { year, month, day } = parseIsoDateParts(payday);
+    if (day >= 16) return buildCycle(makeIsoDate(year, month, 2), payday, payday);
+    const prevTotal = year * 12 + (month - 1) - 1;
+    const prevYear = Math.floor(prevTotal / 12);
+    const prevMonth = (((prevTotal % 12) + 12) % 12) + 1;
+    return buildCycle(makeIsoDate(prevYear, prevMonth, 17), payday, payday);
+  }
+
+  if (frequency === "monthly") {
+    const monthKey = getMonthKeyFromIso(todayIso);
+    const parts = monthKey.split("-");
+    const year = Number(parts[0] ?? "0");
+    const month = Number(parts[1] ?? "1");
+    return buildCycle(`${monthKey}-01`, makeIsoDate(year, month, daysInMonth(year, month)), null);
+  }
+  if (frequency === "semi_monthly") {
+    const { year, month, day } = parseIsoDateParts(todayIso);
+    if (day <= 15) return buildCycle(makeIsoDate(year, month, 1), makeIsoDate(year, month, 15), null);
+    return buildCycle(
+      makeIsoDate(year, month, 16),
+      makeIsoDate(year, month, daysInMonth(year, month)),
+      null,
+    );
+  }
+  if (frequency === "weekly") return buildCycle(addDaysToIso(todayIso, -6), todayIso, null);
+  return buildCycle(addDaysToIso(todayIso, -13), todayIso, null);
+}
+
+/**
+ * Neighbour cycle: delta -1 = previous, +1 = next (repeatable). Anchored jobs
+ * step payday to payday; jobs without an anchor step the fallback window.
+ */
+export function shiftPayCycle(job: PayCycleJobInput, cycle: PayCycle, delta: number): PayCycle {
+  if (delta === 0) return cycle;
+  const count = Math.abs(delta);
+  const direction = delta > 0 ? 1 : -1;
+
+  if (cycle.paydayIso) {
+    // Anchored cycles: step the payday itself. `getNextPayday` only advances
+    // forward from `next_payday`, so walking back must move the anchor.
+    let payday: IsoDate = cycle.paydayIso;
+    for (let i = 0; i < count; i++) {
+      const nextPayday =
+        direction > 0
+          ? stepNextPayday(payday, job.pay_frequency)
+          : stepPreviousPayday(payday, job.pay_frequency);
+      if (!nextPayday) break;
+      payday = nextPayday;
+    }
+    return getPayCycleForJob({ ...job, next_payday: payday }, payday);
+  }
+
+  // Jobs without an anchor: step the fallback calendar window.
+  let next = cycle;
+  for (let i = 0; i < count; i++) {
+    const reference =
+      direction > 0 ? addDaysToIso(next.endIso, 1) : addDaysToIso(next.startIso, -1);
+    next = getPayCycleForJob(job, reference);
+  }
+  return next;
+}
+
+/** True when todayIso falls inside the cycle. */
+export function isPayCycleCurrent(
+  cycle: Pick<PayCycle, "startIso" | "endIso">,
+  todayIso: IsoDate,
+): boolean {
+  return todayIso >= cycle.startIso && todayIso <= cycle.endIso;
+}
+
+/** Shifts for one job inside a pay cycle (oldest first) + paid hours / count. */
+export function selectShiftsInPayCycle<T extends ShiftLike>(
+  shifts: T[],
+  jobId: string,
+  cycle: Pick<PayCycle, "startIso" | "endIso">,
+): { shifts: T[]; hours: number; shiftCount: number } {
+  const matched = shifts
+    .filter(
+      (shift) =>
+        shift.job_id === jobId &&
+        shift.work_date >= cycle.startIso &&
+        shift.work_date <= cycle.endIso,
+    )
+    .sort((a, b) => {
+      if (a.work_date !== b.work_date) return a.work_date < b.work_date ? -1 : 1;
+      return (a.created_at ?? "").localeCompare(b.created_at ?? "");
+    });
+  const hours =
+    Math.round(matched.reduce((sum, shift) => sum + getShiftPaidHours(shift), 0) * 100) / 100;
+  return { shifts: matched, hours, shiftCount: matched.length };
+}
+
+export interface PayCycleSummary {
+  cycle: PayCycle;
+  jobId: string;
+  hours: number;
+  shiftCount: number;
+  gross: number;
+  incomeTax: number;
+  deductionsPct: number;
+  deductionsFixed: number;
+  totalDeductions: number;
+  net: number;
+}
+
+/** Pay periods per year for a frequency (salary + fixed deductions scale by it). */
+export function getPayPeriodsPerYear(frequency: WorkPayFrequency): number {
+  if (frequency === "weekly") return 52;
+  if (frequency === "biweekly") return 26;
+  if (frequency === "semi_monthly") return 24;
+  return 12;
+}
+
+/** Gross → net for one pay cycle of one job (partial cycles allowed). */
+export function summarizePayCycle(
+  job: JobLike,
+  shifts: ShiftLike[],
+  cycle: PayCycle,
+): PayCycleSummary {
+  const { shifts: selected, hours, shiftCount } = selectShiftsInPayCycle(shifts, job.id, cycle);
+  const rateCents = toCents(job.pay_rate);
+  const periodsPerYear = getPayPeriodsPerYear(job.pay_frequency);
+
+  let grossCents: number;
+  if (job.pay_type === "salary") {
+    grossCents = Math.round(rateCents / periodsPerYear);
+  } else if (job.pay_type === "per_shift") {
+    grossCents = shiftCount * rateCents;
+  } else {
+    grossCents = Math.round(
+      selected.reduce((sum, shift) => sum + getShiftPaidHours(shift) * rateCents, 0),
+    );
+  }
+
+  const incomeTaxCents = Math.round((grossCents * clampPct(job.income_tax_pct)) / 100);
+  const deductionsPctCents = Math.round((grossCents * clampPct(job.deductions_pct)) / 100);
+  // Fixed deductions are monthly amounts; scale them to the pay period.
+  const deductionsFixedCents = toCents((Math.max(0, job.deductions_fixed) * 12) / periodsPerYear);
+  const totalDeductionsCents = incomeTaxCents + deductionsPctCents + deductionsFixedCents;
+  const netCents = Math.max(0, grossCents - totalDeductionsCents);
+
+  return {
+    cycle,
+    jobId: job.id,
+    hours,
+    shiftCount,
+    gross: fromCents(grossCents),
+    incomeTax: fromCents(incomeTaxCents),
+    deductionsPct: fromCents(deductionsPctCents),
+    deductionsFixed: fromCents(deductionsFixedCents),
+    totalDeductions: fromCents(totalDeductionsCents),
+    net: fromCents(netCents),
+  };
 }

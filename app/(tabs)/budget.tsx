@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 
 import { BillRow } from "@/components/budget/BillRow";
 import { ExInView } from "@/components/budget/ExInView";
+import { ExpenseFilterSheet } from "@/components/budget/ExpenseFilterSheet";
+import { ExpenseFormModal, type ExpenseSavePayload } from "@/components/budget/ExpenseFormModal";
 import { ExpenseItem } from "@/components/budget/ExpenseItem";
 import { FundView } from "@/components/budget/FundView";
 import { BuyingView } from "@/components/buying/BuyingView";
@@ -11,11 +14,25 @@ import { EmptyState, GroupedCard, InlineError, ScreenHeader, SegmentedControl } 
 import { useBudget } from "@/context/BudgetContext";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { usePurchases } from "@/context/PurchasesContext";
-import { selectBudgetBills, selectRecentExpenses } from "@/lib/budgetRules";
+import { selectBudgetBills } from "@/lib/budgetRules";
+import { cn } from "@/lib/cn";
+import {
+  DEFAULT_EXPENSE_FILTER,
+  countActiveExpenseFilters,
+  filterExpenses,
+  getExpenseCategoriesInUse,
+  isExpenseFilterActive,
+  summarizeExpenses,
+  type ExpenseFilterState,
+} from "@/lib/expenseRules";
+import { formatCAD } from "@/lib/formatCAD";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
-import type { BudgetBillRow } from "@/types/contracts";
+import { hearthTokens, tabularNums } from "@/theme/tokens";
+import type { BudgetBillRow, ExpenseRow } from "@/types/contracts";
+
+/** Rows shown in the History list before the "showing N of M" note. */
+const EXPENSE_HISTORY_LIMIT = 20;
 
 type BudgetSection = "fund" | "exin" | "purchases";
 
@@ -52,7 +69,9 @@ export default function BudgetScreen() {
     pendingBillIds,
     refresh,
     markBillPaid,
+    createExpense,
     updateExpense,
+    deleteExpense,
   } = useBudget();
   const { refresh: refreshPurchases, refreshing: purchasesRefreshing } = usePurchases();
   const { refresh: refreshConsumables } = useConsumables();
@@ -69,6 +88,11 @@ export default function BudgetScreen() {
   );
   /** v1.8.0: planned expenses being marked purchased (deducts Current Funds once). */
   const [markingExpenseIds, setMarkingExpenseIds] = useState<string[]>([]);
+  /** v1.9.0 (Batch 3): History filter + Add/Edit expense modal. */
+  const [expenseFilter, setExpenseFilter] = useState<ExpenseFilterState>(DEFAULT_EXPENSE_FILTER);
+  const [filterSheetVisible, setFilterSheetVisible] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<ExpenseRow | null>(null);
+  const [expenseModalVisible, setExpenseModalVisible] = useState(false);
 
   useEffect(() => {
     const next = parseSectionParam(sectionParam);
@@ -81,7 +105,12 @@ export default function BudgetScreen() {
 
   const todayIso = getLocalTodayIso();
   const billOccurrences = selectBudgetBills(bills, todayIso);
-  const recentExpenses = selectRecentExpenses(expenses, 5);
+  const categoriesInUse = getExpenseCategoriesInUse(expenses);
+  const filteredExpenses = filterExpenses(expenses, expenseFilter, todayIso);
+  const visibleExpenses = filteredExpenses.slice(0, EXPENSE_HISTORY_LIMIT);
+  const expenseSummary = summarizeExpenses(filteredExpenses);
+  const filterActive = isExpenseFilterActive(expenseFilter);
+  const activeFilterCount = countActiveExpenseFilters(expenseFilter);
   const loadingBudget = loading && bills.length === 0 && expenses.length === 0;
 
   const handleMarkPaid = (bill: BudgetBillRow) => {
@@ -102,6 +131,25 @@ export default function BudgetScreen() {
   const handleRefresh = () => {
     void Promise.all([refresh(), refreshPurchases(), refreshConsumables()]);
   };
+
+  const openEditExpense = (expense: ExpenseRow) => {
+    setEditingExpense(expense);
+    setExpenseModalVisible(true);
+  };
+
+  const handleExpenseSubmit = async (payload: ExpenseSavePayload, expenseId: string | null) => {
+    if (expenseId) {
+      await updateExpense(expenseId, payload);
+      return;
+    }
+    await createExpense(payload);
+  };
+
+  const handleExpenseDelete = async (expense: ExpenseRow) => {
+    await deleteExpense(expense.id);
+  };
+
+  const resetExpenseFilters = () => setExpenseFilter(DEFAULT_EXPENSE_FILTER);
 
   return (
     <View className="flex-1 bg-canvas">
@@ -185,22 +233,86 @@ export default function BudgetScreen() {
             <ExInView />
 
             <View className="mt-6">
-              <Text className="mb-2 font-inter-semibold text-sm text-text-secondary">
-                Recent expenses
-              </Text>
-              {recentExpenses.length > 0 ? (
+              <View className="mb-2 flex-row items-center justify-between">
+                <Text className="font-inter-semibold text-sm text-text-secondary">
+                  Expense history
+                </Text>
+                <Pressable
+                  onPress={() => setFilterSheetVisible(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Filter expense history"
+                  hitSlop={6}
+                  className={cn(
+                    "flex-row items-center rounded-full border px-3 py-1.5 active:opacity-80",
+                    filterActive ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                  )}
+                >
+                  <Ionicons
+                    name="options-outline"
+                    size={14}
+                    color={filterActive ? hearthTokens.colors.primary : hearthTokens.colors.textSecondary}
+                  />
+                  <Text
+                    className={cn(
+                      "ml-1.5 font-inter-semibold text-xs",
+                      filterActive ? "text-primary" : "text-text-secondary",
+                    )}
+                  >
+                    {activeFilterCount > 0 ? `Filter (${activeFilterCount})` : "Filter"}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {filteredExpenses.length > 0 ? (
+                <View className="mb-3 flex-row rounded-xl border border-border bg-surface px-3 py-2.5">
+                  <View className="flex-1 pr-3">
+                    <Text className="font-inter-medium text-[11px] text-text-secondary">
+                      Purchased
+                    </Text>
+                    <Text
+                      style={tabularNums}
+                      className="mt-0.5 font-inter-bold text-base text-text-primary"
+                    >
+                      {formatCAD(expenseSummary.purchasedTotal)}
+                    </Text>
+                  </View>
+                  <View className="flex-1 border-l border-border pl-3">
+                    <Text className="font-inter-medium text-[11px] text-text-secondary">
+                      Planned
+                    </Text>
+                    <Text
+                      style={tabularNums}
+                      className="mt-0.5 font-inter-bold text-base text-warning"
+                    >
+                      {formatCAD(expenseSummary.plannedTotal)}
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
+              {visibleExpenses.length > 0 ? (
                 <GroupedCard>
-                  {recentExpenses.map((expense, index) => (
+                  {visibleExpenses.map((expense, index) => (
                     <ExpenseItem
                       key={expense.id}
                       expense={expense}
                       todayIso={todayIso}
                       divider={index > 0}
                       pending={markingExpenseIds.includes(expense.id)}
+                      onPress={() => openEditExpense(expense)}
                       onMarkPurchased={() => handleMarkPurchased(expense.id)}
                     />
                   ))}
                 </GroupedCard>
+              ) : expenses.length > 0 ? (
+                <EmptyState
+                  icon="options-outline"
+                  title="No expenses match"
+                  description="Try a different status, category, or date range."
+                  actionLabel="Clear filters"
+                  onAction={resetExpenseFilters}
+                  className="py-6"
+                />
               ) : (
                 <EmptyState
                   icon="card-outline"
@@ -209,15 +321,38 @@ export default function BudgetScreen() {
                   className="py-6"
                 />
               )}
-              {expenses.length > recentExpenses.length ? (
+              {filteredExpenses.length > visibleExpenses.length ? (
                 <Text className="mt-3 text-center font-inter-regular text-xs text-text-secondary">
-                  Showing the {recentExpenses.length} most recent of {expenses.length} expenses.
+                  Showing the {visibleExpenses.length} most recent of {filteredExpenses.length}{" "}
+                  matching expenses.
                 </Text>
               ) : null}
             </View>
           </>
         )}
       </ScrollView>
+
+      <ExpenseFilterSheet
+        visible={filterSheetVisible}
+        filter={expenseFilter}
+        onChange={setExpenseFilter}
+        categoriesInUse={categoriesInUse}
+        hasActiveFilters={filterActive}
+        onReset={resetExpenseFilters}
+        onClose={() => setFilterSheetVisible(false)}
+      />
+
+      <ExpenseFormModal
+        visible={expenseModalVisible}
+        expense={editingExpense}
+        todayIso={todayIso}
+        onClose={() => {
+          setExpenseModalVisible(false);
+          setEditingExpense(null);
+        }}
+        onSubmit={handleExpenseSubmit}
+        onDelete={handleExpenseDelete}
+      />
     </View>
   );
 }

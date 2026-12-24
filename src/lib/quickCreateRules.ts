@@ -1,3 +1,4 @@
+import { DOCUMENT_TYPE_LABELS } from "@/lib/regionalTypes";
 import type {
   BillRecurrence,
   DocumentType,
@@ -34,16 +35,9 @@ export const QUICK_ACTION_ORDER: QuickCreateActionKey[] = [
   "purchase",
 ];
 
-export const DOCUMENT_TYPE_OPTIONS: DocumentType[] = [
-  "id",
-  "lease",
-  "insurance",
-  "medical",
-  "pet",
-  "warranty",
-  "tax",
-  "other",
-];
+export const DOCUMENT_TYPE_OPTIONS: DocumentType[] = Object.keys(
+  DOCUMENT_TYPE_LABELS,
+) as DocumentType[];
 
 function normalizePathname(pathname: string): string {
   const trimmed = pathname.trim().toLowerCase();

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -14,11 +15,15 @@ import {
   EmptyState,
   GroupedCard,
   InlineError,
+  PrivateImage,
   ScreenHeader,
   StatusDot,
   type StatusDotTone,
 } from "@/components/ui";
-import { VehicleFormModal } from "@/components/vehicles/VehicleFormModal";
+import {
+  VehicleFormModal,
+  type VehiclePhotoDraft,
+} from "@/components/vehicles/VehicleFormModal";
 import { useSafety } from "@/context/SafetyContext";
 import { useVehicles } from "@/context/VehiclesContext";
 import { cn } from "@/lib/cn";
@@ -60,11 +65,13 @@ export default function VehiclesScreen() {
     createVehicle,
     updateVehicle,
     deleteVehicle,
+    setVehiclePhoto,
   } = useVehicles();
   const { profile } = useSafety();
 
   const [modalVisible, setModalVisible] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<VehicleRow | null>(null);
+  const [photoVehicle, setPhotoVehicle] = useState<VehicleRow | null>(null);
 
   const todayIso = getLocalTodayIso();
   const hasTransport = profile?.has_transport ?? false;
@@ -83,12 +90,23 @@ export default function VehiclesScreen() {
     setModalVisible(true);
   };
 
-  const handleSubmit = async (payload: VehiclePayload, vehicleId: string | null) => {
+  const handleSubmit = async (
+    payload: VehiclePayload,
+    vehicleId: string | null,
+  ): Promise<string | null> => {
     if (vehicleId) {
-      await updateVehicle(vehicleId, payload);
-      return;
+      const updated = await updateVehicle(vehicleId, payload);
+      return updated.id;
     }
-    await createVehicle(payload);
+    const created = await createVehicle(payload);
+    return created.id;
+  };
+
+  const handlePhotoChange = async (
+    vehicleId: string,
+    change: { file: VehiclePhotoDraft | null; remove: boolean },
+  ) => {
+    await setVehiclePhoto(vehicleId, change);
   };
 
   const handleDelete = async (vehicle: VehicleRow) => {
@@ -235,6 +253,15 @@ export default function VehiclesScreen() {
                     className={cn("px-4 py-3", index > 0 && "border-t border-border")}
                   >
                     <View className="flex-row items-center">
+                      {vehicle.photo_path ? (
+                        <PrivateImage
+                          storagePath={vehicle.photo_path}
+                          accessibilityLabel={`View ${vehicle.name} photo`}
+                          compact
+                          className="mr-2.5 h-12 w-12 rounded-xl"
+                          onPress={() => setPhotoVehicle(vehicle)}
+                        />
+                      ) : null}
                       <View className="flex-1 pr-2">
                         <Text
                           className="font-inter-medium text-sm text-text-primary"
@@ -317,8 +344,35 @@ export default function VehiclesScreen() {
         vehicle={editingVehicle}
         onClose={() => setModalVisible(false)}
         onSubmit={handleSubmit}
+        onPhotoChange={handlePhotoChange}
         onDelete={handleDelete}
       />
+
+      <Modal
+        visible={photoVehicle !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPhotoVehicle(null)}
+      >
+        <View className="flex-1 items-center justify-center bg-black/80 px-4">
+          {photoVehicle?.photo_path ? (
+            <PrivateImage
+              storagePath={photoVehicle.photo_path}
+              accessibilityLabel={`${photoVehicle.name} photo`}
+              contentFit="contain"
+              className="h-80 w-full rounded-2xl"
+            />
+          ) : null}
+          <Pressable
+            onPress={() => setPhotoVehicle(null)}
+            accessibilityRole="button"
+            accessibilityLabel="Close vehicle photo"
+            className="mt-4 rounded-xl bg-surface px-5 py-2.5 active:opacity-80"
+          >
+            <Text className="font-inter-semibold text-sm text-text-primary">Close</Text>
+          </Pressable>
+        </View>
+      </Modal>
     </View>
   );
 }

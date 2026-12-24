@@ -4,27 +4,27 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useLocalSearchParams } from "expo-router";
 
 import { EmptyState, GroupedCard, InlineError, ScreenHeader } from "@/components/ui";
+import { IncomeEntryFormModal } from "@/components/work/IncomeEntryFormModal";
 import { JobDetailSheet } from "@/components/work/JobDetailSheet";
 import { JobFormModal } from "@/components/work/JobFormModal";
 import { JobRow } from "@/components/work/JobRow";
 import { LogShiftModal } from "@/components/work/LogShiftModal";
+import { OtherIncomeSection } from "@/components/work/OtherIncomeSection";
+import { ShiftPayCycleSection } from "@/components/work/ShiftPayCycleSection";
 import { WorkSummaryCards } from "@/components/work/WorkSummaryCards";
 import { useSafety } from "@/context/SafetyContext";
 import { useWork } from "@/context/WorkContext";
+import type { IncomePayload } from "@/lib/incomeRules";
 import { goBackOr } from "@/lib/navigation";
-import { formatShortDate, getLocalTodayIso } from "@/lib/taskRules";
+import { getLocalTodayIso } from "@/lib/taskRules";
 import {
   buildWorkSummary,
-  formatHours,
-  getShiftPaidHours,
-  selectRecentShifts,
   sortJobsForWork,
   type JobPayload,
   type ShiftPayload,
 } from "@/lib/workRules";
 import { hearthTokens } from "@/theme/tokens";
-import type { JobRow as JobRowData, WorkShiftRow } from "@/types/contracts";
-import { cn } from "@/lib/cn";
+import type { IncomeEntryRow, JobRow as JobRowData, WorkShiftRow } from "@/types/contracts";
 
 /**
  * Work & Income Tracker (#14, v1.2): multi-job list (full-time, part-time,
@@ -41,6 +41,7 @@ export default function WorkScreen() {
   const {
     jobs,
     shifts,
+    incomeEntries,
     loading,
     refreshing,
     error,
@@ -53,6 +54,9 @@ export default function WorkScreen() {
     createShift,
     updateShift,
     deleteShift,
+    createIncomeEntry,
+    updateIncomeEntry,
+    deleteIncomeEntry,
   } = useWork();
 
   const [jobModalVisible, setJobModalVisible] = useState(false);
@@ -60,6 +64,8 @@ export default function WorkScreen() {
   const [detailJob, setDetailJob] = useState<JobRowData | null>(null);
   const [shiftModalVisible, setShiftModalVisible] = useState(false);
   const [editingShift, setEditingShift] = useState<WorkShiftRow | null>(null);
+  const [incomeModalVisible, setIncomeModalVisible] = useState(false);
+  const [editingIncome, setEditingIncome] = useState<IncomeEntryRow | null>(null);
   const autoLogHandled = useRef(false);
 
   const todayIso = getLocalTodayIso();
@@ -71,7 +77,6 @@ export default function WorkScreen() {
   );
   const activeJobs = useMemo(() => sortJobsForWork(jobs.filter((job) => job.is_active)), [jobs]);
   const archivedJobs = useMemo(() => sortJobsForWork(jobs.filter((job) => !job.is_active)), [jobs]);
-  const recentShifts = useMemo(() => selectRecentShifts(shifts, jobs, 12), [shifts, jobs]);
   const breakdownByJob = useMemo(
     () => new Map(summary.perJob.map((row) => [row.jobId, row])),
     [summary.perJob],
@@ -112,6 +117,16 @@ export default function WorkScreen() {
     setShiftModalVisible(true);
   }, []);
 
+  const openAddIncome = useCallback(() => {
+    setEditingIncome(null);
+    setIncomeModalVisible(true);
+  }, []);
+
+  const openEditIncome = useCallback((entry: IncomeEntryRow) => {
+    setEditingIncome(entry);
+    setIncomeModalVisible(true);
+  }, []);
+
   // ExIn shortcut ("Log shift") and onboarding ("I have a primary job") pass
   // ?log=1 → open the Log Shift / Job form exactly once, then clear the param so
   // re-renders, refreshes, or navigating back never re-trigger the modal.
@@ -147,6 +162,18 @@ export default function WorkScreen() {
 
   const handleShiftDelete = async (shift: WorkShiftRow) => {
     await deleteShift(shift.id);
+  };
+
+  const handleIncomeSubmit = async (payload: IncomePayload, entryId: string | null) => {
+    if (entryId) {
+      await updateIncomeEntry(entryId, payload);
+    } else {
+      await createIncomeEntry(payload);
+    }
+  };
+
+  const handleIncomeDelete = async (entry: IncomeEntryRow) => {
+    await deleteIncomeEntry(entry.id);
   };
 
   const handleToggleActive = (job: JobRowData) => {
@@ -191,19 +218,27 @@ export default function WorkScreen() {
           />
         ) : null}
 
-        {loading && jobs.length === 0 ? (
+        {loading && jobs.length === 0 && incomeEntries.length === 0 ? (
           <View className="items-center py-10">
             <ActivityIndicator color={hearthTokens.colors.primary} />
           </View>
         ) : jobs.length === 0 ? (
-          <EmptyState
-            icon="briefcase-outline"
-            title="No jobs yet"
-            description="Add your full-time, part-time, or gig jobs to estimate income, track shifts, and see your next payday."
-            actionLabel="Add job"
-            onAction={openAddJob}
-            className="py-10"
-          />
+          <>
+            <EmptyState
+              icon="briefcase-outline"
+              title="No jobs yet"
+              description="Add your full-time, part-time, or gig jobs to track shifts and paydays. No job but still receive income? Add it under Other income below."
+              actionLabel="Add job"
+              onAction={openAddJob}
+              className="py-10"
+            />
+            <OtherIncomeSection
+              incomeEntries={incomeEntries}
+              todayIso={todayIso}
+              onAdd={openAddIncome}
+              onEdit={openEditIncome}
+            />
+          </>
         ) : (
           <>
             {activeJobs.length > 0 ? (
@@ -259,78 +294,20 @@ export default function WorkScreen() {
               </>
             ) : null}
 
-            <View className="mt-6 flex-row items-center justify-between">
-              <Text className="font-inter-semibold text-sm text-text-secondary">Shifts</Text>
-              <Pressable
-                onPress={openLogShift}
-                accessibilityRole="button"
-                accessibilityLabel="Log shift"
-                className="flex-row items-center rounded-full bg-primary px-3.5 py-1.5 active:opacity-80"
-              >
-                <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
-                <Text className="ml-1 font-inter-semibold text-sm text-white">Log shift</Text>
-              </Pressable>
-            </View>
+            <ShiftPayCycleSection
+              jobs={activeJobs}
+              shifts={shifts}
+              todayIso={todayIso}
+              onEditShift={openEditShift}
+              onLogShift={openLogShift}
+            />
 
-            {recentShifts.length > 0 ? (
-              <GroupedCard className="mt-3">
-                {recentShifts.map((entry, index) => {
-                  const shiftExtras: string[] = [];
-                  if ((entry.shift.break_minutes ?? 0) > 0) {
-                    shiftExtras.push(`${entry.shift.break_minutes}m break`);
-                  }
-                  if (entry.shift.left_early) {
-                    const earlyMinutes = entry.shift.left_early_minutes ?? 0;
-                    shiftExtras.push(earlyMinutes > 0 ? `left ${earlyMinutes}m early` : "left early");
-                  }
-                  return (
-                    <Pressable
-                      key={entry.shift.id}
-                      onPress={() => openEditShift(entry.shift)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Edit shift at ${entry.jobName} on ${entry.shift.work_date}`}
-                      className={cn(
-                        "flex-row items-center px-4 py-3 active:bg-surface-secondary",
-                        index > 0 && "border-t border-border",
-                      )}
-                    >
-                      <View className="flex-1 pr-2">
-                        <Text
-                          className="font-inter-semibold text-sm text-text-primary"
-                          numberOfLines={1}
-                        >
-                          {entry.jobName}
-                          {entry.jobArchived ? " (archived)" : ""}
-                        </Text>
-                        <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                          {formatShortDate(entry.shift.work_date, todayIso)} ·{" "}
-                          {formatHours(getShiftPaidHours(entry.shift))} paid
-                          {shiftExtras.length > 0 ? ` · ${shiftExtras.join(" · ")}` : ""}
-                          {entry.shift.notes ? ` · ${entry.shift.notes}` : ""}
-                        </Text>
-                      </View>
-                      <Ionicons
-                        name="chevron-forward"
-                        size={18}
-                        color={hearthTokens.colors.textSecondary}
-                      />
-                    </Pressable>
-                  );
-                })}
-              </GroupedCard>
-            ) : (
-              <GroupedCard className="mt-3">
-                <View className="px-4 py-3.5">
-                  <Text className="font-inter-medium text-sm text-text-primary">
-                    No shifts logged yet
-                  </Text>
-                  <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                    Tap Log shift to record days or hours worked — they power your this-month
-                    income estimate in Budget → ExIn.
-                  </Text>
-                </View>
-              </GroupedCard>
-            )}
+            <OtherIncomeSection
+              incomeEntries={incomeEntries}
+              todayIso={todayIso}
+              onAdd={openAddIncome}
+              onEdit={openEditIncome}
+            />
           </>
         )}
       </ScrollView>
@@ -368,6 +345,18 @@ export default function WorkScreen() {
         onClose={() => setShiftModalVisible(false)}
         onSubmit={handleShiftSubmit}
         onDelete={handleShiftDelete}
+      />
+
+      <IncomeEntryFormModal
+        visible={incomeModalVisible}
+        entry={editingIncome}
+        todayIso={todayIso}
+        onClose={() => {
+          setIncomeModalVisible(false);
+          setEditingIncome(null);
+        }}
+        onSubmit={handleIncomeSubmit}
+        onDelete={handleIncomeDelete}
       />
     </View>
   );
