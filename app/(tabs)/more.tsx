@@ -3,7 +3,6 @@ import { ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 
-import { AboutKeepwellCard } from "@/components/more/AboutKeepwellCard";
 import { MoreSignOutButton } from "@/components/navigation/MoreSignOutButton";
 import { SettingsGearButton } from "@/components/navigation/SettingsGearButton";
 import {
@@ -22,6 +21,7 @@ import { useRenterCare } from "@/context/RenterCareContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useVehicles } from "@/context/VehiclesContext";
 import { useWork } from "@/context/WorkContext";
+import { KEEPWELL_APP_VERSION } from "@/lib/feedbackRules";
 import { countExpiringIdCards } from "@/lib/idCardRules";
 import {
   buildLeaseCountdown,
@@ -62,8 +62,9 @@ type MoreSection = {
  * Safety & ICE Card (gated by `home_profile.has_pets`). The header keeps the
  * Settings gear (right); Sign out is the last row of the App card (v1.5.3,
  * hidden while signed out) with its confirm modal. v1.14.1: the About Keepwell
- * OS card (brand mark, version, Check for updates, Privacy Policy / Terms
- * rows — no Email support row) lives in this App section, below the App card.
+ * OS card moved into this App section. v1.14.2: it is now an
+ * `About Keepwell OS` row (v1.14.x · Updates, legal & app info) between
+ * Feedback and Sign out that opens the dedicated `/about` screen.
  */
 export default function MoreScreen() {
   const { consumables } = useConsumables();
@@ -238,6 +239,14 @@ export default function MoreScreen() {
           href: "/feedback" as Href,
           icon: "chatbubble-ellipses-outline",
         },
+        {
+          // v1.14.2: About sits between Feedback and Sign out and opens /about.
+          key: "about",
+          label: "About Keepwell OS",
+          description: `v${KEEPWELL_APP_VERSION} · Updates, legal & app info`,
+          href: "/about" as Href,
+          icon: "information-circle-outline",
+        },
       ],
     },
   ];
@@ -296,7 +305,6 @@ export default function MoreScreen() {
                 <MoreSignOutButton divider={section.links.length > 0} />
               ) : null}
             </GroupedCard>
-            {section.key === "app" ? <AboutKeepwellCard className="mt-3" /> : null}
           </View>
         ))}
       </ScrollView>

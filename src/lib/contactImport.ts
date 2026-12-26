@@ -57,7 +57,9 @@ export async function importContactsFromDevice(): Promise<ContactImportCandidate
 export async function importContactsFromVcfFile(): Promise<ContactImportCandidate[]> {
   const result = await DocumentPicker.getDocumentAsync({
     type: ["text/vcard", "text/x-vcard", "text/plain", "*/*"],
-    copyToCacheDirectory: true,
+    // v1.14.2: read the granted content:// URI directly (Expo Go cannot read
+    // the host.exp.exponent/cache/DocumentPicker copies).
+    copyToCacheDirectory: false,
     multiple: false,
   });
   if (result.canceled) return [];

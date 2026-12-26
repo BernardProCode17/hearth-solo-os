@@ -28,18 +28,19 @@ const STATUS_TONE_TEXT_CLASS: Record<UpdateStatusTone, string> = {
 };
 
 export type AboutKeepwellCardProps = {
-  /** Extra wrapper classes (e.g. top spacing inside the More App section). */
+  /** Extra wrapper classes (e.g. top spacing on the About screen). */
   className?: string;
 };
 
 /**
- * About Keepwell OS (v1.14.0, moved here in v1.14.1): rendered in the
- * **More → App** section below the App rows card. Brand mark, name
- * (Keepwell OS · Solo OS), version, one-line description, a "Check for
- * updates" OTA check (honest status in Expo Go / dev / web / unconfigured
- * builds, reload prompt when an update was downloaded) and the shared Privacy
- * Policy / Terms of Service rows. Intentionally **no** Email support row —
- * support lives solely inside Feedback (v1.14.1).
+ * About Keepwell OS card (v1.14.0 → v1.14.1 → v1.14.2): the body of the
+ * `/about` screen, reached from the **More → App** card's `About Keepwell OS`
+ * row (between Feedback and Sign out). Brand mark, name (Keepwell OS · Solo
+ * OS), version, one-line description, a "Check for updates" OTA check (honest
+ * status in Expo Go / dev / web / unconfigured builds, reload prompt when an
+ * update was downloaded) and the shared Privacy Policy / Terms of Service
+ * rows. Intentionally **no** Email support row — support lives solely inside
+ * Feedback (v1.14.1).
  */
 export function AboutKeepwellCard({ className }: AboutKeepwellCardProps) {
   const colors = useThemeColors();

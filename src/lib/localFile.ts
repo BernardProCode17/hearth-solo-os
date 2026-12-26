@@ -5,24 +5,22 @@ import { decodeBase64Bytes } from "@/lib/base64";
 import { devLog, getErrorDetail } from "@/lib/devLog";
 
 /**
- * Read the bytes of a picked local file (v1.5.3 → v1.14.1).
+ * Read the bytes of a picked local file (v1.5.3 → v1.14.1 → v1.14.2).
  *
- * On native the global `fetch` is `expo/fetch`: its file-URL interceptor
- * answers a local URI it cannot resolve with a 404 whose body is the 14-byte
- * text "File not found" instead of throwing, so `fetch(uri)` is never used for
- * a picked file. `expo-file-system`'s `File.arrayBuffer()` reads the real
- * bytes for `file://` paths, but Android's document picker can also hand back
- * a `content://` (SAF) URI — e.g. Google Drive / Downloads / "Documents" — and
- * the `File` class cannot open those (`Paths.join` + native `validatePath`
- * throws), which used to surface as a generic "Could not read the selected
- * file." banner. Native reads therefore try, in order:
+ * v1.14.2 (Expo Go Android hotfix): `DocumentPicker` now runs with
+ * `copyToCacheDirectory: false`, so Android hands back the granted
+ * `content://` URI directly. Expo Go's `expo-file-system` cannot read the
+ * `host.exp.exponent/cache/DocumentPicker/...` copies (Missing 'READ'
+ * permission / isn't readable), and the `File` class cannot open a
+ * `content://` URI at all — so native reads now go:
  *
- *   1. `File(uri).arrayBuffer()` for `file://` URIs (the fast path).
- *   2. `expo-file-system/legacy` `copyAsync` into the app cache directory
- *      (handles `content://` / SAF URIs on Android), then read the `file://`
- *      copy and delete it.
- *   3. `readAsStringAsync(uri, { encoding: Base64 })` + a tiny pure base64
- *      decoder as the last resort.
+ *   1. `fetch(uri)` → `arrayBuffer()` (works on `content://` in React Native
+ *      without touching `ExponentFileSystem`'s sandbox checks).
+ *   2. `XMLHttpRequest` with `responseType = "arraybuffer"` (non-fetch path).
+ *   3. `expo-file-system`: `File(uri).bytes()` (file:// paths),
+ *      `expo-file-system/legacy` `copyAsync` into the app cache directory +
+ *      read the copy (deleted afterwards), then `readAsStringAsync(…, Base64)`
+ *      + the pure base64 decoder.
  *
  * On web the picker yields blob:/data: URLs, so the browser `fetch` is kept
  * with an explicit `response.ok` check. Every attempt's real error is logged
@@ -31,10 +29,6 @@ import { devLog, getErrorDetail } from "@/lib/devLog";
 
 function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-}
-
-function isFileUri(uri: string): boolean {
-  return /^file:\/\//i.test(uri);
 }
 
 async function loadLegacyFileSystem() {
@@ -62,17 +56,67 @@ async function removeCacheFile(path: string): Promise<void> {
   }
 }
 
-/** Strategy 2: legacy copy → read the `file://` cache copy → delete it. */
+/** Strategy 1: `fetch(uri)` → arrayBuffer (content:// safe in React Native). */
+async function readViaFetch(uri: string): Promise<ArrayBuffer> {
+  const response = await fetch(uri);
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status}`);
+  }
+  const buffer = await response.arrayBuffer();
+  if (!buffer || buffer.byteLength === 0) {
+    throw new Error("Empty response body");
+  }
+  return buffer;
+}
+
+/** Strategy 2: XMLHttpRequest with `responseType = "arraybuffer"`. */
+function readViaXhr(uri: string): Promise<ArrayBuffer> {
+  return new Promise<ArrayBuffer>((resolve, reject) => {
+    if (typeof XMLHttpRequest === "undefined") {
+      reject(new Error("XMLHttpRequest is unavailable"));
+      return;
+    }
+    try {
+      const request = new XMLHttpRequest();
+      request.open("GET", uri, true);
+      request.responseType = "arraybuffer";
+      request.onload = () => {
+        const status = request.status;
+        const ok = (status >= 200 && status < 300) || status === 0;
+        const buffer = request.response as ArrayBuffer | null;
+        if (ok && buffer && buffer.byteLength > 0) {
+          resolve(buffer);
+          return;
+        }
+        reject(new Error(ok ? "Empty response body" : `HTTP ${status}`));
+      };
+      request.onerror = () => reject(new Error("XHR request failed"));
+      request.onabort = () => reject(new Error("XHR request aborted"));
+      request.send();
+    } catch (error) {
+      reject(error);
+    }
+  });
+}
+
+/** Strategy 3a: expo-file-system `File.bytes()` (file:// paths). */
+async function readViaFileBytes(uri: string): Promise<ArrayBuffer> {
+  const bytes = await new File(uri).bytes();
+  return toArrayBuffer(bytes);
+}
+
+/** Strategy 3b: legacy copy into the app cache → read the copy → delete it. */
 async function readViaCacheCopy(uri: string): Promise<ArrayBuffer> {
   const copyPath = await copyUriToCache(uri);
   try {
-    return await new File(copyPath).arrayBuffer();
+    const bytes = await new File(copyPath).bytes();
+    return toArrayBuffer(bytes);
   } finally {
     await removeCacheFile(copyPath);
   }
 }
 
-/** Strategy 3: legacy base64 read → bytes. */
+/** Strategy 3c: legacy base64 read → bytes. */
 async function readViaBase64(uri: string): Promise<ArrayBuffer> {
   const legacy = await loadLegacyFileSystem();
   const base64 = await legacy.readAsStringAsync(uri, {
@@ -81,29 +125,43 @@ async function readViaBase64(uri: string): Promise<ArrayBuffer> {
   return toArrayBuffer(decodeBase64Bytes(base64));
 }
 
-/** Read a native picked file with the strategy chain; throws the real detail. */
+/** Run one read strategy, recording its real error when it fails. */
+async function attempt(
+  label: string,
+  run: () => Promise<ArrayBuffer>,
+  reasons: string[],
+): Promise<ArrayBuffer | null> {
+  try {
+    const buffer = await run();
+    if (buffer && buffer.byteLength > 0) return buffer;
+    reasons.push(`${label}: empty response`);
+  } catch (error) {
+    reasons.push(`${label}: ${getErrorDetail(error)}`);
+  }
+  return null;
+}
+
+/**
+ * Read a native picked file with the strategy chain (fetch → XHR →
+ * expo-file-system) and throw the joined real reasons when every attempt fails.
+ */
 export async function readNativeFileBytes(uri: string): Promise<ArrayBuffer> {
   const reasons: string[] = [];
 
-  if (isFileUri(uri)) {
-    try {
-      return await new File(uri).arrayBuffer();
-    } catch (error) {
-      reasons.push(`File(): ${getErrorDetail(error)}`);
-    }
-  }
+  const fromFetch = await attempt("fetch", () => readViaFetch(uri), reasons);
+  if (fromFetch) return fromFetch;
 
-  try {
-    return await readViaCacheCopy(uri);
-  } catch (error) {
-    reasons.push(`cache copy: ${getErrorDetail(error)}`);
-  }
+  const fromXhr = await attempt("xhr", () => readViaXhr(uri), reasons);
+  if (fromXhr) return fromXhr;
 
-  try {
-    return await readViaBase64(uri);
-  } catch (error) {
-    reasons.push(`base64: ${getErrorDetail(error)}`);
-  }
+  const fromFile = await attempt("file", () => readViaFileBytes(uri), reasons);
+  if (fromFile) return fromFile;
+
+  const fromCopy = await attempt("cache copy", () => readViaCacheCopy(uri), reasons);
+  if (fromCopy) return fromCopy;
+
+  const fromBase64 = await attempt("base64", () => readViaBase64(uri), reasons);
+  if (fromBase64) return fromBase64;
 
   const detail = reasons.join(" | ");
   devLog("Could not read a picked file", { uri, detail });

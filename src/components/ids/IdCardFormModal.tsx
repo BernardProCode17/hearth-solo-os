@@ -147,7 +147,10 @@ export function IdCardFormModal({
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: [...VAULT_ALLOWED_MIME_TYPES],
-        copyToCacheDirectory: true,
+        // v1.14.2: keep the granted content:// URI — Expo Go cannot read the
+        // host.exp.exponent/cache/DocumentPicker copies (Missing 'READ'
+        // permission), and readPickedFileBytes reads content:// via fetch.
+        copyToCacheDirectory: false,
         multiple: false,
       });
       if (result.canceled) return;
@@ -156,6 +159,7 @@ export function IdCardFormModal({
       const check = validateVaultFile({
         mimeType: asset.mimeType ?? null,
         size: asset.size ?? null,
+        fileName: asset.name ?? null,
       });
       if (!check.ok) {
         setError(check.error);
