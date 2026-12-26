@@ -1,3 +1,4 @@
+import { devLog, getErrorDetail } from "@/lib/devLog";
 import { readPickedFileBytes } from "@/lib/localFile";
 import {
   formatStorageErrorForDisplay,
@@ -14,6 +15,7 @@ import {
   buildVehiclePhotoStoragePath,
   buildVaultStoragePath,
   isPendingStoragePath,
+  sanitizeFileName,
   validateVaultFile,
 } from "@/lib/vaultRules";
 
@@ -48,16 +50,20 @@ export async function uploadVaultFile(
     throw new Error(validation.error);
   }
 
+  // v1.14.1: strip spaces/parentheses/special characters up front and keep the
+  // extension (MIME-derived when the picked name has none) so the stored object
+  // name is clean on every platform.
+  const safeFileName = sanitizeFileName(file.name, validation.mimeType);
   const storagePath =
     options.folder === "maintenance"
-      ? buildMaintenanceStoragePath(userId, file.name)
+      ? buildMaintenanceStoragePath(userId, safeFileName)
       : options.folder === "notes"
-        ? buildNoteStoragePath(userId, file.name)
+        ? buildNoteStoragePath(userId, safeFileName)
         : options.folder === "vehicles"
-          ? buildVehiclePhotoStoragePath(userId, file.name)
+          ? buildVehiclePhotoStoragePath(userId, safeFileName)
           : options.folder === "support"
-            ? buildSupportScreenshotPath(userId, file.name)
-            : buildVaultStoragePath(userId, file.name);
+            ? buildSupportScreenshotPath(userId, safeFileName)
+            : buildVaultStoragePath(userId, safeFileName);
   const contentType = validation.mimeType;
 
   let bytes: ArrayBuffer;
@@ -65,8 +71,16 @@ export async function uploadVaultFile(
     // v1.5.3: expo-file-system on native, browser fetch with an ok-check on
     // web — never upload an HTTP error body (the old Android "File not found").
     bytes = await readPickedFileBytes(file.uri);
-  } catch {
-    throw new Error("Could not read the selected file. Please try again.");
+  } catch (error) {
+    // v1.14.1: never swallow the real read failure — log it in dev and show
+    // the detail in the dev banner, keep the friendly copy in release builds.
+    const detail = getErrorDetail(error);
+    devLog("Vault upload could not read the selected file", detail);
+    throw new Error(
+      __DEV__
+        ? `Could not read the selected file (${detail}). Please try again.`
+        : "Could not read the selected file. Please try again.",
+    );
   }
 
   const bytesError = getUploadBytesError(bytes, {

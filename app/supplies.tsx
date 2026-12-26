@@ -213,7 +213,7 @@ export default function SuppliesScreen() {
               <EmptyState
                 icon="cube-outline"
                 title="No items yet"
-                description="Log items you already own — tap the green + button to add one, or turn on Add to Supplies inventory when marking a purchase bought."
+                description="Log items you already own — tap the + button to add one, or turn on Add to Supplies inventory when marking a purchase bought."
                 className="py-10"
               />
             )}

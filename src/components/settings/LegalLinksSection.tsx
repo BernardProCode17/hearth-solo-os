@@ -9,10 +9,11 @@ import type { LegalDocKey } from "@/lib/legalContent";
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
 /**
- * Reusable legal + support link rows (v1.14.0): one shared source for the
- * Privacy Policy / Terms of Service rows and the Email support quick link so
- * the About Keepwell OS card (and any future surface) never duplicates them.
- * Both legal rows open the existing in-app readable `app/legal.tsx` route.
+ * Reusable legal link rows (v1.14.0): one shared source for the Privacy Policy
+ * / Terms of Service rows so the About Keepwell OS card (and any future
+ * surface) never duplicates them. Both rows open the existing in-app readable
+ * `app/legal.tsx` route. v1.14.1: the old `SupportEmailRow` was removed — the
+ * About card no longer links to Email support (support lives in Feedback only).
  */
 export const LEGAL_LINK_ROWS: {
   doc: LegalDocKey;
@@ -66,38 +67,5 @@ export function LegalLinksRows({ dividerFirst = true }: LegalLinksRowsProps) {
         </Pressable>
       ))}
     </>
-  );
-}
-
-export type SupportEmailRowProps = {
-  /** Draw a hairline divider above the row (default true). */
-  divider?: boolean;
-};
-
-/** Quick link to Feedback -> Email support (`/feedback?tab=support`). */
-export function SupportEmailRow({ divider = true }: SupportEmailRowProps) {
-  const colors = useThemeColors();
-
-  return (
-    <Pressable
-      onPress={() => router.push({ pathname: "/feedback", params: { tab: "support" } })}
-      accessibilityRole="button"
-      accessibilityLabel="Email support"
-      accessibilityHint="Opens Feedback on the Email support tab"
-      className={`flex-row items-center py-3 active:opacity-70 ${
-        divider ? "border-t border-border" : ""
-      }`}
-    >
-      <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-        <Ionicons name="mail-outline" size={18} color={colors.primary} />
-      </View>
-      <View className="flex-1">
-        <Text className="font-inter-semibold text-sm text-text-primary">Email support</Text>
-        <Text className="font-inter-regular text-xs text-text-secondary">
-          Open a support ticket or email us
-        </Text>
-      </View>
-      <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
-    </Pressable>
   );
 }

@@ -3,6 +3,7 @@ import { ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router, type Href } from "expo-router";
 
+import { AboutKeepwellCard } from "@/components/more/AboutKeepwellCard";
 import { MoreSignOutButton } from "@/components/navigation/MoreSignOutButton";
 import { SettingsGearButton } from "@/components/navigation/SettingsGearButton";
 import {
@@ -60,7 +61,9 @@ type MoreSection = {
  * appears when the profile owns transport (v1.3.1); Pet Care lives inside
  * Safety & ICE Card (gated by `home_profile.has_pets`). The header keeps the
  * Settings gear (right); Sign out is the last row of the App card (v1.5.3,
- * hidden while signed out) with its confirm modal.
+ * hidden while signed out) with its confirm modal. v1.14.1: the About Keepwell
+ * OS card (brand mark, version, Check for updates, Privacy Policy / Terms
+ * rows — no Email support row) lives in this App section, below the App card.
  */
 export default function MoreScreen() {
   const { consumables } = useConsumables();
@@ -293,6 +296,7 @@ export default function MoreScreen() {
                 <MoreSignOutButton divider={section.links.length > 0} />
               ) : null}
             </GroupedCard>
+            {section.key === "app" ? <AboutKeepwellCard className="mt-3" /> : null}
           </View>
         ))}
       </ScrollView>

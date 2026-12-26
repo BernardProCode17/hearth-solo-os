@@ -386,7 +386,7 @@ export default function MaintenanceScreen() {
           <EmptyState
             icon="construct-outline"
             title="No maintenance requests yet"
-            description="Log a repair request with the green + button — category, priority, key dates, photos, landlord contact, and cost estimate stay in one place."
+            description="Log a repair request with the + button — category, priority, key dates, photos, landlord contact, and cost estimate stay in one place."
             className="py-8"
           />
         )}

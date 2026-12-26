@@ -382,7 +382,7 @@ export default function NotesScreen() {
 
             {!hasNotebooks ? (
               <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-                Group related notes into notebooks — tap the green + button and choose New Notebook
+                Group related notes into notebooks — tap the + button and choose New Notebook
                 (e.g. Recipes, Lease, Pet care).
               </Text>
             ) : null}
@@ -431,7 +431,7 @@ export default function NotesScreen() {
                   <EmptyState
                     icon="document-text-outline"
                     title="No notes in this notebook yet"
-                    description={`Tap the green + button — new notes are filed into ${selectedGroup.notebook.title}.`}
+                    description={`Tap the + button — new notes are filed into ${selectedGroup.notebook.title}.`}
                     className="py-10"
                   />
                 )}
@@ -444,7 +444,7 @@ export default function NotesScreen() {
               <EmptyState
                 icon="document-text-outline"
                 title="No notes yet"
-                description="Tap the green + button to save a reference note."
+                description="Tap the + button to save a reference note."
                 className="py-10"
               />
             )}

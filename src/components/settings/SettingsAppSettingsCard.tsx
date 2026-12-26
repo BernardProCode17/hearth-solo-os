@@ -4,7 +4,6 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { QuickToggleRow } from "@/components/quick-create/FormControls";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
-import { SettingsAboutCard } from "@/components/settings/SettingsAboutCard";
 import { AccordionCard, InlineError } from "@/components/ui";
 import { useAnalytics } from "@/context/AnalyticsContext";
 import { useI18n, useLanguage } from "@/context/LanguageContext";
@@ -502,8 +501,6 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
           disabled={!analytics.configured || !analytics.hydrated}
         />
       </View>
-
-      <SettingsAboutCard />
     </AccordionCard>
   );
 }

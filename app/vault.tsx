@@ -216,7 +216,7 @@ export default function VaultScreen() {
               <EmptyState
                 icon="folder-open-outline"
                 title="No documents yet"
-                description="Tap the green + button to upload a home document to your private Vault."
+                description="Tap the + button to upload a home document to your private Vault."
                 actionLabel="Add document"
                 onAction={openAddDocument}
                 className="py-10"

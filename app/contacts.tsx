@@ -288,7 +288,7 @@ export default function ContactsScreen() {
           <EmptyState
             icon="people-outline"
             title="No contacts yet"
-            description="Tap the green + button to save people and services — family, landlord, emergency numbers, and more."
+            description="Tap the + button to save people and services — family, landlord, emergency numbers, and more."
             actionLabel="Add contact"
             onAction={openAddModal}
             className="py-10"

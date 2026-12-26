@@ -270,7 +270,7 @@ export function PurchaseListSection({
       {selectedList ? null : (
         <>
           <Text className="font-inter-regular text-xs text-text-secondary">
-            Tap the green + button to create a list like Weekly Groceries or Apartment Setup —
+            Tap the + button to create a list like Weekly Groceries or Apartment Setup —
             items stay in sync with Budget → Purchases.
           </Text>
 
@@ -282,7 +282,7 @@ export function PurchaseListSection({
             <EmptyState
               icon="list-outline"
               title="No purchase lists yet"
-              description="Tap the green + button and choose Purchase List to create your first list — items stay in sync with Budget → Purchases."
+              description="Tap the + button and choose Purchase List to create your first list — items stay in sync with Budget → Purchases."
               className="py-8"
             />
           ) : (

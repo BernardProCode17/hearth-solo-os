@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
 import { QuickToggleRow } from "@/components/quick-create/FormControls";
 import { AccordionCard, Badge, InlineError, SegmentedControl, TimeField } from "@/components/ui";
 import { useDigest } from "@/context/DigestContext";
+import { useSafety } from "@/context/SafetyContext";
+import { hasAdminAccess } from "@/lib/accessTagRules";
+import { getDigestErrorMessage, sendTestNotification } from "@/lib/digestNotifications";
 import { formatDigestScheduleLabel } from "@/lib/digestRules";
 import {
   CURRENCY_LABEL,
@@ -37,6 +41,7 @@ export function SettingsPreferencesCard({
   onUpdate,
 }: SettingsPreferencesCardProps) {
   const digest = useDigest();
+  const { profile } = useSafety();
 
   const [quietEnabled, setQuietEnabled] = useState(false);
   const [quietStart, setQuietStart] = useState(DEFAULT_QUIET_HOURS_START);
@@ -46,6 +51,26 @@ export function SettingsPreferencesCard({
   const [quietError, setQuietError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [testBusy, setTestBusy] = useState(false);
+  const [testNotice, setTestNotice] = useState<string | null>(null);
+  const [testError, setTestError] = useState<string | null>(null);
+  /** v1.14.1 QA helper: dev builds and admin-tagged accounts only. */
+  const showTestNotification = __DEV__ || hasAdminAccess(profile);
+
+  const handleTestNotification = async () => {
+    if (testBusy) return;
+    setTestBusy(true);
+    setTestNotice(null);
+    setTestError(null);
+    try {
+      await sendTestNotification(5);
+      setTestNotice("Test notification scheduled — it should appear in 5 seconds.");
+    } catch (testFailure) {
+      setTestError(getDigestErrorMessage(testFailure));
+    } finally {
+      setTestBusy(false);
+    }
+  };
 
   useEffect(() => {
     const savedStart = normalizeQuietTime(homeProfile?.quiet_hours_start);
@@ -189,6 +214,39 @@ export function SettingsPreferencesCard({
         ) : null}
         {digest.error ? (
           <InlineError message={digest.error} className="mt-2" onDismiss={digest.clearError} />
+        ) : null}
+        {showTestNotification ? (
+          <View className="mt-3 border-t border-border pt-3">
+            <Pressable
+              onPress={() => void handleTestNotification()}
+              disabled={testBusy}
+              accessibilityRole="button"
+              accessibilityLabel="Send test notification in 5 seconds"
+              className={cn(
+                "flex-row items-center self-start rounded-full border border-border bg-surface px-3.5 py-1.5 active:opacity-80",
+                testBusy && "opacity-60",
+              )}
+            >
+              <Ionicons
+                name="notifications-outline"
+                size={14}
+                color={keepwellTokens.colors.primary}
+              />
+              <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
+                {testBusy ? "Scheduling…" : "Send test notification (5s)"}
+              </Text>
+            </Pressable>
+            {testNotice ? (
+              <Text className="mt-2 font-inter-medium text-xs text-success">{testNotice}</Text>
+            ) : null}
+            {testError ? (
+              <InlineError
+                message={testError}
+                className="mt-2"
+                onDismiss={() => setTestError(null)}
+              />
+            ) : null}
+          </View>
         ) : null}
       </View>
 

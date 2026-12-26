@@ -2,7 +2,7 @@
   "expo": {
     "name": "Keepwell OS",
     "slug": "keepwell-os",
-    "version": "1.14.0",
+    "version": "1.14.1",
     "icon": "./assets/icon.png",
     "scheme": "keepwell",
     "orientation": "portrait",

@@ -411,7 +411,7 @@ export default function LeaseScreen() {
           <Card className="mt-3">
             <Text className="font-inter-medium text-sm text-text-primary">No active lease</Text>
             <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-              Add your lease with the green + button to see days left, the notice-to-vacate
+              Add your lease with the + button to see days left, the notice-to-vacate
               deadline, insurance renewal, and deposit. Your Profile property name and landlord
               contact prefill the form.
             </Text>
@@ -594,7 +594,7 @@ export default function LeaseScreen() {
           <EmptyState
             icon="camera-outline"
             title={`No ${activeLogType === "move_in" ? "Move-In" : "Move-Out"} entries yet`}
-            description="Add a room-by-room condition card with the green + button — ratings, notes, and dated photos protect your deposit."
+            description="Add a room-by-room condition card with the + button — ratings, notes, and dated photos protect your deposit."
             className="py-8"
           />
         )}

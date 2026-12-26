@@ -14,7 +14,9 @@ type IoniconName = ComponentProps<typeof Ionicons>["name"];
  * Docs & Help (v1.5.1, More -> App): plain-language guide to every tab, the
  * main rooms (Maintenance, Lease, Vehicles, Safety, Notes, Vault, IDs,
  * Contacts), account settings, and the common workflows. Each section is an
- * AccordionCard; the first one starts open.
+ * AccordionCard; the first one starts open. v1.14.1: every topic renders a
+ * one-line `summary` plus scannable bullet rows (and numbered `steps` for the
+ * Common tasks how-tos) instead of a dense paragraph.
  */
 export default function DocsScreen() {
   const topicCount = countDocsTopics();
@@ -61,9 +63,23 @@ export default function DocsScreen() {
                     {topic.title}
                   </Text>
                 </View>
-                <Text className="mt-1.5 font-inter-regular text-sm leading-5 text-text-secondary">
-                  {topic.body}
+                <Text className="mt-1.5 font-inter-medium text-sm leading-5 text-text-primary">
+                  {topic.summary}
                 </Text>
+                {topic.bullets.length > 0 ? (
+                  <View className="mt-1.5">
+                    {topic.bullets.map((bullet, bulletIndex) => (
+                      <View key={bulletIndex} className="mt-1 flex-row">
+                        <Text className="mr-2 font-inter-bold text-xs leading-5 text-primary">
+                          •
+                        </Text>
+                        <Text className="flex-1 font-inter-regular text-xs leading-5 text-text-secondary">
+                          {bullet}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
                 {topic.steps ? (
                   <View className="mt-2">
                     {topic.steps.map((step, stepIndex) => (

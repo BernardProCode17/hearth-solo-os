@@ -1,3 +1,4 @@
+import { devLog, getErrorDetail } from "@/lib/devLog";
 import { readPickedFileBytes } from "@/lib/localFile";
 import {
   formatStorageErrorForDisplay,
@@ -84,8 +85,14 @@ export async function uploadAvatar(userId: string, file: AvatarFileInput): Promi
     // v1.5.3: expo-file-system on native, browser fetch with an ok-check on
     // web — never upload an HTTP error body (the old Android "File not found").
     bytes = await readPickedFileBytes(file.uri);
-  } catch {
-    throw new Error("Could not read the selected photo. Please try again.");
+  } catch (error) {
+    const detail = getErrorDetail(error);
+    devLog("Avatar upload could not read the selected photo", detail);
+    throw new Error(
+      __DEV__
+        ? `Could not read the selected photo (${detail}). Please try again.`
+        : "Could not read the selected photo. Please try again.",
+    );
   }
   const bytesError = getUploadBytesError(bytes, {
     maxBytes: AVATAR_MAX_BYTES,

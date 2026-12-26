@@ -35,6 +35,18 @@ export interface UploadDocumentInput {
   file: VaultFileInput;
 }
 
+/** Per-file failure from a Vault batch upload (v1.14.1). */
+export interface DocumentUploadFailure {
+  /** Index in the `inputs` array that failed. */
+  index: number;
+  message: string;
+}
+
+export interface UploadDocumentsResult {
+  uploaded: DocumentRow[];
+  failures: DocumentUploadFailure[];
+}
+
 export interface DocumentsContextValue {
   documents: DocumentRow[];
   loading: boolean;
@@ -47,6 +59,12 @@ export interface DocumentsContextValue {
   createDocument: (input: DocumentCreateInput) => Promise<DocumentRow>;
   /** Upload a picked file to the private `vault` bucket, then insert metadata. */
   uploadDocument: (input: UploadDocumentInput) => Promise<DocumentRow>;
+  /**
+   * Upload several picked files in one batch (v1.14.1 — one `documents` row per
+   * file). Runs sequentially; a failed file never blocks the rest and is
+   * reported back as `{ index, message }`.
+   */
+  uploadDocuments: (inputs: UploadDocumentInput[]) => Promise<UploadDocumentsResult>;
   updateDocument: (documentId: string, patch: DocumentUpdateInput) => Promise<DocumentRow>;
   /** Removes the `documents` row, then best-effort removes the stored object. */
   deleteDocument: (documentId: string) => Promise<void>;
@@ -189,6 +207,41 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
     [user],
   );
 
+  /**
+   * Batch upload (v1.14.1): one `documents` row per file, uploaded one after
+   * another. A failure only removes that file from the batch — the rest still
+   * save, and the caller gets `{ uploaded, failures }` for the retry UI.
+   */
+  const uploadDocuments = useCallback(
+    async (inputs: UploadDocumentInput[]): Promise<UploadDocumentsResult> => {
+      if (!user) {
+        const message = "Sign in to manage documents.";
+        setActionError(message);
+        throw new Error(message);
+      }
+      const uploaded: DocumentRow[] = [];
+      const failures: DocumentUploadFailure[] = [];
+      for (let index = 0; index < inputs.length; index += 1) {
+        const input = inputs[index];
+        if (!input) continue;
+        try {
+          uploaded.push(await uploadDocument(input));
+        } catch (error) {
+          const message =
+            error instanceof Error && error.message.trim().length > 0
+              ? error.message
+              : "Could not upload the document.";
+          failures.push({ index, message });
+        }
+      }
+      if (failures.length > 0) {
+        setActionError(failures[0]?.message ?? "Could not upload the documents.");
+      }
+      return { uploaded, failures };
+    },
+    [user, uploadDocument],
+  );
+
   const updateDocument = useCallback(
     async (documentId: string, patch: DocumentUpdateInput): Promise<DocumentRow> => {
       if (!user) throw new Error("Sign in to manage documents.");
@@ -281,6 +334,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       refresh,
       createDocument,
       uploadDocument,
+      uploadDocuments,
       updateDocument,
       deleteDocument,
       getDocumentSignedUrl,
@@ -296,6 +350,7 @@ export function DocumentsProvider({ children }: { children: ReactNode }) {
       refresh,
       createDocument,
       uploadDocument,
+      uploadDocuments,
       updateDocument,
       deleteDocument,
       getDocumentSignedUrl,

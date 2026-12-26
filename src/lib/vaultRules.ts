@@ -35,19 +35,102 @@ const MONTHS_SHORT = [
 ] as const;
 
 const MAX_FILENAME_LENGTH = 80;
+const MAX_EXTENSION_LENGTH = 8;
 
-/** Strip paths/unsafe characters from a selected file name; falls back to "document". */
-export function sanitizeFileName(fileName: string): string {
-  const base = fileName.split(/[\\/]/).pop() ?? "";
-  const cleaned = base
+/** Lowercase extension (no dot) for one of the 6 allowed Vault MIME types. */
+const EXTENSION_BY_MIME_TYPE: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/heic": "heic",
+  "image/heif": "heif",
+};
+
+const MIME_BY_EXTENSION: Record<string, string> = {
+  pdf: "application/pdf",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  png: "image/png",
+  webp: "image/webp",
+  heic: "image/heic",
+  heif: "image/heif",
+};
+
+/** Extension for one of the 6 allowed Vault MIME types, or null. */
+export function getVaultExtensionForMime(mimeType: string | null | undefined): string | null {
+  const normalized = (mimeType ?? "").trim().toLowerCase();
+  return EXTENSION_BY_MIME_TYPE[normalized] ?? null;
+}
+
+/** Best MIME type for a picked file name when the picker reported none. */
+export function inferVaultMimeType(fileName: string | null | undefined): string | null {
+  const base = (fileName ?? "").split(/[\\/]/).pop() ?? "";
+  const dot = base.lastIndexOf(".");
+  if (dot <= 0 || dot === base.length - 1) return null;
+  const extension = base.slice(dot + 1).trim().toLowerCase();
+  return MIME_BY_EXTENSION[extension] ?? null;
+}
+
+function normalizeExtension(value: string): string | null {
+  const extension = value.trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (extension.length === 0 || extension.length > MAX_EXTENSION_LENGTH) return null;
+  return extension;
+}
+
+function cleanFileSegment(value: string): string {
+  return value
     .trim()
     .replace(/\s+/g, "-")
     .replace(/[^A-Za-z0-9._-]/g, "-")
+    .replace(/\.{2,}/g, "-")
     .replace(/-+/g, "-")
-    .replace(/^[-.]+|[-.]+$/g, "")
-    .slice(0, MAX_FILENAME_LENGTH)
-    .replace(/^[-.]+|[-.]+$/g, "");
-  return cleaned.length > 0 ? cleaned : "document";
+    .replace(/[-.]+$/g, "")
+    .replace(/^[-.]+/g, "")
+    .slice(0, MAX_FILENAME_LENGTH - MAX_EXTENSION_LENGTH - 1)
+    .replace(/[-.]+$/g, "")
+    .replace(/^[-.]+/g, "");
+}
+
+/**
+ * Strip paths, spaces, parentheses and special characters from a selected file
+ * name while preserving its extension (v1.14.1): "My Scan (1).PDF" →
+ * "My-Scan-1.pdf". The extension falls back to the MIME-derived type when the
+ * picked name has none, and a name that cleans down to nothing becomes
+ * "document". Idempotent — a sanitized name sanitizes to itself.
+ */
+export function sanitizeFileName(fileName: string, mimeType?: string | null): string {
+  const base = (fileName.split(/[\\/]/).pop() ?? "").trim();
+  const dot = base.lastIndexOf(".");
+  const hasExtension = dot > 0 && dot < base.length - 1;
+  const rawStem = hasExtension ? base.slice(0, dot) : base;
+  const rawExtension = hasExtension ? base.slice(dot + 1) : "";
+  const extension = normalizeExtension(rawExtension) ?? getVaultExtensionForMime(mimeType);
+  const stem = cleanFileSegment(rawStem) || "document";
+  return extension ? `${stem}.${extension}` : stem;
+}
+
+/** Maximum files accepted in one Vault batch (v1.14.1) — one row per file. */
+export const MAX_VAULT_DOCUMENT_FILES = 10;
+
+/**
+ * Title for one file in a Vault batch (v1.14.1): a single file keeps the typed
+ * title, a multi-file batch becomes "<title> — <file name without extension>"
+ * so every row stays identifiable.
+ */
+export function buildDocumentTitleForFile(
+  baseTitle: string,
+  fileName: string,
+  index: number,
+  total: number,
+): string {
+  const title = baseTitle.trim() || "Document";
+  if (total <= 1) return title;
+  const leaf = (fileName.split(/[\\/]/).pop() ?? "").trim();
+  const dot = leaf.lastIndexOf(".");
+  const displayName = (dot > 0 ? leaf.slice(0, dot) : leaf).trim();
+  const fallback = `Document ${index + 1}`;
+  return `${title} — ${displayName.length > 0 ? displayName : fallback}`.slice(0, 120);
 }
 
 /**
@@ -264,19 +347,27 @@ export const VAULT_ALLOWED_MIME_TYPES: readonly string[] = [
 
 export function normalizeVaultMimeType(mimeType: string | null | undefined): string {
   const normalized = (mimeType ?? "").trim().toLowerCase();
-  return normalized.length > 0 ? normalized : "application/octet-stream";
+  if (normalized.length === 0) return "application/octet-stream";
+  // Some Android providers report the legacy alias for JPEG.
+  if (normalized === "image/jpg") return "image/jpeg";
+  return normalized;
 }
 
 /**
  * Validate a Vault upload before reading bytes: strict PDF/image allowlist
  * (blocks HTML/SVG/JS/executable types and unknown/missing MIME types) and
- * enforce the 20 MB bucket limit up front.
+ * enforce the 20 MB bucket limit up front. v1.14.1: when the picker reports no
+ * MIME type, the file name extension (pdf/jpg/jpeg/png/webp/heic/heif) is used
+ * to infer one of the 6 allowed types.
  */
 export function validateVaultFile(file: {
   mimeType?: string | null;
   size?: number | null;
+  fileName?: string | null;
 }): { ok: true; mimeType: string } | { ok: false; error: string } {
-  const mimeType = normalizeVaultMimeType(file.mimeType);
+  const reported = (file.mimeType ?? "").trim();
+  const inferred = reported.length > 0 ? reported : inferVaultMimeType(file.fileName ?? null);
+  const mimeType = normalizeVaultMimeType(inferred);
   if (!VAULT_ALLOWED_MIME_TYPES.includes(mimeType)) {
     return { ok: false, error: "Choose a PDF, JPEG, PNG, WebP, or HEIC image." };
   }

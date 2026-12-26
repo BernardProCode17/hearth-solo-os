@@ -222,7 +222,7 @@ export default function IdCardsScreen() {
               <EmptyState
                 icon="card-outline"
                 title="No ID cards yet"
-                description="Tap the green + button to keep your passport, licence, or health card details and private scans in one wallet."
+                description="Tap the + button to keep your passport, licence, or health card details and private scans in one wallet."
                 actionLabel="Add ID card"
                 onAction={openAddModal}
                 className="py-10"

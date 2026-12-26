@@ -1,5 +1,4 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import Constants, { AppOwnership, ExecutionEnvironment } from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
 
@@ -8,38 +7,36 @@ import { DEFAULT_DIGEST_HOUR } from "@/lib/digestRules";
 /**
  * Device-local daily digest notifications: AsyncStorage prefs (per user),
  * permission helpers, and one-shot scheduling through expo-notifications.
- * Web is intentionally unsupported (returns false/no-op). Android Expo Go is
- * detected up front so preferences still save without touching the channel
- * manager that rejects with a native NullPointerException there.
+ * Web is intentionally unsupported (returns false/no-op).
+ *
+ * v1.14.1 (Android delivery fix): local notifications run on every iOS/Android
+ * build including Expo Go (only remote push was removed from Expo Go in SDK 53),
+ * the foreground handler asks for an alert + sound, the Android channel is
+ * created with HIGH importance, and the scheduled content uses the default
+ * sound — `shouldPlaySound: false` + a DEFAULT channel suppressed the heads-up
+ * alert on Android.
  */
 
 export const DIGEST_NOTIFICATIONS_SUPPORTED = Platform.OS === "ios" || Platform.OS === "android";
-export const DIGEST_CHANNEL_ID = "daily-digest";
+/**
+ * v1.14.1: new channel id. Android locks a channel's importance after it is
+ * created, so the HIGH-importance channel needs a fresh id (the old
+ * "daily-digest" channel was created with DEFAULT importance).
+ */
+export const DIGEST_CHANNEL_ID = "daily-digest-v2";
 export const DIGEST_CHANNEL_NAME = "Daily digest";
-export const EXPO_GO_ANDROID_DIGEST_NOTICE =
-  "Scheduled notifications need a development build on Android Expo Go.";
+const SCHEDULING_UNAVAILABLE_NOTICE =
+  "Scheduled notifications aren't available in this build. Your preference is saved.";
 
 const PREFS_PREFIX = "keepwell:digest:v1:";
 /** Pre-rename (Hearth) prefix - read once as a fallback, then migrated. */
 const LEGACY_PREFS_PREFIX = "hearth:digest:v1:";
 
-function detectExpoGo(): boolean {
-  try {
-    const isStoreClient = Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
-    if (!isStoreClient) return false;
-    return Constants.appOwnership === AppOwnership.Expo || Constants.expoGoConfig != null;
-  } catch {
-    return false;
-  }
-}
-
-export const IS_EXPO_GO = detectExpoGo();
-export const IS_EXPO_GO_ANDROID = Platform.OS === "android" && IS_EXPO_GO;
-/** Skip native notification calls on Android Expo Go (channel manager is unavailable). */
-export const DIGEST_SCHEDULING_AVAILABLE = DIGEST_NOTIFICATIONS_SUPPORTED && !IS_EXPO_GO_ANDROID;
+/** No Expo Go block: local notifications are supported in Expo Go. */
+export const DIGEST_SCHEDULING_AVAILABLE = DIGEST_NOTIFICATIONS_SUPPORTED;
 
 export class DigestSchedulingUnavailableError extends Error {
-  constructor(message: string = EXPO_GO_ANDROID_DIGEST_NOTICE) {
+  constructor(message: string = SCHEDULING_UNAVAILABLE_NOTICE) {
     super(message);
     this.name = "DigestSchedulingUnavailableError";
   }
@@ -53,11 +50,7 @@ export function isDigestSchedulingUnavailableError(
 
 function toSchedulingUnavailableError(error: unknown): DigestSchedulingUnavailableError {
   if (error instanceof DigestSchedulingUnavailableError) return error;
-  return new DigestSchedulingUnavailableError(
-    IS_EXPO_GO_ANDROID
-      ? EXPO_GO_ANDROID_DIGEST_NOTICE
-      : "Scheduled notifications aren't available in this build. Your preference is saved.",
-  );
+  return new DigestSchedulingUnavailableError(SCHEDULING_UNAVAILABLE_NOTICE);
 }
 
 export interface DigestPrefs {
@@ -88,12 +81,17 @@ export function clampDigestHour(hour: unknown, fallback: number = DEFAULT_DIGEST
   return Math.min(23, Math.max(0, Math.round(value)));
 }
 
-if (DIGEST_SCHEDULING_AVAILABLE) {
+if (DIGEST_NOTIFICATIONS_SUPPORTED) {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
+      // v1.14.1: `shouldShowAlert` + `shouldPlaySound: true` are required for
+      // Android to show the drop-down alert (expo-notifications: "setting
+      // shouldPlaySound: false will result in the drop-down notification alert
+      // not showing, no matter what the priority is").
+      shouldShowAlert: true,
       shouldShowBanner: true,
       shouldShowList: true,
-      shouldPlaySound: false,
+      shouldPlaySound: true,
       shouldSetBadge: false,
     }),
   });
@@ -173,9 +171,10 @@ async function ensureDigestChannel(channelId: string): Promise<void> {
   if (Platform.OS !== "android") return;
   try {
     // Only defined, valid channel properties — no vibrationPattern/sound/lightColor keys.
+    // v1.14.1: HIGH importance so the notification pops up (heads-up) with sound.
     await Notifications.setNotificationChannelAsync(channelId, {
       name: DIGEST_CHANNEL_NAME,
-      importance: Notifications.AndroidImportance.DEFAULT,
+      importance: Notifications.AndroidImportance.HIGH,
     });
   } catch (error) {
     throw toSchedulingUnavailableError(error);
@@ -189,14 +188,6 @@ export async function scheduleDigestNotification(input: DigestNotificationInput)
       "Notifications are only available in the Keepwell OS mobile app.",
     );
   }
-  if (!DIGEST_SCHEDULING_AVAILABLE) {
-    throw new DigestSchedulingUnavailableError(
-      IS_EXPO_GO_ANDROID
-        ? EXPO_GO_ANDROID_DIGEST_NOTICE
-        : "Scheduled notifications aren't available in this build. Your preference is saved.",
-    );
-  }
-
   const channelId = Platform.OS === "android" ? getValidatedChannelId() : undefined;
   if (channelId) await ensureDigestChannel(channelId);
 
@@ -205,12 +196,53 @@ export async function scheduleDigestNotification(input: DigestNotificationInput)
       content: {
         title: input.title,
         body: input.body,
-        sound: false,
+        // v1.14.1: default sound (was false) so Android/iOS play the alert.
+        sound: "default",
         data: { kind: "daily-digest" },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DATE,
         date: input.date,
+        ...(channelId ? { channelId } : {}),
+      },
+    });
+  } catch (error) {
+    throw toSchedulingUnavailableError(error);
+  }
+}
+
+/**
+ * QA helper (v1.14.1): schedule a one-shot test notification a few seconds from
+ * now so delivery can be verified on a device without waiting for a reminder or
+ * the daily digest. Requests permission and ensures the Android HIGH-importance
+ * channel first; the `DATE` trigger mirrors the real digest / reminder path.
+ */
+export async function sendTestNotification(delaySeconds = 5): Promise<string> {
+  if (!DIGEST_NOTIFICATIONS_SUPPORTED) {
+    throw new DigestSchedulingUnavailableError(
+      "Notifications are only available in the Keepwell OS mobile app.",
+    );
+  }
+  const granted = await requestDigestPermission();
+  if (!granted) {
+    throw new Error(
+      "Notifications are off for Keepwell OS. Allow them in device settings, then try again.",
+    );
+  }
+  const seconds = Math.max(1, Math.min(60, Math.round(delaySeconds)));
+  const channelId = Platform.OS === "android" ? getValidatedChannelId() : undefined;
+  if (channelId) await ensureDigestChannel(channelId);
+  try {
+    return await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Keepwell OS test",
+        body: `Test notification — this should appear in ${seconds} seconds.`,
+        sound: "default",
+        data: { kind: "test-notification" },
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: new Date(Date.now() + seconds * 1000),
         ...(channelId ? { channelId } : {}),
       },
     });

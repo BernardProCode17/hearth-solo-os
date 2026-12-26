@@ -15,8 +15,6 @@ import { useOnboarding } from "@/context/OnboardingContext";
 import { useTasks } from "@/context/TasksContext";
 import { buildItemReminderPlan, diffReminderPlan } from "@/lib/itemReminderRules";
 import {
-  EXPO_GO_ANDROID_REMINDER_NOTICE,
-  IS_EXPO_GO_ANDROID,
   REMINDER_NOTIFICATIONS_SUPPORTED,
   REMINDER_SCHEDULING_AVAILABLE,
   cancelReminderNotification,
@@ -32,7 +30,7 @@ import {
 } from "@/lib/reminderNotifications";
 
 export interface RemindersContextValue {
-  /** True on iOS / Android (scheduling still needs a dev build on Expo Go Android). */
+  /** True on iOS / Android (v1.14.1: local notifications also schedule in Expo Go). */
   supported: boolean;
   schedulingAvailable: boolean;
   /** Number of device notifications currently scheduled for item reminders. */
@@ -56,8 +54,8 @@ const RemindersContext = createContext<RemindersContextValue | undefined>(undefi
  * Task / Calendar event (`reminders` jsonb). This provider watches the tasks +
  * events data and keeps device-local notifications in sync — creating,
  * rescheduling, and cancelling them whenever an item (or its reminders) is
- * created, edited, completed, or deleted. Web is a no-op and Android Expo Go
- * keeps the reminders on the items without scheduling. OS notification
+ * created, edited, completed, or deleted. Web is a no-op (v1.14.1: Android
+ * Expo Go schedules too — local notifications work there). OS notification
  * permission is requested the first time a reminder needs scheduling (shared
  * with the daily digest flow).
  */
@@ -250,9 +248,7 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
 
   const infoNote = !supported
     ? "Reminders fire on the iOS and Android app. Your reminders stay saved with each item."
-    : IS_EXPO_GO_ANDROID
-      ? EXPO_GO_ANDROID_REMINDER_NOTICE
-      : runtimeInfoNote;
+    : runtimeInfoNote;
 
   const value = useMemo<RemindersContextValue>(
     () => ({

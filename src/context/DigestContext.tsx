@@ -17,8 +17,6 @@ import { DEFAULT_DIGEST_HOUR, buildDailyDigestPlan } from "@/lib/digestRules";
 import {
   DIGEST_NOTIFICATIONS_SUPPORTED,
   DIGEST_SCHEDULING_AVAILABLE,
-  EXPO_GO_ANDROID_DIGEST_NOTICE,
-  IS_EXPO_GO_ANDROID,
   cancelScheduledDigest,
   clampDigestHour,
   getDigestErrorMessage,
@@ -32,12 +30,12 @@ import {
 
 export interface DigestContextValue {
   supported: boolean;
-  /** False on Android Expo Go (native channel/scheduling is unavailable there). */
+  /** True on iOS / Android (v1.14.1: local notifications also schedule in Expo Go). */
   schedulingAvailable: boolean;
   enabled: boolean;
   busy: boolean;
   error: string | null;
-  /** Subtle info note when scheduling is unavailable (Expo Go Android or native failure). */
+  /** Subtle info note when a native scheduling failure left the preference saved. */
   infoNote: string | null;
   clearError: () => void;
   /** Scheduled local delivery time, or null when nothing needs attention. */
@@ -271,20 +269,6 @@ export function DigestProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        if (!schedulingAvailable) {
-          // Android Expo Go: save the preference in state/AsyncStorage without touching native APIs.
-          await writeDigestPrefs(user.id, {
-            ...prefs,
-            enabled: true,
-            scheduledId: null,
-            lastScheduledKey: null,
-          });
-          setEnabledState(true);
-          setNextDigestAt(null);
-          setRuntimeInfoNote(null);
-          return;
-        }
-
         const granted = await requestDigestPermission();
         if (!granted) {
           setError(
@@ -301,7 +285,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-    [supported, user, schedulingAvailable],
+    [supported, user],
   );
 
   const setDigestHour = useCallback(
@@ -328,11 +312,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
     setSyncToken((token) => token + 1);
   }, []);
 
-  const infoNote = !supported
-    ? null
-    : IS_EXPO_GO_ANDROID
-      ? EXPO_GO_ANDROID_DIGEST_NOTICE
-      : runtimeInfoNote;
+  const infoNote = supported ? runtimeInfoNote : null;
 
   const value = useMemo<DigestContextValue>(
     () => ({

@@ -8,6 +8,7 @@ import {
   type ContactImportCandidate,
 } from "@/lib/contactImportRules";
 import { readPickedFileBytes } from "@/lib/localFile";
+import { devLog, getErrorDetail } from "@/lib/devLog";
 
 /**
  * Contact import sources (v1.9.0, Batch 3): the phone address book through
@@ -62,7 +63,15 @@ export async function importContactsFromVcfFile(): Promise<ContactImportCandidat
   if (result.canceled) return [];
   const asset = result.assets[0];
   if (!asset) return [];
-  const buffer = await readPickedFileBytes(asset.uri);
+  const buffer = await readPickedFileBytes(asset.uri).catch((error: unknown) => {
+    const detail = getErrorDetail(error);
+    devLog("Could not read the picked .vcf file", detail);
+    throw new Error(
+      __DEV__
+        ? `Could not read the selected file (${detail}). Please try again.`
+        : "Could not read the selected file. Please try again.",
+    );
+  });
   const candidates = parseVCards(decodeVCardBytes(buffer));
   if (candidates.length === 0) {
     throw new Error("No contacts found in that file. Pick a .vcf (vCard) export.");

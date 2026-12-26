@@ -323,7 +323,7 @@ export default function VehiclesScreen() {
               <EmptyState
                 icon="car-outline"
                 title="No vehicles yet"
-                description="Tap the green + button to track insurance renewals, registration, and service dates for your car, bike, or scooter."
+                description="Tap the + button to track insurance renewals, registration, and service dates for your car, bike, or scooter."
                 actionLabel="Add vehicle"
                 onAction={openAddModal}
                 className="py-10"

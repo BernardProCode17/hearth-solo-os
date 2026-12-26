@@ -6,7 +6,7 @@ import type { FeedbackInsert } from "@/types/contracts";
  * addresses, no storage, no runtime dependencies.
  */
 
-export const KEEPWELL_APP_VERSION = "1.14.0";
+export const KEEPWELL_APP_VERSION = "1.14.1";
 
 export const FEEDBACK_CATEGORIES = ["Bug", "Idea", "Polish", "Other"] as const;
 export type FeedbackCategory = (typeof FEEDBACK_CATEGORIES)[number];
