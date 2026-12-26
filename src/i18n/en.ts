@@ -51,6 +51,8 @@ export const en = {
   "settings.languageNativeNote":
     "Each language is shown in its own language so you can always find yours.",
   "settings.languageUpdated": "Language updated.",
+  "language.pausedNote":
+    "More languages are on the way — English is the only language available right now.",
   "settings.themeTitle": "Light mode theme",
   "settings.themeDesc":
     "Three calmer light themes — each shifts the canvas, cards, borders and accent so the mood change is clear before you tap. Applies right away and follows your account.",
@@ -96,7 +98,7 @@ export const en = {
     "Shelf prices already include tax — the tax portion is extracted, never added twice.",
   "tax.defaultHint": "Default for {{country}}: {{mode}}.",
   "tax.countryChangeHint":
-    "Changing country updates the region and tax mode to that country's default.",
+    "Changing country updates the region and tax mode to that country's default and clears a custom rate.",
   "tax.presetTitle": "Active tax preset",
   "tax.presetDesc":
     "Detected from your country and region — updates Purchases, ExIn, and Work estimates.",
@@ -110,6 +112,8 @@ export const en = {
   "tax.pricesExclude": "tax added at checkout",
   "tax.includedLine": "Incl. {{tax}} tax ({{rate}}%) · Subtotal {{subtotal}}",
   "tax.includedShort": "Incl. {{tax}} tax ({{rate}}%)",
+  "tax.overrideTitle": "Quick rate overrides",
+  "tax.clearOverride": "Use region rate",
 
   // ---------- Today ----------
   "today.focus": "Focus today",

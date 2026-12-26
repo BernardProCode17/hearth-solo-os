@@ -51,6 +51,8 @@ export const de: TranslationDictionary = {
   "settings.languageNativeNote":
     "Jede Sprache wird in ihrer eigenen Sprache angezeigt, damit du deine immer findest.",
   "settings.languageUpdated": "Sprache aktualisiert.",
+  "language.pausedNote":
+    "Weitere Sprachen sind unterwegs — derzeit ist nur Englisch verfügbar.",
   "settings.themeTitle": "Hellmodus-Design",
   "settings.themeDesc":
     "Drei ruhigere helle Designs — jedes verändert Hintergrund, Karten, Rahmen und Akzent, sodass der Wechsel vor dem Tippen sichtbar ist. Gilt sofort und folgt deinem Konto.",
@@ -96,7 +98,7 @@ export const de: TranslationDictionary = {
     "Die Preise enthalten bereits Steuer — der Steueranteil wird herausgerechnet, nie doppelt berechnet.",
   "tax.defaultHint": "Standard für {{country}}: {{mode}}.",
   "tax.countryChangeHint":
-    "Ein Länderwechsel setzt Region und Steuermodus auf die Standardwerte des Landes.",
+    "Ein Länderwechsel setzt Region und Steuermodus auf die Standardwerte des Landes und löscht einen eigenen Steuersatz.",
   "tax.presetTitle": "Aktive Steuervorlage",
   "tax.presetDesc":
     "Aus Land und Region erkannt — aktualisiert Einkäufe, Ein/Aus und Arbeits-Schätzungen.",
@@ -110,6 +112,8 @@ export const de: TranslationDictionary = {
   "tax.pricesExclude": "Steuer an der Kasse",
   "tax.includedLine": "Inkl. {{tax}} Steuer ({{rate}} %) · Zwischensumme {{subtotal}}",
   "tax.includedShort": "Inkl. {{tax}} Steuer ({{rate}} %)",
+  "tax.overrideTitle": "Schnelle Steuersätze",
+  "tax.clearOverride": "Regionssatz verwenden",
 
   // ---------- Today ----------
   "today.focus": "Heute im Fokus",

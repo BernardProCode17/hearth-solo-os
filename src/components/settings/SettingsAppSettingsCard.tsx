@@ -170,7 +170,7 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
         ))}
       </View>
       <Text className="mt-2 font-inter-regular text-[11px] text-text-secondary">
-        {t("settings.languageNativeNote")}
+        {t("language.pausedNote")}
       </Text>
 
       <View className="mt-5 border-t border-border pt-4">

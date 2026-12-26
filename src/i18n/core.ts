@@ -28,14 +28,26 @@ export interface LanguageOption {
 
 export const LANGUAGES: LanguageOption[] = [
   { code: "en", label: "English", nativeLabel: "English" },
-  { code: "fr", label: "French", nativeLabel: "Français" },
-  { code: "de", label: "German", nativeLabel: "Deutsch" },
+  // ============================================================
+  // PAUSED (v1.11.2) — French and German are being finished; only English is
+  // selectable right now. The dictionaries (`fr.ts`, `de.ts`), `LanguageCode`
+  // values and the AsyncStorage / `profiles.language_code` plumbing are all
+  // intact: re-enable by uncommenting these rows AND their prefixes in
+  // `SUPPORTED_PREFIXES` below. Until then any saved `fr`/`de` value is
+  // normalised to English (`normalizeLanguageCode`).
+  // ============================================================
+  // { code: "fr", label: "French", nativeLabel: "Français" },
+  // { code: "de", label: "German", nativeLabel: "Deutsch" },
 ];
 
 const DICTIONARIES: Record<LanguageCode, TranslationDictionary> = { en, fr, de };
 
-/** Supported language prefixes for device-locale matching. */
-const SUPPORTED_PREFIXES: LanguageCode[] = ["en", "fr", "de"];
+/** Supported language prefixes for device-locale matching (v1.11.2: English only while fr/de are paused). */
+const SUPPORTED_PREFIXES: LanguageCode[] = [
+  "en",
+  // "fr",
+  // "de",
+];
 
 export function isLanguageCode(value: unknown): value is LanguageCode {
   return typeof value === "string" && LANGUAGES.some((option) => option.code === value);

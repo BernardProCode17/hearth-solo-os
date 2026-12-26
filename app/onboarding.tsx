@@ -415,7 +415,7 @@ export default function OnboardingScreen() {
           })}
         </View>
         <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
-          {t("onboarding.languageHint")}
+          {t("language.pausedNote")}
         </Text>
       </View>
 

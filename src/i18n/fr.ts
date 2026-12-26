@@ -51,6 +51,8 @@ export const fr: TranslationDictionary = {
   "settings.languageNativeNote":
     "Chaque langue est affichée dans sa propre langue pour que vous trouviez toujours la vôtre.",
   "settings.languageUpdated": "Langue mise à jour.",
+  "language.pausedNote":
+    "D'autres langues arrivent bientôt — l'anglais est la seule langue disponible pour le moment.",
   "settings.themeTitle": "Thème clair",
   "settings.themeDesc":
     "Trois thèmes clairs plus doux — chacun ajuste le fond, les cartes, les bordures et l'accent pour que le changement soit visible avant de toucher. S'applique immédiatement et suit votre compte.",
@@ -96,7 +98,7 @@ export const fr: TranslationDictionary = {
     "Les prix affichés incluent déjà la taxe — la portion de taxe est extraite, jamais ajoutée deux fois.",
   "tax.defaultHint": "Par défaut pour {{country}} : {{mode}}.",
   "tax.countryChangeHint":
-    "Changer de pays met à jour la région et le mode de taxe selon les valeurs par défaut du pays.",
+    "Changer de pays met à jour la région et le mode de taxe selon les valeurs par défaut du pays et efface un taux personnalisé.",
   "tax.presetTitle": "Taxe active",
   "tax.presetDesc":
     "Détectée selon votre pays et votre région — met à jour les achats, Rev/Dép et les estimations de Travail.",
@@ -110,6 +112,8 @@ export const fr: TranslationDictionary = {
   "tax.pricesExclude": "taxe ajoutée à la caisse",
   "tax.includedLine": "Incl. {{tax}} de taxe ({{rate}} %) · Sous-total {{subtotal}}",
   "tax.includedShort": "Incl. {{tax}} de taxe ({{rate}} %)",
+  "tax.overrideTitle": "Taux rapides",
+  "tax.clearOverride": "Utiliser le taux de la région",
 
   // ---------- Today ----------
   "today.focus": "Priorités du jour",

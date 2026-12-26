@@ -53,7 +53,11 @@ import {
 import {
   formatTaxRatePercent,
   getDefaultRegionCode,
+  getPostalCodeLabel,
+  getPostalCodePlaceholder,
+  getRegionFieldLabel,
   getRegionOptions,
+  getRegionRateOverrides,
   getTaxModeDefault,
   getTaxRateComponentsLabel,
   hasRegionPresets,
@@ -118,6 +122,13 @@ export default function ProfileScreen() {
     label: option.name,
   }));
   const canPickRegion = hasRegionPresets(countryCode);
+  // v1.11.2: every launch country has a real geographic region dropdown; the
+  // field label + postal label adapt per country (State, Nation, County, …).
+  const regionFieldLabel = getRegionFieldLabel(countryCode);
+  const postalLabel = getPostalCodeLabel(countryCode);
+  const postalPlaceholder = getPostalCodePlaceholder(countryCode);
+  const rateOverrides = getRegionRateOverrides(countryCode);
+  const hasCustomRate = draft.customTaxRate.trim().length > 0;
   const countryDefaultMode = getTaxModeDefault(countryCode);
   const countryDefaultModeLabel =
     countryDefaultMode === "inclusive" ? t("tax.modeInclusive") : t("tax.modeExclusive");
@@ -541,24 +552,29 @@ export default function ProfileScreen() {
                 value={countryCode}
                 options={countryOptions}
                 onChange={(value) => {
+                  // v1.11.2: a country change resets the region to that
+                  // country's geographic default, auto-applies its tax mode
+                  // default and clears a custom rate from the old country.
                   updateField("countryCode", value);
                   updateField("regionCode", getDefaultRegionCode(value));
                   updateField("taxMode", getTaxModeDefault(value));
+                  updateField("customTaxRate", "");
                 }}
                 placeholder={t("profile.selectCountry")}
                 disabled={!signedIn || saving}
               />
               {canPickRegion ? (
                 <DropdownField
-                  label={
-                    countryCode === "CA" ? t("profile.province") : t("profile.regionPreset")
-                  }
+                  label={regionFieldLabel}
                   value={draft.regionCode}
                   options={regionOptions}
-                  onChange={(value) => updateField("regionCode", value)}
-                  placeholder={
-                    countryCode === "CA" ? t("profile.selectProvince") : t("profile.selectRegion")
-                  }
+                  onChange={(value) => {
+                    // Each geographic region carries its own tax/VAT rate — a
+                    // different region invalidates a custom rate override.
+                    updateField("regionCode", value);
+                    updateField("customTaxRate", "");
+                  }}
+                  placeholder={`Select ${regionFieldLabel.toLowerCase()}`}
                   disabled={!signedIn || saving}
                 />
               ) : (
@@ -571,10 +587,10 @@ export default function ProfileScreen() {
                 />
               )}
               <QuickTextField
-                label={t("profile.postalCode")}
+                label={postalLabel}
                 value={draft.postalCode}
                 onChangeText={(value) => updateField("postalCode", value)}
-                placeholder="e.g. V6B 1A1"
+                placeholder={postalPlaceholder}
                 autoCapitalize="none"
                 editable={signedIn && !saving}
               />
@@ -619,6 +635,60 @@ export default function ProfileScreen() {
                 <Text className="mt-2 font-inter-regular text-[11px] text-text-secondary">
                   {t("tax.usLocalNote")}
                 </Text>
+              ) : null}
+
+              {/* v1.11.2: reduced / zero VAT now lives here (Tax section) as a
+                  quick rate override — never as an address state/region row. */}
+              {rateOverrides.length > 0 || hasCustomRate ? (
+                <View className="mt-3">
+                  <Text className="font-inter-medium text-xs text-text-secondary">
+                    {t("tax.overrideTitle")}
+                  </Text>
+                  <View className="mt-1.5 flex-row flex-wrap gap-2">
+                    {rateOverrides.map((override) => {
+                      const selected = draft.customTaxRate.trim() === String(override.percent);
+                      return (
+                        <Pressable
+                          key={override.label}
+                          onPress={() => updateField("customTaxRate", String(override.percent))}
+                          disabled={!signedIn || saving}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${override.label} rate override`}
+                          accessibilityState={{ selected }}
+                          className={cn(
+                            "rounded-full border px-3.5 py-1.5 active:opacity-80",
+                            selected
+                              ? "border-primary bg-primary-soft"
+                              : "border-border bg-surface",
+                            (!signedIn || saving) && "opacity-60",
+                          )}
+                        >
+                          <Text
+                            className={cn(
+                              "font-inter-semibold text-sm",
+                              selected ? "text-primary" : "text-text-secondary",
+                            )}
+                          >
+                            {override.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                    {hasCustomRate ? (
+                      <Pressable
+                        onPress={() => updateField("customTaxRate", "")}
+                        disabled={!signedIn || saving}
+                        accessibilityRole="button"
+                        accessibilityLabel={t("tax.clearOverride")}
+                        className="rounded-full border border-border-strong bg-surface px-3.5 py-1.5 active:opacity-80"
+                      >
+                        <Text className="font-inter-semibold text-sm text-text-secondary">
+                          {t("tax.clearOverride")}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                </View>
               ) : null}
 
               <Pressable
