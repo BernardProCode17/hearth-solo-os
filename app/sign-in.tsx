@@ -17,6 +17,7 @@ import { LegalFooterLinks } from "@/components/legal/LegalFooterLinks";
 import { SegmentedControl } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
+import { trackSignInCompleted, trackSignUpCompleted } from "@/lib/analytics";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { getFriendlyAuthError } from "@/lib/passwordRecoveryRules";
 import { keepwellTokens } from "@/theme/tokens";
@@ -100,6 +101,8 @@ export default function SignInScreen() {
         const authError = await signInWithEmail(trimmedEmail, password);
         if (authError) {
           setErrorMessage(getFriendlyAuthError(authError.message));
+        } else {
+          trackSignInCompleted("email");
         }
         return;
       }
@@ -116,6 +119,8 @@ export default function SignInScreen() {
         setPendingEmail(trimmedEmail);
         setPendingNotice(null);
         setPendingError(null);
+      } else {
+        trackSignUpCompleted("email");
       }
     } catch (submitError) {
       setErrorMessage(

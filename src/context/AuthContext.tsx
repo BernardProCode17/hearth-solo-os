@@ -18,6 +18,7 @@ import {
   requestAccountDeletion,
   type AccountDeletionResult,
 } from "@/lib/accountDeletion";
+import { trackAccountDeleted, trackSignInCompleted } from "@/lib/analytics";
 import { parseRecoveryUrl } from "@/lib/passwordRecoveryRules";
 import { supabase } from "@/lib/supabase";
 
@@ -237,14 +238,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       if (params.code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(params.code);
+        const { data, error } = await supabase.auth.exchangeCodeForSession(params.code);
+        if (!error && data.session?.user.app_metadata?.provider === "google") {
+          trackSignInCompleted("google");
+        }
         return error;
       }
       if (params.accessToken && params.refreshToken) {
-        const { error } = await supabase.auth.setSession({
+        const { data, error } = await supabase.auth.setSession({
           access_token: params.accessToken,
           refresh_token: params.refreshToken,
         });
+        if (!error && data.session?.user.app_metadata?.provider === "google") {
+          trackSignInCompleted("google");
+        }
         return error;
       }
     } catch (error) {
@@ -292,6 +299,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const deleteAccount = useCallback(async (): Promise<AccountDeletionResult> => {
     const result = await requestAccountDeletion();
     if (!result.ok) return result;
+
+    // PII-free product analytics (v1.14.0): record the deletion once, before
+    // the device keys are cleared and the local session is signed out.
+    trackAccountDeleted();
 
     try {
       await clearKeepwellLocalKeys();

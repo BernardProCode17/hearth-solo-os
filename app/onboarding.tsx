@@ -30,6 +30,7 @@ import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
 import { LANGUAGES } from "@/i18n";
 import { cn } from "@/lib/cn";
+import { trackOnboardingCompleted } from "@/lib/analytics";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import { completeOnboarding, getOnboardingErrorMessage } from "@/lib/onboarding";
@@ -353,6 +354,7 @@ export default function OnboardingScreen() {
       void refreshAccountProfile();
       void refreshBudget();
       markCompleted();
+      trackOnboardingCompleted(isReplay);
       routeToTarget(target);
     } catch (error) {
       setErrorMessage(getOnboardingErrorMessage(error));

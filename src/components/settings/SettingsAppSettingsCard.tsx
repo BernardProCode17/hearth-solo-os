@@ -4,13 +4,14 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { QuickToggleRow } from "@/components/quick-create/FormControls";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
+import { SettingsAboutCard } from "@/components/settings/SettingsAboutCard";
 import { AccordionCard, InlineError } from "@/components/ui";
+import { useAnalytics } from "@/context/AnalyticsContext";
 import { useI18n, useLanguage } from "@/context/LanguageContext";
 import { useTabBar } from "@/context/TabBarContext";
 import { useTheme, useThemeColors } from "@/context/ThemeContext";
 import { useVaultLock } from "@/context/VaultLockContext";
 import { cn } from "@/lib/cn";
-import { KEEPWELL_APP_VERSION } from "@/lib/feedbackRules";
 import { TAB_BAR_OPTIONS } from "@/lib/tabBarRules";
 import { LANGUAGES, type LanguageOption } from "@/i18n";
 import {
@@ -49,6 +50,7 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
   const { t } = useI18n();
   const { slots, setSlot, resetSlots, hydrated } = useTabBar();
   const lock = useVaultLock();
+  const analytics = useAnalytics();
 
   const [pinMode, setPinMode] = useState<PinMode>("none");
   const [currentPin, setCurrentPin] = useState("");
@@ -473,13 +475,35 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
       </View>
 
       <View className="mt-5 border-t border-border pt-4">
-        <View className="flex-row items-center justify-between">
-          <Text className="font-inter-medium text-sm text-text-secondary">
-            {t("settings.appVersion")}
-          </Text>
-          <Text className="font-inter-semibold text-sm text-text-primary">{KEEPWELL_APP_VERSION}</Text>
-        </View>
+        <Text className="font-inter-semibold text-sm text-text-primary">Usage analytics</Text>
+        <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+          Privacy-first, PII-free product analytics (PostHog). No session replay, no text you type,
+          no email or note content. Off means nothing is sent.
+        </Text>
+        <QuickToggleRow
+          label="Share anonymous usage analytics"
+          description={
+            !analytics.configured
+              ? "Not configured in this build — nothing is sent."
+              : analytics.enabled
+                ? "On — anonymous events only (screens opened, features used)."
+                : "Off — nothing is sent."
+          }
+          value={analytics.configured && analytics.enabled}
+          onChange={(next) => {
+            analytics.setEnabled(next);
+            setNotice(
+              next
+                ? "Anonymous usage analytics turned on."
+                : "Anonymous usage analytics turned off — nothing will be sent.",
+            );
+            setError(null);
+          }}
+          disabled={!analytics.configured || !analytics.hydrated}
+        />
       </View>
+
+      <SettingsAboutCard />
     </AccordionCard>
   );
 }

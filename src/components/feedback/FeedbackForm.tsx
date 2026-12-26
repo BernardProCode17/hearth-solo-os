@@ -7,6 +7,7 @@ import { Card, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useThemeColors } from "@/context/ThemeContext";
 import { cn } from "@/lib/cn";
+import { trackFeedbackSubmitted } from "@/lib/analytics";
 import { getFeedbackErrorMessage, submitFeedback } from "@/lib/feedback";
 import {
   FEEDBACK_CATEGORIES,
@@ -73,6 +74,7 @@ export function FeedbackForm({ standalone = false }: FeedbackFormProps) {
       });
       setMessage("");
       setNotice("Thanks - your feedback was sent.");
+      trackFeedbackSubmitted(result.payload.category);
     } catch (submitError) {
       setError(getFeedbackErrorMessage(submitError));
     } finally {

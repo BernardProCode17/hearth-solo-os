@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AccordionCard, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { trackDataExported } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import {
   exportAllUserData,
@@ -112,6 +113,7 @@ export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardP
     setActiveExport("json");
     try {
       const result = await exportAllUserData(user.id, email);
+      trackDataExported("json");
       if (result.method === "download") {
         setNotice(`Downloaded ${result.fileName}.`);
       } else if (result.method === "share") {
@@ -137,6 +139,7 @@ export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardP
     setActiveExport("pdf");
     try {
       const result = await exportAllUserDataPdf(user.id, email);
+      trackDataExported("pdf");
       setNotice(
         result.method === "share"
           ? `PDF ready (${result.fileName}) - choose where to save or send it.`
@@ -179,6 +182,7 @@ export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardP
     setCsvExportingKey(tableKey);
     try {
       const result = await exportTableCsv(csvPayload, tableKey);
+      trackDataExported("csv");
       if (result.method === "download") {
         setNotice(`Downloaded ${result.fileName} (${result.rowCount} rows).`);
       } else if (result.method === "share") {

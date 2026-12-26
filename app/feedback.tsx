@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 
 import { FeedbackForm } from "@/components/feedback/FeedbackForm";
 import { SupportTicketForm } from "@/components/feedback/SupportTicketForm";
@@ -28,14 +28,19 @@ type FeedbackMode = "feedback" | "support";
  *   v1.10.1: tap a ticket for Ticket Details (Confirm resolved / Reopen).
  *   v1.10.2: the in-app threaded conversation (replies right inside Ticket
  *   Details) plus an admin-only Support Inbox entry.
+ *   v1.14.0: `?tab=support` opens straight on the Email support tab (used by
+ *   the About Keepwell OS card's Email support quick link).
  */
 export default function FeedbackScreen() {
+  const params = useLocalSearchParams<{ tab?: string }>();
   const { user } = useAuth();
   const { profile } = useSafety();
   const { t } = useI18n();
   const colors = useThemeColors();
   const isAdmin = hasAdminAccess(profile);
-  const [mode, setMode] = useState<FeedbackMode>("feedback");
+  const [mode, setMode] = useState<FeedbackMode>(() =>
+    params.tab === "support" ? "support" : "feedback",
+  );
   const [ticketRefreshKey, setTicketRefreshKey] = useState(0);
 
   return (

@@ -17,6 +17,7 @@ import {
 import { KeepwellSplash } from "@/components/brand/KeepwellSplash";
 import { LanguageProfileSync } from "@/components/settings/LanguageProfileSync";
 import { ThemeProfileSync } from "@/components/settings/ThemeProfileSync";
+import { AnalyticsProvider, AnalyticsScreenTracker } from "@/context/AnalyticsContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { BudgetProvider } from "@/context/BudgetContext";
 import { CalendarDataProvider } from "@/context/CalendarDataContext";
@@ -75,9 +76,13 @@ export default function RootLayout() {
     <LanguageProvider>
       <ThemeProvider>
         <AuthProvider>
-          <OnboardingProvider>
-            <ThemeProfileSync />
-            <VaultLockProvider>
+          {/* v1.14.0: privacy-first, PII-free product analytics (PostHog).
+              Opt-out via Settings -> App settings; renders children directly
+              when no PostHog key is configured in this build. */}
+          <AnalyticsProvider>
+            <OnboardingProvider>
+              <ThemeProfileSync />
+              <VaultLockProvider>
               <TasksProvider>
                 <BudgetProvider>
                   <CalendarDataProvider>
@@ -117,7 +122,8 @@ export default function RootLayout() {
                 </BudgetProvider>
               </TasksProvider>
             </VaultLockProvider>
-          </OnboardingProvider>
+            </OnboardingProvider>
+          </AnalyticsProvider>
         </AuthProvider>
       </ThemeProvider>
     </LanguageProvider>
@@ -138,6 +144,8 @@ function ThemedShell() {
   return (
     <>
       <StatusBar style="dark" />
+      {/* v1.14.0: one PII-free screen_viewed event per route (pathname only). */}
+      <AnalyticsScreenTracker />
       <View className="flex-1" style={vars(themeVars)}>
         <Stack
           screenOptions={{

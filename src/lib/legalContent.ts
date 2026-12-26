@@ -22,6 +22,12 @@ export interface LegalSection {
   heading: string;
   paragraphs: string[];
   bullets?: string[];
+  /**
+   * Optional contact email (v1.14.0): rendered by app/legal.tsx on its own
+   * line as a clean tappable `mailto:` link so the address never wraps
+   * awkwardly mid-domain.
+   */
+  contactEmail?: string;
 }
 
 export interface LegalDocument {
@@ -39,7 +45,7 @@ const PRIVACY_DOCUMENT: LegalDocument = {
   url: LEGAL_URLS.privacy,
   effectiveLabel: LEGAL_EFFECTIVE_LABEL,
   intro:
-    "Keepwell OS is a private household organizer. This page explains, in plain language, what the app collects and stores, where it lives, and how you stay in control. We don't sell your data, and there are no ad networks, analytics SDKs, or third-party trackers in the app.",
+    "Keepwell OS is a private household organizer. This page explains, in plain language, what the app collects and stores, where it lives, and how you stay in control. We don't sell your data, and there are no ad networks or third-party cross-app trackers in Keepwell OS. Optional privacy-first, PII-free product analytics (PostHog) help us understand which features are used - with no session replay and no capture of anything you type - and the opt-out toggle in Settings → App settings turns them off at any time.",
   sections: [
     {
       heading: "What we collect and store",
@@ -50,6 +56,7 @@ const PRIVACY_DOCUMENT: LegalDocument = {
         "Uploaded files: documents in your Vault, maintenance photos, note photos, vehicle photos, ID card scans, support screenshots, and your profile photo.",
         "Optional messages: quick feedback and support tickets (subject, message, optional screenshot, app version, platform, and contact email).",
         "App preferences: theme, language, bottom menu bar, vault lock, and reminder settings kept on your device (your theme and language are also mirrored to your profile).",
+        "Optional product analytics: privacy-first, PII-free usage events through PostHog (for example which screens are opened and which features are used). No session replay, no capture of anything you type, and never your email, name, notes, task text, or documents. The opt-out toggle in Settings → App settings turns this off at any time - nothing is sent while it is off.",
       ],
     },
     {
@@ -58,6 +65,7 @@ const PRIVACY_DOCUMENT: LegalDocument = {
         "Your data is stored in Supabase (a hosted Postgres database and file storage). Every table has Row Level Security so only your signed-in account can read or change your rows; no other user can see them.",
         "Uploaded files sit in private storage buckets and open only through short-lived signed links (about 5 minutes for Vault files and 1 hour for your profile photo).",
         "In-app support tickets you send are visible to the Keepwell OS administrator so they can answer you. Administrative access runs on the server only - the app itself never carries an admin key.",
+        "Optional product analytics events are processed by PostHog as a data processor and contain only the anonymous, non-personal event data described above - never your household content.",
       ],
     },
     {
@@ -70,9 +78,7 @@ const PRIVACY_DOCUMENT: LegalDocument = {
       heading: "Your choices",
       paragraphs: [
         "You can correct your details any time in Profile, export everything from Settings, Data & Safety (JSON backup, printable PDF summary, and CSV per table), and permanently delete your account and all of its data inside the app: Settings, Account, Delete account.",
-        "Account deletion removes your account email, every household row, every uploaded file, and your feedback and support history. It can't be undone. You can also reach us at " +
-          LEGAL_CONTACT_EMAIL +
-          ".",
+        "Account deletion removes your account email, every household row, every uploaded file, and your feedback and support history. It can't be undone. You can also turn anonymous product analytics off any time with the opt-out toggle in Settings → App settings - nothing is sent while it is off.",
       ],
     },
     {
@@ -95,7 +101,8 @@ const PRIVACY_DOCUMENT: LegalDocument = {
     },
     {
       heading: "Contact",
-      paragraphs: ["Questions or requests? Email " + LEGAL_CONTACT_EMAIL + "."],
+      paragraphs: ["Questions or requests?"],
+      contactEmail: LEGAL_CONTACT_EMAIL,
     },
   ],
 };
@@ -117,9 +124,7 @@ const TERMS_DOCUMENT: LegalDocument = {
     {
       heading: "Your account",
       paragraphs: [
-        "You need a Keepwell OS account to sync your data. Keep your password safe and use an email address you can access - you're responsible for activity under your account. Tell us at " +
-          LEGAL_CONTACT_EMAIL +
-          " if you believe someone else has access to it.",
+        "You need a Keepwell OS account to sync your data. Keep your password safe and use an email address you can access - you're responsible for activity under your account. Tell us (see Contact below) if you believe someone else has access to it.",
       ],
     },
     {
@@ -164,7 +169,8 @@ const TERMS_DOCUMENT: LegalDocument = {
     },
     {
       heading: "Contact",
-      paragraphs: ["Questions about these terms? Email " + LEGAL_CONTACT_EMAIL + "."],
+      paragraphs: ["Questions about these terms?"],
+      contactEmail: LEGAL_CONTACT_EMAIL,
     },
   ],
 };

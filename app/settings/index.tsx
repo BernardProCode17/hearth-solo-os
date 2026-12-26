@@ -15,7 +15,6 @@ import {
 import { SettingsDataSafetyCard } from "@/components/settings/SettingsDataSafetyCard";
 import { SettingsDevSeedCard } from "@/components/settings/SettingsDevSeedCard";
 import { SettingsHomeSetupCard } from "@/components/settings/SettingsHomeSetupCard";
-import { SettingsLegalAboutCard } from "@/components/settings/SettingsLegalAboutCard";
 import { SettingsPreferencesCard } from "@/components/settings/SettingsPreferencesCard";
 import { AccordionCard, Card, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
@@ -142,8 +141,6 @@ export default function SettingsScreen() {
         {__DEV__ ? <SettingsDevSeedCard /> : null}
 
         <SettingsCloudSyncCard />
-
-        <SettingsLegalAboutCard />
 
         <AccordionCard title={t("settings.account")} icon="person-circle-outline">
           <Pressable

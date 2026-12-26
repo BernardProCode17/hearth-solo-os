@@ -33,6 +33,14 @@ export default function LegalScreen() {
     }
   };
 
+  const handleEmail = async (email: string) => {
+    try {
+      await Linking.openURL(`mailto:${email}`);
+    } catch {
+      // Nothing else to try - the address is still readable on the link itself.
+    }
+  };
+
   return (
     <View className="flex-1 bg-canvas">
       <ScreenHeader title={doc.title} backLabel="Back" onBack={() => goBackOr("/sign-in")} />
@@ -75,6 +83,23 @@ export default function LegalScreen() {
                   </View>
                 ))}
               </View>
+            ) : null}
+            {section.contactEmail ? (
+              <Pressable
+                onPress={() => void handleEmail(section.contactEmail ?? "")}
+                accessibilityRole="link"
+                accessibilityLabel={`Email ${section.contactEmail}`}
+                hitSlop={6}
+                className="mt-2.5 flex-row items-center self-start rounded-xl border border-primary bg-surface px-3 py-2 active:opacity-80"
+              >
+                <Ionicons name="mail-outline" size={16} color={keepwellTokens.colors.primary} />
+                <Text
+                  numberOfLines={1}
+                  className="ml-1.5 font-inter-semibold text-sm text-primary"
+                >
+                  {section.contactEmail}
+                </Text>
+              </Pressable>
             ) : null}
           </View>
         ))}
