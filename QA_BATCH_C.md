@@ -229,7 +229,7 @@ Run on the **preview / EAS internal build** (not Expo Go) with **two disposable 
 | Purpose | Command |
 |---|---|
 | Type check | `npx tsc --noEmit` → 0 errors |
-| Secret scan | `git grep -n -I -E "SUPABASE_SERVICE_ROLE_KEY|service_role|sb_secret_|BEGIN (RSA|EC)? ?PRIVATE KEY" -- .` |
+| Secret scan | `git grep -n -I -e SUPABASE_SERVICE_ROLE_KEY -e sb_secret_ -e "PRIVATE KEY" -- .` (+ `-e service_role`) |
 | Bundle scan | `npx expo export --platform android --output-dir .expo-audit-tmp` → grep the emitted `.hbc`/assets → `Remove-Item -Recurse -Force .expo-audit-tmp` |
 | RLS/Storage live check | `node scripts/qa-rls-check.mjs` (needs `QA_USER_A_*` + `QA_USER_B_*`; prints `PENDING_ENV` otherwise) |
 
