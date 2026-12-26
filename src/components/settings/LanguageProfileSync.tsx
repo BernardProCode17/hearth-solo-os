@@ -11,6 +11,11 @@ import { normalizeLanguageCode } from "@/i18n";
  * 026) — the same pattern as `ThemeProfileSync`. A device with no explicit
  * saved choice adopts the profile language once; an explicit device choice
  * pushes the new language to the profile (best effort).
+ *
+ * Must be mounted INSIDE `SafetyProvider` (it reads `profile` + `saveProfile`
+ * via `useSafety`) and therefore also inside `AuthProvider` and
+ * `LanguageProvider` — v1.11.1 hotfix: mounting it above `SafetyProvider`
+ * threw `useSafety must be used within a SafetyProvider` on launch.
  */
 export function LanguageProfileSync() {
   const { user } = useAuth();

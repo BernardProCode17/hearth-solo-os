@@ -76,7 +76,6 @@ export default function RootLayout() {
         <AuthProvider>
           <OnboardingProvider>
             <ThemeProfileSync />
-            <LanguageProfileSync />
             <VaultLockProvider>
               <TasksProvider>
                 <BudgetProvider>
@@ -85,6 +84,10 @@ export default function RootLayout() {
                       <ConsumablesProvider>
                         <DocumentsProvider>
                           <SafetyProvider>
+                            {/* v1.11.1 hotfix: needs SafetyProvider (profiles.language_code)
+                                as well as AuthProvider + LanguageProvider, so it must render
+                                inside SafetyProvider — never above it. */}
+                            <LanguageProfileSync />
                             <IdCardsProvider>
                               <ContactsProvider>
                                 <VehiclesProvider>
