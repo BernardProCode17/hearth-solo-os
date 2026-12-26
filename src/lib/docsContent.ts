@@ -136,7 +136,7 @@ export const DOCS_SECTIONS: DocsSection[] = [
         key: "settings",
         title: "Settings",
         icon: "settings-outline",
-        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), App settings (light mode theme + Language + Vault & ID lock), Data & Safety (JSON, PDF, and CSV exports plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it. App settings offers three light themes with live preview swatches — Soft Linen (warm cream, garden green), Muted Sage (cool mist, teal-sage), and Paper (cool gray, slate) — each shifts the canvas, cards, borders and accent clearly from the Linen default; pick one and it applies instantly across every screen, follows your account, and remembers on this device. Language: English is the only active language right now — Français and Deutsch are being finished and return in a later update. Any saved French or German selection is ignored and the app runs in English until then. Bottom menu bar: pick the two middle tabs (First tab and Second tab) from Plan, Budget, Supplies, Work, Notes, Vehicles, Contacts, or Maintenance — Today, the center + and More always stay pinned, and your choice is remembered on this device.",
+        body: "Home Setup (home type, laundry, pets), Preferences (quiet hours, daily digest, default energy, week start), App settings (light mode theme + Language + Vault & ID lock), Data & Safety (JSON, PDF, and CSV exports plus quick links), Cloud Sync, and Account (replay onboarding, sign out). Tap a section header to open or close it. App settings offers three light themes with live preview swatches — Soft Linen (warm cream, garden green), Muted Sage (cool mist, teal-sage), and Paper (cool gray, slate) — each shifts the canvas, cards, borders and accent clearly from the Linen default; pick one and it applies instantly across every screen, follows your account, and remembers on this device. Language: English is the only active language right now — Français and Deutsch are being finished and return in a later update. Any saved French or German selection is ignored and the app runs in English until then. Bottom menu bar: pick the two middle tabs (First tab and Second tab) from Plan, Budget, Supplies, Work, Notes, Vehicles, Contacts, or Maintenance — Today, the center + and More always stay pinned, and your choice is remembered on this device. Legal & About holds the Privacy Policy and Terms of Service (readable right in the app) plus the app version, and Account now includes Delete account - a two-step confirmation that permanently removes your account, all saved data, and uploaded files.",
       },
       {
         key: "profile",
@@ -155,6 +155,23 @@ export const DOCS_SECTIONS: DocsSection[] = [
         title: "Docs & Help",
         icon: "help-circle-outline",
         body: "This page - a plain-language map of every tab, feature, and common task.",
+      },
+      {
+        key: "delete-account",
+        title: "Delete your account",
+        icon: "trash-outline",
+        body: "Settings, Account, Delete account permanently deletes your Keepwell OS account and everything saved in it: your sign-in, every household table, uploaded Vault / maintenance / note / vehicle / support files, feedback, and support tickets. It can't be undone.",
+        steps: [
+          "Optional: export a JSON backup first from Settings, Data & Safety - the delete sheet also has an Export your data first button.",
+          "Open Settings, expand Account, tap Delete account, read what gets removed, then tap Continue.",
+          "Type DELETE in capital letters, tap Delete permanently, and the app signs you out once the server confirms.",
+        ],
+      },
+      {
+        key: "legal-privacy",
+        title: "Privacy Policy & Terms of Service",
+        icon: "shield-checkmark-outline",
+        body: "Settings, Legal & About links both documents, and the Sign in and Home Setup screens show the same links in a small footer. Each opens a plain-language in-app summary of what Keepwell OS collects and stores - account email, household data stored privately under Supabase RLS, Vault attachments, optional support tickets, and in-app account deletion - with an Open in browser button for keepwellos.com/privacy and keepwellos.com/terms once the website is live.",
       },
     ],
   },

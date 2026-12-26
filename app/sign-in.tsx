@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { KeepwellMark } from "@/components/brand/KeepwellMark";
 import { ForgotPasswordSheet } from "@/components/auth/ForgotPasswordSheet";
+import { LegalFooterLinks } from "@/components/legal/LegalFooterLinks";
 import { SegmentedControl } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
@@ -423,6 +424,8 @@ export default function SignInScreen() {
             </View>
           </>
         )}
+
+        <LegalFooterLinks />
 
         {__DEV__ ? (
           <View className="mt-8 rounded-2xl border border-border bg-surface p-4">

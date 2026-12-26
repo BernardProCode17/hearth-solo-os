@@ -6,6 +6,7 @@ import { router, useFocusEffect } from "expo-router";
 import { ConfirmEmailBanner } from "@/components/auth/ConfirmEmailBanner";
 import { AccessTagBadges } from "@/components/profile/AccessTagBadges";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
+import { SettingsAccountDeleteCard } from "@/components/settings/SettingsAccountDeleteCard";
 import { SettingsAppSettingsCard } from "@/components/settings/SettingsAppSettingsCard";
 import {
   SettingsCloudSyncCard,
@@ -14,6 +15,7 @@ import {
 import { SettingsDataSafetyCard } from "@/components/settings/SettingsDataSafetyCard";
 import { SettingsDevSeedCard } from "@/components/settings/SettingsDevSeedCard";
 import { SettingsHomeSetupCard } from "@/components/settings/SettingsHomeSetupCard";
+import { SettingsLegalAboutCard } from "@/components/settings/SettingsLegalAboutCard";
 import { SettingsPreferencesCard } from "@/components/settings/SettingsPreferencesCard";
 import { AccordionCard, Card, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
@@ -141,6 +143,8 @@ export default function SettingsScreen() {
 
         <SettingsCloudSyncCard />
 
+        <SettingsLegalAboutCard />
+
         <AccordionCard title={t("settings.account")} icon="person-circle-outline">
           <Pressable
             onPress={() => router.push({ pathname: "/onboarding", params: { replay: "1" } })}
@@ -163,6 +167,9 @@ export default function SettingsScreen() {
           </Pressable>
           <View className="border-t border-border">
             <SettingsSignOutCard />
+          </View>
+          <View className="border-t border-border">
+            <SettingsAccountDeleteCard />
           </View>
         </AccordionCard>
       </ScrollView>

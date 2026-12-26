@@ -19,6 +19,7 @@ import {
   QuickTextField,
   QuickToggleRow,
 } from "@/components/quick-create/FormControls";
+import { LegalFooterLinks } from "@/components/legal/LegalFooterLinks";
 import { DropdownField } from "@/components/settings/DropdownField";
 import { EmptyState, ScreenHeader, SelectableCard, TimeField } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
@@ -996,6 +997,8 @@ export default function OnboardingScreen() {
               )}
             </Pressable>
           </View>
+
+          <LegalFooterLinks className="mt-2" />
         </View>
       </KeyboardAvoidingView>
     </View>

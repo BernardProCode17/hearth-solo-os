@@ -13,6 +13,11 @@ import type { AuthError, Session, User } from "@supabase/supabase-js";
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 
+import {
+  clearKeepwellLocalKeys,
+  requestAccountDeletion,
+  type AccountDeletionResult,
+} from "@/lib/accountDeletion";
 import { parseRecoveryUrl } from "@/lib/passwordRecoveryRules";
 import { supabase } from "@/lib/supabase";
 
@@ -78,6 +83,14 @@ export interface AuthContextValue {
   /** Forget the pending-confirmation email (e.g. "Use another email"). */
   clearPendingConfirmationEmail: () => Promise<void>;
   signOut: () => Promise<AuthError | null>;
+  /**
+   * Permanently deletes the signed-in account via the `delete-account` Edge
+   * Function (v1.13.0). On success: clears every `keepwell:*` + legacy
+   * `hearth:*` AsyncStorage key, signs the device out locally and resolves
+   * `{ ok: true }`. On failure nothing local is touched and the result carries
+   * an honest message saying nothing was deleted.
+   */
+  deleteAccount: () => Promise<AccountDeletionResult>;
   /** Sends the reset email with a deep-link redirect to /reset-password. */
   resetPassword: (email: string) => Promise<AuthError | null>;
   /** Sets a new password on the active (recovery) session. */
@@ -269,6 +282,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return error;
   }, []);
 
+  /**
+   * Account deletion (v1.13.0): the server deletes Storage files + the auth
+   * user first. Only after `{ ok: true }` do we clear the device keys and sign
+   * out locally (`scope: "local"` drops the local session without depending on
+   * the network — the user no longer exists server-side). A failure returns
+   * early so no local state is wiped prematurely.
+   */
+  const deleteAccount = useCallback(async (): Promise<AccountDeletionResult> => {
+    const result = await requestAccountDeletion();
+    if (!result.ok) return result;
+
+    try {
+      await clearKeepwellLocalKeys();
+    } catch {
+      // Best-effort device cleanup — the account is already deleted server-side.
+    }
+
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } catch {
+      // The SIGNED_OUT listener still clears the in-memory session on failure.
+    }
+
+    return { ok: true };
+  }, []);
+
   const resetPassword = useCallback(async (email: string) => {
     // Deep link back into the app (keepwell://reset-password); Supabase appends the
     // recovery tokens / code. Add this URL to Supabase Auth → Redirect URLs.
@@ -327,6 +366,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPendingConfirmationEmail,
       clearPendingConfirmationEmail,
       signOut,
+      deleteAccount,
       resetPassword,
       updatePassword,
       passwordRecovery,
@@ -345,6 +385,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPendingConfirmationEmail,
       clearPendingConfirmationEmail,
       signOut,
+      deleteAccount,
       resetPassword,
       updatePassword,
       passwordRecovery,
