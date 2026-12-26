@@ -1,10 +1,17 @@
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+import { useI18n } from "@/context/LanguageContext";
 import { isPlannedExpense } from "@/lib/budgetRules";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { formatShortDate } from "@/lib/taskRules";
+import {
+  formatTaxRatePercent,
+  getEffectiveTaxInfo,
+  splitTaxInclusiveAmount,
+  type TaxSettings,
+} from "@/lib/taxPresets";
 import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type { ExpenseRow, IsoDate } from "@/types/contracts";
 
@@ -13,6 +20,8 @@ export type ExpenseItemProps = {
   todayIso: IsoDate;
   /** Draw the hairline top divider (false for the first row in a GroupedCard). */
   divider?: boolean;
+  /** v1.11.0: tax settings — tax-inclusive rows show the included tax portion. */
+  taxSettings?: TaxSettings | null;
   /** v1.9.0: tap the row to open the Edit expense modal. */
   onPress?: () => void;
   /** v1.8.0: mark a PLANNED expense as purchased (deducts Current Funds once). */
@@ -32,12 +41,28 @@ export function ExpenseItem({
   expense,
   todayIso,
   divider = false,
+  taxSettings = null,
   onPress,
   onMarkPurchased,
   pending = false,
 }: ExpenseItemProps) {
+  const { t } = useI18n();
   const isBillPayment = expense.bill_id !== null;
   const planned = isPlannedExpense(expense);
+  // v1.11.0: tax-inclusive prices — extract the included tax portion
+  // (tax = total - total / (1 + rate)); the row total itself never changes.
+  const taxInfo = taxSettings ? getEffectiveTaxInfo(taxSettings) : null;
+  const includedSplit =
+    taxInfo && taxInfo.taxInclusive && taxInfo.rate > 0 && expense.amount > 0
+      ? splitTaxInclusiveAmount(expense.amount, taxInfo.rate)
+      : null;
+  const includedTaxLine =
+    includedSplit && taxInfo
+      ? t("tax.includedShort", {
+          tax: formatCAD(includedSplit.tax),
+          rate: formatTaxRatePercent(taxInfo.rate).replace("%", ""),
+        })
+      : null;
   const metaParts = [
     formatShortDate(expense.spent_on, todayIso),
     expense.category,
@@ -78,6 +103,14 @@ export function ExpenseItem({
           >
             {metaParts.join(" · ")}
           </Text>
+          {includedTaxLine ? (
+            <Text
+              className="mt-0.5 font-inter-regular text-[11px] text-text-secondary"
+              numberOfLines={1}
+            >
+              {includedTaxLine}
+            </Text>
+          ) : null}
         </View>
       </Pressable>
 

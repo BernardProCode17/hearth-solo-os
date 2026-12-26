@@ -39,6 +39,8 @@ export type ProfileUpdateInput = Pick<
   | "region_code"
   | "currency_code"
   | "tax_inclusive"
+  | "tax_mode"
+  | "language_code"
   | "custom_tax_rate"
   | "city_label"
   | "postal_code"

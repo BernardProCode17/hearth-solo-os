@@ -24,8 +24,10 @@ import { EmptyState, ScreenHeader, SelectableCard, TimeField } from "@/component
 import { useAuth } from "@/context/AuthContext";
 import { useBudget } from "@/context/BudgetContext";
 import { useDigest } from "@/context/DigestContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
+import { LANGUAGES } from "@/i18n";
 import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
@@ -134,6 +136,7 @@ const PET_SPECIES: PetSpecies[] = ["Cat", "Dog", "Other"];
  */
 export default function OnboardingScreen() {
   const { user, initializing, pendingConfirmationEmail } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const { markCompleted, profile: homeProfile } = useOnboarding();
   const { profile: accountProfile, refresh: refreshAccountProfile } = useSafety();
   const { refresh: refreshBudget } = useBudget();
@@ -197,7 +200,7 @@ export default function OnboardingScreen() {
   if (initializing) {
     return (
       <View className="flex-1 bg-canvas">
-        <ScreenHeader title="Home Setup" />
+        <ScreenHeader title={t("onboarding.title")} />
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator color={hearthTokens.colors.primary} />
         </View>
@@ -211,12 +214,12 @@ export default function OnboardingScreen() {
   if (!user && !__DEV__ && !pendingConfirmationEmail) {
     return (
       <View className="flex-1 bg-canvas">
-        <ScreenHeader title="Home Setup" />
+        <ScreenHeader title={t("onboarding.title")} />
         <EmptyState
           icon="lock-closed-outline"
-          title="Sign in to save your setup"
-          description="Home Setup saves to your Hearth account. Sign in or create an account to run the quick setup wizard."
-          actionLabel="Sign in"
+          title={t("onboarding.signInToSaveTitle")}
+          description={t("onboarding.signInToSaveDesc")}
+          actionLabel={t("onboarding.signIn")}
           onAction={() => router.replace("/sign-in")}
           className="flex-1"
         />
@@ -240,6 +243,10 @@ export default function OnboardingScreen() {
   const handleNext = () => {
     if (submitting) return;
     setErrorMessage(null);
+    // v1.11.0: leaving step 1 confirms the pre-selected (device) language as an
+    // explicit preference — persisted to AsyncStorage now and to
+    // `profiles.language_code` when the wizard finishes.
+    if (step === 1) setLanguage(language);
     setStep((current) => Math.min(TOTAL_STEPS, current + 1));
   };
 
@@ -305,6 +312,7 @@ export default function OnboardingScreen() {
       ...locationResult.payload,
       current_funds: moneyResult.payload.currentFunds,
       preferred_name: youHomeResult.preferredName,
+      language_code: language,
     };
     const reminderHour = rhythmResult.payload.reminderHour;
     const wantsReminder = rhythmResult.payload.reminderEnabled && digestSupported;
@@ -372,6 +380,45 @@ export default function OnboardingScreen() {
       <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
         A quick hello, then the basics about your place and province.
       </Text>
+
+      {/* v1.11.0: Language picker right at the start so the rest of the wizard,
+          Today, Plan, Budget, Settings and Feedback immediately follow it. */}
+      <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
+        <Text className="font-inter-semibold text-sm text-text-primary">
+          {t("onboarding.languageLabel")}
+        </Text>
+        <View className="mt-2 flex-row flex-wrap gap-2.5">
+          {LANGUAGES.map((option) => {
+            const selected = option.code === language;
+            return (
+              <Pressable
+                key={option.code}
+                onPress={() => setLanguage(option.code)}
+                accessibilityRole="button"
+                accessibilityLabel={`${option.nativeLabel} (${option.label})`}
+                accessibilityState={{ selected }}
+                className={cn(
+                  "rounded-full border px-3.5 py-2 active:opacity-80",
+                  selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
+                )}
+              >
+                <Text
+                  className={cn(
+                    "font-inter-semibold text-sm",
+                    selected ? "text-primary" : "text-text-secondary",
+                  )}
+                >
+                  {option.nativeLabel}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text className="mt-2 font-inter-regular text-xs text-text-secondary">
+          {t("onboarding.languageHint")}
+        </Text>
+      </View>
+
       <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
         <QuickTextField
           label="What should Hearth call you? (optional)"
@@ -852,12 +899,12 @@ export default function OnboardingScreen() {
   return (
     <View className="flex-1 bg-canvas">
       <ScreenHeader
-        title="Home Setup"
-        backLabel={isReplay ? "Cancel" : undefined}
+        title={t("onboarding.title")}
+        backLabel={isReplay ? t("common.cancel") : undefined}
         onBack={isReplay ? () => goBackOr("/settings") : undefined}
         right={
           <Text className="font-inter-medium text-sm text-text-secondary">
-            Step {step} of {TOTAL_STEPS}
+            {step} / {TOTAL_STEPS}
           </Text>
         }
       />

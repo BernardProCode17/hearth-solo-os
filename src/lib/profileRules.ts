@@ -6,11 +6,20 @@ import {
   DEFAULT_CURRENCY_CODE,
   DEFAULT_REGION_CODE,
   formatCustomTaxRateInput,
+  getDefaultRegionCode,
+  getTaxModeDefault,
+  hasRegionPresets,
   isKnownRegion,
+  normalizeTaxMode,
   parseCustomTaxRateInput,
+  resolveRegionPreset,
 } from "@/lib/taxPresets";
-import { DEFAULT_COUNTRY_CODE, normalizeCountryCode } from "@/lib/regionalTypes";
-import type { CurrencyCode } from "@/types/contracts";
+import {
+  DEFAULT_COUNTRY_CODE,
+  getCountryLabel,
+  normalizeCountryCode,
+} from "@/lib/regionalTypes";
+import type { CurrencyCode, TaxMode } from "@/types/contracts";
 
 /**
  * Pure rules for Profile (#13): contact/emergency/tax-region draft validation,
@@ -40,7 +49,8 @@ export interface ProfileDraftInput {
   regionCode: string;
   /** Raw custom tax rate percent input (blank = use the region preset). */
   customTaxRate: string;
-  taxInclusive: boolean;
+  /** Tax mode (v1.11.0) — "exclusive" adds tax on top, "inclusive" extracts it from the price. */
+  taxMode: TaxMode;
   cityLabel: string;
   postalCode: string;
 }
@@ -58,6 +68,8 @@ export interface ProfilePayload {
   country_code: string;
   region_code: string;
   currency_code: CurrencyCode;
+  tax_mode: TaxMode;
+  /** Derived mirror of `tax_mode` kept for legacy reads (v1.11.0, migration 026). */
   tax_inclusive: boolean;
   custom_tax_rate: number | null;
   city_label: string | null;
@@ -114,16 +126,30 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
       return { ok: false, error: "Choose a valid province or territory." };
     }
   } else {
-    // Outside Canada the region/state is free text (v1.9.0).
-    regionCode = draft.regionCode.trim().toUpperCase();
-    if (regionCode.length > 40) {
-      return { ok: false, error: "Keep your region or state under 40 characters." };
+    // v1.11.0: countries with preset regions (US states, UK VAT tiers) must
+    // resolve to a known code/label; national-rate countries default to their
+    // single row; unlisted countries stay free text (0% + custom rate).
+    const typed = draft.regionCode.trim();
+    const resolved = resolveRegionPreset(countryCode, typed);
+    if (resolved) {
+      regionCode = resolved.code;
+    } else if (hasRegionPresets(countryCode)) {
+      return {
+        ok: false,
+        error: `Choose a valid region for ${getCountryLabel(countryCode)}.`,
+      };
+    } else {
+      regionCode = (typed || getDefaultRegionCode(countryCode)).toUpperCase();
+      if (regionCode.length > 40) {
+        return { ok: false, error: "Keep your region or state under 40 characters." };
+      }
     }
   }
   const customRateResult = parseCustomTaxRateInput(draft.customTaxRate);
   if (!customRateResult.ok) {
     return { ok: false, error: customRateResult.error };
   }
+  const taxMode: TaxMode = normalizeTaxMode(draft.taxMode) ?? getTaxModeDefault(countryCode);
 
   const postalCode = trimmedOrNull(draft.postalCode);
   if (postalCode && !/^[A-Za-z0-9][A-Za-z0-9 -]{1,10}$/.test(postalCode)) {
@@ -145,7 +171,8 @@ export function validateProfileDraft(draft: ProfileDraftInput): ProfileValidatio
       country_code: countryCode,
       region_code: regionCode,
       currency_code: DEFAULT_CURRENCY_CODE,
-      tax_inclusive: draft.taxInclusive,
+      tax_mode: taxMode,
+      tax_inclusive: taxMode === "inclusive",
       custom_tax_rate: customRateResult.rate,
       city_label: trimmedOrNull(draft.cityLabel),
       postal_code: postalCode,
@@ -167,6 +194,7 @@ export interface ProfileLikeForDraft {
   region_code?: string | null;
   custom_tax_rate?: number | null;
   tax_inclusive?: boolean | null;
+  tax_mode?: string | null;
   city_label?: string | null;
   postal_code?: string | null;
 }
@@ -189,7 +217,7 @@ export function buildProfileDraft(
     countryCode: row?.country_code ?? DEFAULT_COUNTRY_CODE,
     regionCode: row?.region_code ?? DEFAULT_REGION_CODE,
     customTaxRate: formatCustomTaxRateInput(row?.custom_tax_rate ?? null),
-    taxInclusive: row?.tax_inclusive ?? false,
+    taxMode: normalizeTaxMode(row?.tax_mode) ?? (row?.tax_inclusive ? "inclusive" : "exclusive"),
     cityLabel: row?.city_label ?? "",
     postalCode: row?.postal_code ?? "",
   };

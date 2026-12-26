@@ -100,6 +100,8 @@ export function getTaxSettingsFromProfile(profile: ProfileRow | null): TaxSettin
     countryCode: profile?.country_code ?? DEFAULT_COUNTRY_CODE,
     regionCode: profile?.region_code ?? DEFAULT_REGION_CODE,
     customTaxRate: profile?.custom_tax_rate ?? null,
+    // v1.11.0: `tax_mode` is the source of truth; the legacy boolean is the fallback.
+    taxMode: profile?.tax_mode ?? null,
     taxInclusive: profile?.tax_inclusive ?? false,
   };
 }

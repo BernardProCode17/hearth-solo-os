@@ -13,6 +13,7 @@ import { EnergyFilterSheet } from "@/components/plan/EnergyFilterSheet";
 import { TaskFormModal } from "@/components/tasks/TaskFormModal";
 import { TaskRow } from "@/components/tasks/TaskRow";
 import { EmptyState, GroupedCard, InlineError, StatusDot } from "@/components/ui";
+import { useI18n } from "@/context/LanguageContext";
 import { useTasks } from "@/context/TasksContext";
 import { cn } from "@/lib/cn";
 import {
@@ -27,18 +28,18 @@ import {
 import { hearthTokens, tabularNums } from "@/theme/tokens";
 import type { TaskRow as TaskRowData } from "@/types/contracts";
 
-const SEGMENT_OPTIONS: { value: PlanSegment; label: string }[] = [
-  { value: "today", label: "Today" },
-  { value: "upcoming", label: "Upcoming" },
-  { value: "recurring", label: "Recurring" },
-];
-
 /**
  * Plan — Tasks View (#7, v1.5 UI 2 declutter): Today / Upcoming / Recurring text
  * tabs + one compact Filter button (energy pills live in a bottom sheet) and
  * grouped hairline task rows with subtle energy priority dots.
  */
 export function PlanTasksView() {
+  const { t } = useI18n();
+  const segmentOptionsBase: { value: PlanSegment; label: string }[] = [
+    { value: "today", label: t("plan.tabToday") },
+    { value: "upcoming", label: t("plan.tabUpcoming") },
+    { value: "recurring", label: t("plan.tabRecurring") },
+  ];
   const {
     tasks,
     loading,
@@ -64,7 +65,7 @@ export function PlanTasksView() {
   const counts = countPlanSegments(tasks, todayIso, energyFilter);
   const unfilteredCounts = countPlanSegments(tasks, todayIso, "all");
 
-  const segmentOptions = SEGMENT_OPTIONS.map((option) => ({
+  const segmentOptions = segmentOptionsBase.map((option) => ({
     ...option,
     count: counts[option.value],
   }));
@@ -97,9 +98,9 @@ export function PlanTasksView() {
       return (
         <EmptyState
           icon="options-outline"
-          title="No tasks match this energy filter"
-          description="Try another energy level or show all tasks in this segment."
-          actionLabel="Show all"
+          title={t("today.emptyFilterTitle")}
+          description={t("plan.emptyFilterDesc")}
+          actionLabel={t("common.showAll")}
           onAction={() => setEnergyFilter("all")}
           className="py-8"
         />
@@ -110,8 +111,8 @@ export function PlanTasksView() {
       return (
         <EmptyState
           icon="checkmark-done-outline"
-          title="Nothing due today"
-          description="Tasks due today or overdue show up here."
+          title={t("plan.nothingDueToday")}
+          description={t("plan.nothingDueTodayDesc")}
           className="py-8"
         />
       );
@@ -121,8 +122,8 @@ export function PlanTasksView() {
       return (
         <EmptyState
           icon="calendar-outline"
-          title="No upcoming tasks"
-          description="Tasks with a future due date show up here."
+          title={t("plan.noUpcoming")}
+          description={t("plan.noUpcomingDesc")}
           className="py-8"
         />
       );
@@ -131,8 +132,8 @@ export function PlanTasksView() {
     return (
       <EmptyState
         icon="repeat-outline"
-        title="No recurring tasks yet"
-        description="Daily, weekly, and monthly tasks show up here."
+        title={t("plan.noRecurring")}
+        description={t("plan.noRecurringDesc")}
         className="py-8"
       />
     );

@@ -71,6 +71,12 @@ export type DocumentType =
   | "tenancy"
   | "council_tax";
 export type CurrencyCode = "CAD";
+/**
+ * How shelf prices treat sales tax (v1.11.0, migration 026):
+ * - `exclusive`: tax is added on top at checkout (CA / US default).
+ * - `inclusive`: the price already includes tax (UK / AU / NZ / EU default).
+ */
+export type TaxMode = "exclusive" | "inclusive";
 
 // ============================================================
 // Shared primitives
@@ -136,6 +142,10 @@ export interface ProfileFields {
   region_code: string;
   currency_code: CurrencyCode;
   tax_inclusive: boolean;
+  /** Tax mode (v1.11.0, migration 026) — source of truth; `tax_inclusive` is kept as a derived mirror. */
+  tax_mode: TaxMode;
+  /** App/device language (v1.11.0, migration 026) — `en` default, no CHECK so adding languages is free. */
+  language_code: string;
   /** Optional custom tax rate as a fraction (0.12 = 12%); null uses the region preset. */
   custom_tax_rate: number | null;
   city_label: string | null;

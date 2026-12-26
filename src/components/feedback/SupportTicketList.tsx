@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { SupportTicketDetailSheet } from "@/components/feedback/SupportTicketDetailSheet";
 import { Badge, Card, InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useI18n } from "@/context/LanguageContext";
 import { useThemeColors } from "@/context/ThemeContext";
 import { cn } from "@/lib/cn";
 import {
@@ -28,6 +29,7 @@ export type SupportTicketListProps = {
  * screenshot preview, support reply, Confirm resolved / Reopen).
  */
 export function SupportTicketList({ signedIn, refreshKey = 0 }: SupportTicketListProps) {
+  const { t } = useI18n();
   const colors = useThemeColors();
   const { user } = useAuth();
   const userId = user?.id ?? null;
@@ -83,7 +85,9 @@ export function SupportTicketList({ signedIn, refreshKey = 0 }: SupportTicketLis
             <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
               <Ionicons name="receipt-outline" size={18} color={colors.primary} />
             </View>
-            <Text className="font-inter-semibold text-base text-text-primary">Your tickets</Text>
+            <Text className="font-inter-semibold text-base text-text-primary">
+              {t("feedback.yourTickets")}
+            </Text>
           </View>
           <Text className="font-inter-regular text-xs text-text-secondary">
             {tickets.length} {tickets.length === 1 ? "ticket" : "tickets"}
@@ -97,7 +101,7 @@ export function SupportTicketList({ signedIn, refreshKey = 0 }: SupportTicketLis
         ) : error ? (
           <InlineError
             message={error}
-            actionLabel="Retry"
+            actionLabel={t("common.retry")}
             onAction={() => setReloadKey((key) => key + 1)}
             className="mt-3"
           />

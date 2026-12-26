@@ -2,6 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { StatusDot } from "@/components/ui";
+import { useI18n } from "@/context/LanguageContext";
 import { hearthTokens } from "@/theme/tokens";
 
 export type SuppliesPulseCardProps = {
@@ -17,21 +18,24 @@ export type SuppliesPulseCardProps = {
  * everything is stocked.
  */
 export function SuppliesPulseCard({ lowCount, lowItemLabels, onPress }: SuppliesPulseCardProps) {
+  const { t } = useI18n();
   const hasLow = lowCount > 0;
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Open Supplies"
+      accessibilityLabel={t("today.openSuppliesA11y")}
       className="flex-row items-center rounded-2xl border border-border bg-surface px-4 py-3 active:bg-surface-secondary"
     >
       <StatusDot tone={hasLow ? "amber" : "sage"} size={8} />
       <View className="ml-3 flex-1">
         <Text className="font-inter-medium text-sm text-text-primary">
           {hasLow
-            ? `${lowCount} ${lowCount === 1 ? "supply" : "supplies"} need restock`
-            : "Supplies look stocked"}
+            ? lowCount === 1
+              ? t("today.suppliesOne")
+              : t("today.suppliesMany", { count: lowCount })
+            : t("today.suppliesStocked")}
         </Text>
         <Text
           className="mt-0.5 font-inter-regular text-xs text-text-secondary"
@@ -39,7 +43,7 @@ export function SuppliesPulseCard({ lowCount, lowItemLabels, onPress }: Supplies
         >
           {hasLow && lowItemLabels.length > 0
             ? lowItemLabels.join(" · ")
-            : "Supplies pulse · tap to open Supplies"}
+            : t("today.suppliesHint")}
         </Text>
       </View>
       <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textSecondary} />

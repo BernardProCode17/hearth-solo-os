@@ -10,9 +10,18 @@ import {
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, InlineError } from "@/components/ui";
 import { useBudget } from "@/context/BudgetContext";
+import { useI18n } from "@/context/LanguageContext";
+import { getTaxSettingsFromProfile } from "@/context/PurchasesContext";
+import { useSafety } from "@/context/SafetyContext";
 import { getBillCategoryOptions, getExpenseCategoryOptions } from "@/lib/expenseRules";
+import { formatCAD } from "@/lib/formatCAD";
 import { validateBillDraft, validateExpenseDraft } from "@/lib/quickCreateRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
+import {
+  formatTaxRatePercent,
+  getEffectiveTaxInfo,
+  splitTaxInclusiveAmount,
+} from "@/lib/taxPresets";
 import type { BillRecurrence, ExpenseStatus } from "@/types/contracts";
 
 type MoneyMode = "expense" | "bill";
@@ -44,6 +53,9 @@ const BILL_RECURRENCE_OPTIONS: { value: BillRecurrence; label: string }[] = [
 
 export function MoneyQuickForm({ onSaved }: QuickFormProps) {
   const { createExpense, createBill } = useBudget();
+  const { profile } = useSafety();
+  const { t } = useI18n();
+  const taxInfo = getEffectiveTaxInfo(getTaxSettingsFromProfile(profile));
 
   const [mode, setMode] = useState<MoneyMode>("expense");
   const [expenseStatus, setExpenseStatus] = useState<ExpenseStatus>("planned");
@@ -62,6 +74,25 @@ export function MoneyQuickForm({ onSaved }: QuickFormProps) {
   const selectedCategory =
     categoryOptions.find((option) => option.value.toLowerCase() === category.trim().toLowerCase())
       ?.value ?? null;
+
+  // v1.11.0: tax-inclusive prices — show the tax already inside the amount
+  // (tax = total - total / (1 + rate)) without changing the total.
+  const previewAmount = Number(amount.replace(",", "."));
+  const includedSplit =
+    mode === "expense" &&
+    taxInfo.taxInclusive &&
+    taxInfo.rate > 0 &&
+    Number.isFinite(previewAmount) &&
+    previewAmount > 0
+      ? splitTaxInclusiveAmount(previewAmount, taxInfo.rate)
+      : null;
+  const includedTaxLine = includedSplit
+    ? t("tax.includedLine", {
+        tax: formatCAD(includedSplit.tax),
+        rate: formatTaxRatePercent(taxInfo.rate).replace("%", ""),
+        subtotal: formatCAD(includedSplit.subtotal),
+      })
+    : null;
 
   const handleSave = async () => {
     if (saving) return;
@@ -149,6 +180,9 @@ export function MoneyQuickForm({ onSaved }: QuickFormProps) {
         keyboardType="decimal-pad"
         required
       />
+      {includedTaxLine ? (
+        <Text className="mb-1 font-inter-medium text-xs text-text-secondary">{includedTaxLine}</Text>
+      ) : null}
 
       <OptionChipGroup
         label="Category"

@@ -1,6 +1,7 @@
 import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
+import { useI18n } from "@/context/LanguageContext";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { hearthTokens, tabularNums } from "@/theme/tokens";
@@ -26,16 +27,19 @@ export function MoneySnapshotCard({
   onPressFunds,
   onPressPayday,
 }: MoneySnapshotCardProps) {
+  const { t } = useI18n();
   return (
     <View className="overflow-hidden rounded-2xl border border-border bg-surface">
       <Pressable
         onPress={onPressFunds}
         accessibilityRole="button"
-        accessibilityLabel="Open Budget"
+        accessibilityLabel={t("today.openBudgetA11y")}
         className="p-4 active:bg-surface-secondary"
       >
         <View className="flex-row items-center justify-between">
-          <Text className="font-inter-medium text-xs text-text-secondary">Current funds</Text>
+          <Text className="font-inter-medium text-xs text-text-secondary">
+            {t("today.currentFunds")}
+          </Text>
           <Ionicons name="wallet-outline" size={16} color={hearthTokens.colors.primary} />
         </View>
         <Text style={tabularNums} className="mt-1 font-inter-bold text-3xl text-text-primary">
@@ -43,7 +47,7 @@ export function MoneySnapshotCard({
         </Text>
         <View className="mt-2 flex-row items-center justify-between">
           <Text className="font-inter-medium text-xs text-text-secondary">
-            Projected leftover
+            {t("today.projectedLeftover")}
           </Text>
           <Text
             style={tabularNums}
@@ -59,13 +63,15 @@ export function MoneySnapshotCard({
       <Pressable
         onPress={onPressPayday}
         accessibilityRole="button"
-        accessibilityLabel="Open Work"
+        accessibilityLabel={t("today.openWorkA11y")}
         className="flex-row items-center justify-between border-t border-border px-4 py-3 active:bg-surface-secondary"
       >
-        <Text className="font-inter-medium text-xs text-text-secondary">Next payday</Text>
+        <Text className="font-inter-medium text-xs text-text-secondary">
+          {t("today.nextPayday")}
+        </Text>
         <View className="flex-row items-center">
           <Text style={tabularNums} className="font-inter-semibold text-sm text-text-primary">
-            {nextPaydayLabel ?? "Not set"}
+            {nextPaydayLabel ?? t("common.notSet")}
           </Text>
           <View className="ml-1">
             <Ionicons

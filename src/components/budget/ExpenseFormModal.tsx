@@ -4,9 +4,17 @@ import { Pressable, Text, View } from "react-native";
 import { QuickSaveButton, QuickTextField } from "@/components/quick-create/FormControls";
 import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { CalendarDateField, FormSheetModal, InlineError } from "@/components/ui";
+import { useI18n } from "@/context/LanguageContext";
 import { cn } from "@/lib/cn";
 import { buildExpenseEditDraft, getExpenseCategoryOptions } from "@/lib/expenseRules";
+import { formatCAD } from "@/lib/formatCAD";
 import { validateExpenseDraft } from "@/lib/quickCreateRules";
+import {
+  formatTaxRatePercent,
+  getEffectiveTaxInfo,
+  splitTaxInclusiveAmount,
+  type TaxSettings,
+} from "@/lib/taxPresets";
 import type { ExpenseRow, ExpenseStatus, IsoDate } from "@/types/contracts";
 
 export interface ExpenseSavePayload {
@@ -23,15 +31,12 @@ export type ExpenseFormModalProps = {
   /** Existing expense when editing; null to add one. */
   expense: ExpenseRow | null;
   todayIso: IsoDate;
+  /** Tax settings (v1.11.0): when tax-inclusive, the included tax portion is shown live. */
+  taxSettings?: TaxSettings | null;
   onClose: () => void;
   onSubmit: (payload: ExpenseSavePayload, expenseId: string | null) => Promise<void>;
   onDelete?: (expense: ExpenseRow) => Promise<void>;
 };
-
-const STATUS_OPTIONS: { value: ExpenseStatus; label: string }[] = [
-  { value: "planned", label: "Planned" },
-  { value: "purchased", label: "Purchased" },
-];
 
 /**
  * Add / Edit expense bottom-sheet (v1.9.0, Batch 3): title, amount, category
@@ -43,10 +48,12 @@ export function ExpenseFormModal({
   visible,
   expense,
   todayIso,
+  taxSettings = null,
   onClose,
   onSubmit,
   onDelete,
 }: ExpenseFormModalProps) {
+  const { t } = useI18n();
   const [draft, setDraft] = useState(() => buildExpenseEditDraft(expense, todayIso));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -122,18 +129,39 @@ export function ExpenseFormModal({
   };
 
   const planned = draft.status === "planned";
+  const statusOptions: { value: ExpenseStatus; label: string }[] = [
+    { value: "planned", label: t("budget.planned") },
+    { value: "purchased", label: t("budget.purchased") },
+  ];
+
+  // v1.11.0: tax-inclusive prices — extract the included tax portion
+  // (tax = total - total / (1 + rate)) without ever changing the total.
+  const taxInfo = taxSettings ? getEffectiveTaxInfo(taxSettings) : null;
+  const previewAmount = Number(draft.amount.replace(",", "."));
+  const includedSplit =
+    taxInfo && taxInfo.taxInclusive && taxInfo.rate > 0 && Number.isFinite(previewAmount) && previewAmount > 0
+      ? splitTaxInclusiveAmount(previewAmount, taxInfo.rate)
+      : null;
+  const includedTaxLine =
+    includedSplit && taxInfo
+      ? t("tax.includedLine", {
+          tax: formatCAD(includedSplit.tax),
+          rate: formatTaxRatePercent(taxInfo.rate).replace("%", ""),
+          subtotal: formatCAD(includedSplit.subtotal),
+        })
+      : null;
 
   return (
     <FormSheetModal
       visible={visible}
       onClose={onClose}
-      title={expense ? "Edit expense" : "Add expense"}
+      title={expense ? t("budget.editExpense") : t("budget.addExpense")}
       closeLabel="Close expense form"
     >
       {error ? <InlineError message={error} className="mb-2" /> : null}
 
       <QuickTextField
-        label="Title"
+        label={t("budget.expenseTitle")}
         value={draft.title}
         onChangeText={(value) => update("title", value)}
         placeholder="e.g. Groceries"
@@ -142,7 +170,7 @@ export function ExpenseFormModal({
       />
 
       <QuickTextField
-        label="Amount (CAD)"
+        label={`${t("budget.expenseAmount")} (CAD)`}
         value={draft.amount}
         onChangeText={(value) => update("amount", value)}
         placeholder="0.00"
@@ -150,10 +178,13 @@ export function ExpenseFormModal({
         required
         editable={!busy}
       />
+      {includedTaxLine ? (
+        <Text className="mb-1 font-inter-medium text-xs text-text-secondary">{includedTaxLine}</Text>
+      ) : null}
 
       <OptionChipGroup
-        label="Status"
-        options={STATUS_OPTIONS}
+        label={t("budget.expenseStatus")}
+        options={statusOptions}
         value={draft.status}
         onChange={(value) => update("status", value)}
         disabled={busy}
@@ -165,7 +196,7 @@ export function ExpenseFormModal({
       </Text>
 
       <OptionChipGroup
-        label="Category"
+        label={t("budget.expenseCategory")}
         options={categoryOptions}
         value={selectedCategory}
         onChange={(value) => update("category", value)}
@@ -173,7 +204,7 @@ export function ExpenseFormModal({
       />
 
       <QuickTextField
-        label="Custom category (optional)"
+        label={t("budget.expenseCategoryCustom")}
         value={draft.category}
         onChangeText={(value) => update("category", value)}
         placeholder="Or type your own"
@@ -181,7 +212,7 @@ export function ExpenseFormModal({
       />
 
       <CalendarDateField
-        label={planned ? "Target date" : "Date"}
+        label={planned ? "Target date" : t("budget.expenseDate")}
         value={draft.date}
         onChange={(iso) => update("date", iso)}
         placeholder="Pick a date"
@@ -189,7 +220,7 @@ export function ExpenseFormModal({
       />
 
       <QuickTextField
-        label="Note (optional)"
+        label={t("budget.expenseNote")}
         value={draft.note}
         onChangeText={(value) => update("note", value)}
         placeholder="Optional note"

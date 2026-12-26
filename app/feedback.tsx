@@ -8,6 +8,7 @@ import { SupportTicketForm } from "@/components/feedback/SupportTicketForm";
 import { SupportTicketList } from "@/components/feedback/SupportTicketList";
 import { ScreenHeader, SegmentedControl } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useI18n } from "@/context/LanguageContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useThemeColors } from "@/context/ThemeContext";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
@@ -30,6 +31,7 @@ type FeedbackMode = "feedback" | "support";
 export default function FeedbackScreen() {
   const { user } = useAuth();
   const { profile } = useSafety();
+  const { t } = useI18n();
   const colors = useThemeColors();
   const isAdmin = profile?.is_admin === true;
   const [mode, setMode] = useState<FeedbackMode>("feedback");
@@ -37,7 +39,11 @@ export default function FeedbackScreen() {
 
   return (
     <View className="flex-1 bg-canvas">
-      <ScreenHeader title="Feedback" backLabel="More" onBack={() => goBackOr("/more")} />
+      <ScreenHeader
+        title={t("feedback.title")}
+        backLabel={t("feedback.more")}
+        onBack={() => goBackOr("/more")}
+      />
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
@@ -48,8 +54,8 @@ export default function FeedbackScreen() {
       >
         <SegmentedControl
           options={[
-            { value: "feedback", label: "Quick feedback" },
-            { value: "support", label: "Email support" },
+            { value: "feedback", label: t("feedback.tabQuick") },
+            { value: "support", label: t("feedback.tabEmail") },
           ]}
           value={mode}
           onChange={setMode}
@@ -75,7 +81,7 @@ export default function FeedbackScreen() {
               <Pressable
                 onPress={() => router.push("/support-inbox")}
                 accessibilityRole="button"
-                accessibilityLabel="Open Support Inbox"
+                accessibilityLabel={t("feedback.openSupportInboxA11y")}
                 accessibilityHint="Admin only: every ticket, replies as Support, and resolution"
                 className="mb-3 flex-row items-center rounded-2xl border border-primary bg-primary-soft px-3 py-3 active:opacity-80"
               >
@@ -83,7 +89,9 @@ export default function FeedbackScreen() {
                   <Ionicons name="chatbubbles-outline" size={18} color={colors.primary} />
                 </View>
                 <View className="flex-1 pr-2">
-                  <Text className="font-inter-semibold text-sm text-primary">Support Inbox</Text>
+                  <Text className="font-inter-semibold text-sm text-primary">
+                    {t("feedback.supportInbox")}
+                  </Text>
                   <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
                     Admin — every ticket, reply as Support, mark resolved.
                   </Text>

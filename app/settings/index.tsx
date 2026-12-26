@@ -16,6 +16,7 @@ import { SettingsHomeSetupCard } from "@/components/settings/SettingsHomeSetupCa
 import { SettingsPreferencesCard } from "@/components/settings/SettingsPreferencesCard";
 import { AccordionCard, Card, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useI18n } from "@/context/LanguageContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useThemeColors } from "@/context/ThemeContext";
@@ -31,6 +32,7 @@ export default function SettingsScreen() {
   const { user } = useAuth();
   const { profile: homeProfile, updateHomeProfile } = useOnboarding();
   const { profile, error, refresh } = useSafety();
+  const { t } = useI18n();
   const colors = useThemeColors();
   const [refreshing, setRefreshing] = useState(false);
   const [avatarRefreshKey, setAvatarRefreshKey] = useState(0);
@@ -44,8 +46,11 @@ export default function SettingsScreen() {
 
   const signedIn = user !== null;
   const displayName =
-    profile?.full_name?.trim() || profile?.preferred_name?.trim() || user?.email || "Your profile";
-  const displayEmail = profile?.email ?? user?.email ?? "Add your contact details";
+    profile?.full_name?.trim() ||
+    profile?.preferred_name?.trim() ||
+    user?.email ||
+    t("settings.profileFallbackName");
+  const displayEmail = profile?.email ?? user?.email ?? t("settings.profileFallbackEmail");
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -59,7 +64,11 @@ export default function SettingsScreen() {
 
   return (
     <View className="flex-1 bg-surface-secondary">
-      <ScreenHeader title="Settings" backLabel="Back" onBack={() => goBackOr("/today")} />
+      <ScreenHeader
+        title={t("settings.title")}
+        backLabel={t("common.back")}
+        onBack={() => goBackOr("/today")}
+      />
       <ScrollView
         className="flex-1"
         showsVerticalScrollIndicator={false}
@@ -85,7 +94,7 @@ export default function SettingsScreen() {
 
         <Card
           onPress={() => router.push("/settings/profile")}
-          accessibilityLabel="Open profile"
+          accessibilityLabel={t("settings.openProfileA11y")}
           className="flex-row items-center"
         >
           <ProfileAvatar
@@ -126,11 +135,11 @@ export default function SettingsScreen() {
 
         <SettingsCloudSyncCard />
 
-        <AccordionCard title="Account" icon="person-circle-outline">
+        <AccordionCard title={t("settings.account")} icon="person-circle-outline">
           <Pressable
             onPress={() => router.push({ pathname: "/onboarding", params: { replay: "1" } })}
             accessibilityRole="button"
-            accessibilityLabel="Replay onboarding"
+            accessibilityLabel={t("settings.replayOnboarding")}
             className="flex-row items-center py-3 active:opacity-70"
           >
             <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
@@ -138,10 +147,10 @@ export default function SettingsScreen() {
             </View>
             <View className="flex-1">
               <Text className="font-inter-semibold text-sm text-text-primary">
-                Replay onboarding
+                {t("settings.replayOnboarding")}
               </Text>
               <Text className="font-inter-regular text-xs text-text-secondary">
-                Walk through Home Setup again.
+                {t("settings.replayOnboardingDesc")}
               </Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />

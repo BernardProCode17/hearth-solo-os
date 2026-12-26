@@ -16,8 +16,10 @@ import { ConfirmEmailBanner } from "@/components/auth/ConfirmEmailBanner";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormControls";
 import { DropdownField } from "@/components/settings/DropdownField";
+import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { AccordionCard, InlineError, ScreenHeader } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
+import { useI18n } from "@/context/LanguageContext";
 import { useOnboarding } from "@/context/OnboardingContext";
 import { useSafety } from "@/context/SafetyContext";
 import { cn } from "@/lib/cn";
@@ -49,22 +51,18 @@ import {
   type ProfileDraftInput,
 } from "@/lib/profileRules";
 import {
-  DEFAULT_COUNTRY_CODE,
-  DEFAULT_REGION_CODE,
   formatTaxRatePercent,
+  getDefaultRegionCode,
   getRegionOptions,
-  getRegionPreset,
+  getTaxModeDefault,
   getTaxRateComponentsLabel,
+  hasRegionPresets,
+  normalizeTaxMode,
   parseCustomTaxRateInput,
+  resolveRegionPreset,
 } from "@/lib/taxPresets";
 import { hearthTokens } from "@/theme/tokens";
-
-// Province/territory dropdown shows the full name only (e.g. "British Columbia");
-// the tax rate breakdown lives in the read-only Tax card below the Address card.
-const REGION_OPTIONS = getRegionOptions(DEFAULT_COUNTRY_CODE).map((option) => ({
-  value: option.value,
-  label: option.name,
-}));
+import type { TaxMode } from "@/types/contracts";
 
 /**
  * Profile sub-page (#13): avatar upload, contact fields, emergency default
@@ -74,6 +72,7 @@ const REGION_OPTIONS = getRegionOptions(DEFAULT_COUNTRY_CODE).map((option) => ({
 export default function ProfileScreen() {
   const { user } = useAuth();
   const { profile: homeProfile, updateHasPets } = useOnboarding();
+  const { t } = useI18n();
   const {
     profile,
     loading,
@@ -112,16 +111,29 @@ export default function ProfileScreen() {
   const hasAvatarToRemove = Boolean(avatarFile) || Boolean(profile?.avatar_url && !avatarRemoved);
 
   const countryCode = normalizeCountryCode(draft.countryCode);
-  const isCanada = countryCode === DEFAULT_COUNTRY_CODE;
   const countryOptions = getCountryOptions(countryCode);
-  const regionPreset = getRegionPreset(countryCode, draft.regionCode);
+  const regionPreset = resolveRegionPreset(countryCode, draft.regionCode);
+  const regionOptions = getRegionOptions(countryCode).map((option) => ({
+    value: option.value,
+    label: option.name,
+  }));
+  const canPickRegion = hasRegionPresets(countryCode);
+  const countryDefaultMode = getTaxModeDefault(countryCode);
+  const countryDefaultModeLabel =
+    countryDefaultMode === "inclusive" ? t("tax.modeInclusive") : t("tax.modeExclusive");
+  const countryLabel = getCountryOptions(countryCode).find((option) => option.value === countryCode)?.label ?? countryCode;
   const parsedCustomRate = parseCustomTaxRateInput(draft.customTaxRate);
+  const activeTaxMode: TaxMode = normalizeTaxMode(draft.taxMode) ?? countryDefaultMode;
   const taxSummaryText =
     parsedCustomRate.ok && parsedCustomRate.rate !== null
       ? `Custom override — ${formatTaxRatePercent(parsedCustomRate.rate)}`
       : regionPreset
         ? `${regionPreset.label} (${regionPreset.code}) — ${getTaxRateComponentsLabel(regionPreset)} = ${formatTaxRatePercent(regionPreset.combinedRate)}`
-        : "Choose a province or territory.";
+        : t("tax.chooseRegionOrCustom");
+  const taxModeOptions: { value: TaxMode; label: string }[] = [
+    { value: "exclusive", label: t("tax.modeExclusive") },
+    { value: "inclusive", label: t("tax.modeInclusive") },
+  ];
 
   // Refresh the 1-hour avatar signed URL whenever the Profile screen gains focus.
   useFocusEffect(
@@ -324,7 +336,11 @@ export default function ProfileScreen() {
 
   return (
     <View className="flex-1 bg-canvas">
-      <ScreenHeader title="Profile" backLabel="Settings" onBack={() => goBackOr("/settings")} />
+      <ScreenHeader
+        title={t("profile.title")}
+        backLabel={t("settings.title")}
+        onBack={() => goBackOr("/settings")}
+      />
       <ScrollView
         className="flex-1"
         contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 32 }}
@@ -374,7 +390,7 @@ export default function ProfileScreen() {
         ) : (
           <>
             <AccordionCard
-              title="Photo & contact details"
+              title={t("profile.sectionContact")}
               icon="person-circle-outline"
               defaultExpanded
             >
@@ -453,14 +469,14 @@ export default function ProfileScreen() {
 
               <View className="mt-4 border-t border-border pt-1">
                 <QuickTextField
-                  label="Full name"
+                  label={t("profile.fullName")}
                   value={draft.fullName}
                   onChangeText={(value) => updateField("fullName", value)}
                   placeholder="Your name"
                   editable={signedIn && !saving}
                 />
                 <QuickTextField
-                  label="Preferred name (optional)"
+                  label={t("profile.preferredName")}
                   value={draft.preferredName}
                   onChangeText={(value) => updateField("preferredName", value)}
                   placeholder="e.g. Alex"
@@ -471,7 +487,7 @@ export default function ProfileScreen() {
                   name stays on emails and PDF exports.
                 </Text>
                 <QuickTextField
-                  label="Email"
+                  label={t("profile.email")}
                   value={draft.email}
                   onChangeText={(value) => updateField("email", value)}
                   placeholder="you@example.com"
@@ -489,7 +505,7 @@ export default function ProfileScreen() {
               </View>
             </AccordionCard>
 
-            <AccordionCard title="Address" icon="location-outline">
+            <AccordionCard title={t("profile.sectionAddress")} icon="location-outline">
               <QuickTextField
                 label="Property name (optional)"
                 value={draft.propertyName}
@@ -499,7 +515,7 @@ export default function ProfileScreen() {
                 editable={signedIn && !saving}
               />
               <QuickTextField
-                label="Street"
+                label={t("profile.street")}
                 required
                 value={draft.address}
                 onChangeText={(value) => updateField("address", value)}
@@ -507,42 +523,47 @@ export default function ProfileScreen() {
                 editable={signedIn && !saving}
               />
               <QuickTextField
-                label="Unit (optional)"
+                label={t("profile.unit")}
                 value={draft.unit}
                 onChangeText={(value) => updateField("unit", value)}
                 placeholder="e.g. Apt 502"
                 editable={signedIn && !saving}
               />
               <QuickTextField
-                label="City"
+                label={t("profile.city")}
                 value={draft.cityLabel}
                 onChangeText={(value) => updateField("cityLabel", value)}
                 placeholder="e.g. Vancouver"
                 editable={signedIn && !saving}
               />
               <DropdownField
-                label="Country"
+                label={t("profile.country")}
                 value={countryCode}
                 options={countryOptions}
                 onChange={(value) => {
                   updateField("countryCode", value);
-                  if (value === DEFAULT_COUNTRY_CODE) updateField("regionCode", DEFAULT_REGION_CODE);
+                  updateField("regionCode", getDefaultRegionCode(value));
+                  updateField("taxMode", getTaxModeDefault(value));
                 }}
-                placeholder="Select your country"
+                placeholder={t("profile.selectCountry")}
                 disabled={!signedIn || saving}
               />
-              {isCanada ? (
+              {canPickRegion ? (
                 <DropdownField
-                  label="Province / territory"
+                  label={
+                    countryCode === "CA" ? t("profile.province") : t("profile.regionPreset")
+                  }
                   value={draft.regionCode}
-                  options={REGION_OPTIONS}
+                  options={regionOptions}
                   onChange={(value) => updateField("regionCode", value)}
-                  placeholder="Select a province or territory"
+                  placeholder={
+                    countryCode === "CA" ? t("profile.selectProvince") : t("profile.selectRegion")
+                  }
                   disabled={!signedIn || saving}
                 />
               ) : (
                 <QuickTextField
-                  label="Region / state"
+                  label={t("profile.regionFree")}
                   value={draft.regionCode}
                   onChangeText={(value) => updateField("regionCode", value)}
                   placeholder="e.g. California"
@@ -550,7 +571,7 @@ export default function ProfileScreen() {
                 />
               )}
               <QuickTextField
-                label="Postal code"
+                label={t("profile.postalCode")}
                 value={draft.postalCode}
                 onChangeText={(value) => updateField("postalCode", value)}
                 placeholder="e.g. V6B 1A1"
@@ -559,28 +580,59 @@ export default function ProfileScreen() {
               />
 
             </AccordionCard>
-            <AccordionCard title="Tax" icon="receipt-outline">
+            <AccordionCard title={t("profile.sectionTax")} icon="receipt-outline">
               <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
-                Detected from your province - updates Purchases, ExIn, and Work estimates.
+                {t("tax.presetDesc")}
               </Text>
               <View className="mt-3 rounded-xl border border-border bg-surface-secondary px-3 py-2.5">
                 <Text className="font-inter-medium text-xs text-text-secondary">
-                  Active tax preset
+                  {t("tax.presetTitle")}
                 </Text>
                 <Text className="mt-1 font-inter-semibold text-sm text-text-primary">
                   {taxSummaryText}
-                  {draft.taxInclusive ? " \u00b7 prices include tax" : ""}
+                  {" \u00b7 "}
+                  {activeTaxMode === "inclusive" ? t("tax.pricesInclude") : t("tax.pricesExclude")}
                 </Text>
               </View>
+
+              <OptionChipGroup
+                label={t("tax.modeTitle")}
+                options={taxModeOptions}
+                value={activeTaxMode}
+                onChange={(value) => updateField("taxMode", value)}
+                disabled={!signedIn || saving}
+              />
+              <Text className="mt-1.5 font-inter-regular text-xs text-text-secondary">
+                {activeTaxMode === "inclusive"
+                  ? t("tax.modeInclusiveDesc")
+                  : t("tax.modeExclusiveDesc")}
+              </Text>
+              <Text className="mt-1 font-inter-regular text-[11px] text-text-secondary">
+                {t("tax.defaultHint", {
+                  country: countryLabel,
+                  mode: countryDefaultModeLabel,
+                })}{" "}
+                {t("tax.countryChangeHint")}
+              </Text>
+
+              {countryCode === "US" ? (
+                <Text className="mt-2 font-inter-regular text-[11px] text-text-secondary">
+                  {t("tax.usLocalNote")}
+                </Text>
+              ) : null}
 
               <Pressable
                 onPress={() => setShowAdvanced((current) => !current)}
                 accessibilityRole="button"
-                accessibilityLabel={showAdvanced ? "Collapse advanced tax options" : "Expand advanced tax options"}
+                accessibilityLabel={
+                  showAdvanced ? "Collapse advanced tax options" : "Expand advanced tax options"
+                }
                 accessibilityState={{ expanded: showAdvanced }}
                 className="mt-3 flex-row items-center justify-between py-2 active:opacity-70"
               >
-                <Text className="font-inter-semibold text-sm text-text-secondary">Advanced</Text>
+                <Text className="font-inter-semibold text-sm text-text-secondary">
+                  {t("tax.advanced")}
+                </Text>
                 <Ionicons
                   name={showAdvanced ? "chevron-up" : "chevron-down"}
                   size={16}
@@ -591,26 +643,19 @@ export default function ProfileScreen() {
               {showAdvanced ? (
                 <View className="border-t border-border pt-1">
                   <QuickTextField
-                    label="Custom tax rate % (optional)"
+                    label={t("tax.customRateLabel")}
                     value={draft.customTaxRate}
                     onChangeText={(value) => updateField("customTaxRate", value)}
-                    placeholder="e.g. 12 or 14.975 - blank uses preset"
+                    placeholder={t("tax.customRatePlaceholder")}
                     keyboardType="decimal-pad"
                     autoCapitalize="none"
                     editable={signedIn && !saving}
-                  />
-                  <QuickToggleRow
-                    label="Prices include tax"
-                    description="Leave off for Canadian shelf prices (tax added at checkout)."
-                    value={draft.taxInclusive}
-                    onChange={(value) => updateField("taxInclusive", value)}
-                    disabled={!signedIn || saving}
                   />
                 </View>
               ) : null}
             </AccordionCard>
 
-            <AccordionCard title="Emergency contact" icon="medkit-outline">
+            <AccordionCard title={t("profile.sectionEmergency")} icon="medkit-outline">
               <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
                 Used when your Safety &amp; ICE Card has no saved emergency contacts.
               </Text>
@@ -632,7 +677,7 @@ export default function ProfileScreen() {
             </AccordionCard>
 
             <AccordionCard
-              title="Pet care"
+              title={t("profile.sectionPets")}
               icon="paw-outline"
               right={
                 savingPets ? (
@@ -657,7 +702,7 @@ export default function ProfileScreen() {
               ) : null}
             </AccordionCard>
             <AccordionCard
-              title="Vehicles & transport"
+              title={t("profile.sectionVehicles")}
               icon="car-outline"
               right={
                 savingTransport ? (
@@ -729,7 +774,7 @@ export default function ProfileScreen() {
               onPress={() => void handleSave()}
               disabled={saving || !signedIn}
               accessibilityRole="button"
-              accessibilityLabel="Save Changes"
+              accessibilityLabel={t("common.saveChanges")}
               className={cn(
                 "mt-5 flex-row items-center justify-center rounded-xl bg-primary px-5 py-3 active:opacity-80",
                 (saving || !signedIn) && "opacity-70",
@@ -738,7 +783,9 @@ export default function ProfileScreen() {
               {saving ? (
                 <ActivityIndicator color={hearthTokens.colors.surface} />
               ) : (
-                <Text className="font-inter-semibold text-base text-white">Save Changes</Text>
+                <Text className="font-inter-semibold text-base text-white">
+                  {t("common.saveChanges")}
+                </Text>
               )}
             </Pressable>
           </>

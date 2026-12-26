@@ -4,10 +4,12 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { QuickToggleRow } from "@/components/quick-create/FormControls";
 import { AccordionCard, InlineError } from "@/components/ui";
+import { useI18n, useLanguage } from "@/context/LanguageContext";
 import { useTheme, useThemeColors } from "@/context/ThemeContext";
 import { useVaultLock } from "@/context/VaultLockContext";
 import { cn } from "@/lib/cn";
 import { HEARTH_APP_VERSION } from "@/lib/feedbackRules";
+import { LANGUAGES, type LanguageOption } from "@/i18n";
 import {
   PIN_MAX_LENGTH,
   getPinPolicyHint,
@@ -31,6 +33,8 @@ type PinMode = "none" | "setup" | "change" | "disable";
 export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardProps) {
   const colors = useThemeColors();
   const { themeId, setTheme } = useTheme();
+  const { language, setLanguage } = useLanguage();
+  const { t } = useI18n();
   const lock = useVaultLock();
 
   const [pinMode, setPinMode] = useState<PinMode>("none");
@@ -40,8 +44,6 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const themeNotice = "Theme applied.";
 
   const resetPinForm = () => {
     setPinMode("none");
@@ -146,37 +148,65 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
     "mt-1.5 rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-semibold text-base tracking-[4px] text-text-primary";
 
   return (
-    <AccordionCard title="App settings" icon="color-palette-outline" defaultExpanded>
-      <Text className="mt-3 font-inter-semibold text-sm text-text-primary">Light mode theme</Text>
+    <AccordionCard title={t("settings.appSettings")} icon="color-palette-outline" defaultExpanded>
+      <Text className="mt-3 font-inter-semibold text-sm text-text-primary">
+        {t("settings.languageTitle")}
+      </Text>
       <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-        Three calmer light themes — each shifts the canvas, cards, borders and accent so the mood
-        change is clear before you tap. Applies right away and follows your account.
+        {t("settings.languageDesc")}
       </Text>
       <View className="mt-3 gap-2.5">
-        {THEME_OPTIONS.map((option) => (
-          <ThemeOptionCard
-            key={option.id}
+        {LANGUAGES.map((option) => (
+          <LanguageOptionCard
+            key={option.code}
             option={option}
-            selected={option.id === themeId}
+            selected={option.code === language}
             onSelect={() => {
-              setTheme(option.id);
-              setNotice(themeNotice);
+              setLanguage(option.code);
+              setNotice(t("settings.languageUpdated"));
               setError(null);
             }}
           />
         ))}
       </View>
+      <Text className="mt-2 font-inter-regular text-[11px] text-text-secondary">
+        {t("settings.languageNativeNote")}
+      </Text>
 
       <View className="mt-5 border-t border-border pt-4">
-        <Text className="font-inter-semibold text-sm text-text-primary">Vault &amp; ID lock</Text>
+        <Text className="font-inter-semibold text-sm text-text-primary">
+          {t("settings.themeTitle")}
+        </Text>
         <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-          Ask for a PIN — or biometrics when your device supports them — before showing your Vault
-          documents and ID Cards. Works on this device only; signing out turns the lock off.
+          {t("settings.themeDesc")}
+        </Text>
+        <View className="mt-3 gap-2.5">
+          {THEME_OPTIONS.map((option) => (
+            <ThemeOptionCard
+              key={option.id}
+              option={option}
+              selected={option.id === themeId}
+              onSelect={() => {
+                setTheme(option.id);
+                setNotice(t("settings.themeApplied"));
+                setError(null);
+              }}
+            />
+          ))}
+        </View>
+      </View>
+
+      <View className="mt-5 border-t border-border pt-4">
+        <Text className="font-inter-semibold text-sm text-text-primary">
+          {t("settings.vaultLockTitle")}
+        </Text>
+        <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+          {t("settings.vaultLockDesc")}
         </Text>
 
         {!signedIn ? (
           <Text className="mt-3 font-inter-regular text-xs text-text-secondary">
-            Sign in to set up the lock.
+            {t("settings.vaultLockSignIn")}
           </Text>
         ) : !lock.ready ? (
           <View className="items-start py-4">
@@ -381,11 +411,74 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
 
       <View className="mt-5 border-t border-border pt-4">
         <View className="flex-row items-center justify-between">
-          <Text className="font-inter-medium text-sm text-text-secondary">App version</Text>
+          <Text className="font-inter-medium text-sm text-text-secondary">
+            {t("settings.appVersion")}
+          </Text>
           <Text className="font-inter-semibold text-sm text-text-primary">{HEARTH_APP_VERSION}</Text>
         </View>
       </View>
     </AccordionCard>
+  );
+}
+
+/** Language picker row (v1.11.0): native label first so any user can find their language. */
+function LanguageOptionCard({
+  option,
+  selected,
+  onSelect,
+}: {
+  option: LanguageOption;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const colors = useThemeColors();
+  return (
+    <Pressable
+      onPress={onSelect}
+      accessibilityRole="button"
+      accessibilityLabel={`${option.nativeLabel} (${option.label})`}
+      accessibilityState={{ selected }}
+      className={cn(
+        "flex-row items-center rounded-xl border px-3 py-2.5 active:opacity-80",
+        selected ? "border-primary bg-primary-soft" : "border-border bg-surface",
+      )}
+    >
+      <View
+        className={cn(
+          "mr-3 h-9 w-9 items-center justify-center rounded-xl",
+          selected ? "bg-primary" : "bg-surface-secondary",
+        )}
+      >
+        <Text
+          className={cn(
+            "font-inter-bold text-xs",
+            selected ? "text-white" : "text-text-secondary",
+          )}
+        >
+          {option.code.toUpperCase()}
+        </Text>
+      </View>
+      <View className="flex-1 pr-2">
+        <Text
+          className={cn(
+            "font-inter-semibold text-sm",
+            selected ? "text-primary" : "text-text-primary",
+          )}
+        >
+          {option.nativeLabel}
+        </Text>
+        {option.nativeLabel !== option.label ? (
+          <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+            {option.label}
+          </Text>
+        ) : null}
+      </View>
+      {selected ? (
+        <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+      ) : (
+        <Ionicons name="ellipse-outline" size={20} color={colors.borderStrong} />
+      )}
+    </Pressable>
   );
 }
 

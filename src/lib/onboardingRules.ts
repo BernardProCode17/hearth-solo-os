@@ -459,6 +459,8 @@ export interface OnboardingProfilePatch {
   region_code?: string;
   country_code?: string;
   current_funds?: number;
+  /** Chosen app language (v1.11.0, `profiles.language_code`) — persisted at finish. */
+  language_code?: string;
 }
 
 /**

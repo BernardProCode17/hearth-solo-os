@@ -13,7 +13,9 @@ import { BuyingView } from "@/components/buying/BuyingView";
 import { EmptyState, GroupedCard, InlineError, ScreenHeader, SegmentedControl } from "@/components/ui";
 import { useBudget } from "@/context/BudgetContext";
 import { useConsumables } from "@/context/ConsumablesContext";
-import { usePurchases } from "@/context/PurchasesContext";
+import { useI18n } from "@/context/LanguageContext";
+import { getTaxSettingsFromProfile, usePurchases } from "@/context/PurchasesContext";
+import { useSafety } from "@/context/SafetyContext";
 import { selectBudgetBills } from "@/lib/budgetRules";
 import { cn } from "@/lib/cn";
 import {
@@ -35,12 +37,6 @@ import type { BudgetBillRow, ExpenseRow } from "@/types/contracts";
 const EXPENSE_HISTORY_LIMIT = 20;
 
 type BudgetSection = "fund" | "exin" | "purchases";
-
-const SECTION_OPTIONS: { value: BudgetSection; label: string }[] = [
-  { value: "fund", label: "Fund" },
-  { value: "exin", label: "ExIn" },
-  { value: "purchases", label: "Purchases" },
-];
 
 function parseSectionParam(value: string | undefined): BudgetSection | null {
   if (value === "fund" || value === "exin" || value === "purchases") return value;
@@ -75,6 +71,14 @@ export default function BudgetScreen() {
   } = useBudget();
   const { refresh: refreshPurchases, refreshing: purchasesRefreshing } = usePurchases();
   const { refresh: refreshConsumables } = useConsumables();
+  const { profile: safetyProfile } = useSafety();
+  const { t } = useI18n();
+  const taxSettings = getTaxSettingsFromProfile(safetyProfile);
+  const sectionOptions: { value: BudgetSection; label: string }[] = [
+    { value: "fund", label: t("budget.tabFund") },
+    { value: "exin", label: t("budget.tabExIn") },
+    { value: "purchases", label: t("budget.tabPurchases") },
+  ];
 
   const params = useLocalSearchParams<{ section?: string; add?: string }>();
   const sectionParam = Array.isArray(params.section) ? params.section[0] : params.section;
@@ -153,10 +157,10 @@ export default function BudgetScreen() {
 
   return (
     <View className="flex-1 bg-canvas">
-      <ScreenHeader title="Budget" />
+      <ScreenHeader title={t("budget.title")} />
 
       <View className="px-4 pt-4">
-        <SegmentedControl options={SECTION_OPTIONS} value={section} onChange={setSection} />
+        <SegmentedControl options={sectionOptions} value={section} onChange={setSection} />
       </View>
 
       <ScrollView
@@ -202,7 +206,7 @@ export default function BudgetScreen() {
 
             <View className="mt-6">
               <Text className="mb-2 font-inter-semibold text-sm text-text-secondary">
-                Upcoming bills
+                {t("budget.upcomingBills")}
               </Text>
               {billOccurrences.length > 0 ? (
                 <GroupedCard>
@@ -221,8 +225,8 @@ export default function BudgetScreen() {
               ) : (
                 <EmptyState
                   icon="receipt-outline"
-                  title="No bills yet"
-                  description="Add bills from Quick Create (+) and mark them paid here."
+                  title={t("budget.noBills")}
+                  description={t("budget.noBillsDesc")}
                   className="py-6"
                 />
               )}
@@ -235,7 +239,7 @@ export default function BudgetScreen() {
             <View className="mt-6">
               <View className="mb-2 flex-row items-center justify-between">
                 <Text className="font-inter-semibold text-sm text-text-secondary">
-                  Expense history
+                  {t("budget.expenseHistory")}
                 </Text>
                 <Pressable
                   onPress={() => setFilterSheetVisible(true)}
@@ -258,7 +262,9 @@ export default function BudgetScreen() {
                       filterActive ? "text-primary" : "text-text-secondary",
                     )}
                   >
-                    {activeFilterCount > 0 ? `Filter (${activeFilterCount})` : "Filter"}
+                    {activeFilterCount > 0
+                      ? `${t("common.filter")} (${activeFilterCount})`
+                      : t("common.filter")}
                   </Text>
                 </Pressable>
               </View>
@@ -267,7 +273,7 @@ export default function BudgetScreen() {
                 <View className="mb-3 flex-row rounded-xl border border-border bg-surface px-3 py-2.5">
                   <View className="flex-1 pr-3">
                     <Text className="font-inter-medium text-[11px] text-text-secondary">
-                      Purchased
+                      {t("budget.purchased")}
                     </Text>
                     <Text
                       style={tabularNums}
@@ -278,7 +284,7 @@ export default function BudgetScreen() {
                   </View>
                   <View className="flex-1 border-l border-border pl-3">
                     <Text className="font-inter-medium text-[11px] text-text-secondary">
-                      Planned
+                      {t("budget.planned")}
                     </Text>
                     <Text
                       style={tabularNums}
@@ -298,6 +304,7 @@ export default function BudgetScreen() {
                       expense={expense}
                       todayIso={todayIso}
                       divider={index > 0}
+                      taxSettings={taxSettings}
                       pending={markingExpenseIds.includes(expense.id)}
                       onPress={() => openEditExpense(expense)}
                       onMarkPurchased={() => handleMarkPurchased(expense.id)}
@@ -307,17 +314,17 @@ export default function BudgetScreen() {
               ) : expenses.length > 0 ? (
                 <EmptyState
                   icon="options-outline"
-                  title="No expenses match"
-                  description="Try a different status, category, or date range."
-                  actionLabel="Clear filters"
+                  title={t("budget.noExpenseMatch")}
+                  description={t("budget.noExpenseMatchDesc")}
+                  actionLabel={t("budget.clearFilters")}
                   onAction={resetExpenseFilters}
                   className="py-6"
                 />
               ) : (
                 <EmptyState
                   icon="card-outline"
-                  title="No expenses yet"
-                  description="Expenses, bill payments, and bought purchases show up here — planned ones keep a Planned tag until you mark them purchased."
+                  title={t("budget.noExpenses")}
+                  description={t("budget.noExpensesDesc")}
                   className="py-6"
                 />
               )}
@@ -346,6 +353,7 @@ export default function BudgetScreen() {
         visible={expenseModalVisible}
         expense={editingExpense}
         todayIso={todayIso}
+        taxSettings={taxSettings}
         onClose={() => {
           setExpenseModalVisible(false);
           setEditingExpense(null);

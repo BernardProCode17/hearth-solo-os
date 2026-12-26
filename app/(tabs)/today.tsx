@@ -13,6 +13,7 @@ import { UpNextCard, type UpNextItem } from "@/components/today/UpNextCard";
 import { EmptyState, GroupedCard, InlineError, StatusDot } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useBudget } from "@/context/BudgetContext";
+import { useI18n } from "@/context/LanguageContext";
 import { useConsumables } from "@/context/ConsumablesContext";
 import { useIdCards } from "@/context/IdCardsContext";
 import { getTaxSettingsFromProfile, usePurchases } from "@/context/PurchasesContext";
@@ -64,6 +65,7 @@ import type { IsoDate, TaskRow as TaskRowData } from "@/types/contracts";
  */
 export default function TodayScreen() {
   const { user } = useAuth();
+  const { t } = useI18n();
   const {
     tasks,
     loading,
@@ -297,9 +299,13 @@ export default function TodayScreen() {
         />
 
         <View className="mt-6 flex-row items-center justify-between">
-          <Text className="font-inter-semibold text-base text-text-primary">Focus today</Text>
+          <Text className="font-inter-semibold text-base text-text-primary">
+            {t("today.focus")}
+          </Text>
           <Text className="font-inter-regular text-xs text-text-secondary">
-            {active.length} {active.length === 1 ? "task" : "tasks"}
+            {active.length === 1
+              ? t("today.taskCount", { count: active.length })
+              : t("today.tasksCount", { count: active.length })}
           </Text>
         </View>
         <EnergyFilterBar value={energyFilter} onChange={setEnergyFilter} className="mt-2" />
@@ -325,9 +331,9 @@ export default function TodayScreen() {
         ) : hasFilteredOutToday ? (
           <EmptyState
             icon="options-outline"
-            title="No tasks match this energy filter"
-            description="Try another energy level or show everything due today."
-            actionLabel="Show all"
+            title={t("today.emptyFilterTitle")}
+            description={t("today.emptyFilterDesc")}
+            actionLabel={t("common.showAll")}
             onAction={() => setEnergyFilter("all")}
             className="py-8"
           />
@@ -337,10 +343,10 @@ export default function TodayScreen() {
               <StatusDot tone="sage" size={8} />
               <View className="ml-3 flex-1">
                 <Text className="font-inter-medium text-sm text-text-primary">
-                  All clear for today
+                  {t("today.allClear")}
                 </Text>
                 <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
-                  Tasks due today or overdue will show up here.
+                  {t("today.allClearDesc")}
                 </Text>
               </View>
             </View>
@@ -350,7 +356,7 @@ export default function TodayScreen() {
         {completedToday.length > 0 ? (
           <>
             <Text className="mb-2 mt-6 font-inter-semibold text-sm text-text-secondary">
-              Done today
+              {t("today.doneToday")}
             </Text>
             <GroupedCard>
               {completedToday.map((task, index) => (

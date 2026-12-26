@@ -15,6 +15,7 @@ import {
 } from "@expo-google-fonts/inter";
 
 import { HearthSplash } from "@/components/brand/HearthSplash";
+import { LanguageProfileSync } from "@/components/settings/LanguageProfileSync";
 import { ThemeProfileSync } from "@/components/settings/ThemeProfileSync";
 import { AuthProvider } from "@/context/AuthContext";
 import { BudgetProvider } from "@/context/BudgetContext";
@@ -24,6 +25,7 @@ import { ContactsProvider } from "@/context/ContactsContext";
 import { DigestProvider } from "@/context/DigestContext";
 import { DocumentsProvider } from "@/context/DocumentsContext";
 import { IdCardsProvider } from "@/context/IdCardsContext";
+import { LanguageProvider } from "@/context/LanguageContext";
 import { NotesProvider } from "@/context/NotesContext";
 import { OnboardingProvider } from "@/context/OnboardingContext";
 import { PurchasesProvider } from "@/context/PurchasesContext";
@@ -69,46 +71,49 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <OnboardingProvider>
-          <ThemeProfileSync />
-          <VaultLockProvider>
-            <TasksProvider>
-              <BudgetProvider>
-                <CalendarDataProvider>
-                  <NotesProvider>
-                    <ConsumablesProvider>
-                      <DocumentsProvider>
-                        <SafetyProvider>
-                          <IdCardsProvider>
-                            <ContactsProvider>
-                              <VehiclesProvider>
-                                <RenterCareProvider>
-                                  <WorkProvider>
-                                    <RemindersProvider>
-                                      <PurchasesProvider>
-                                        <DigestProvider>
-                                          <ThemedShell />
-                                        </DigestProvider>
-                                      </PurchasesProvider>
-                                    </RemindersProvider>
-                                  </WorkProvider>
-                                </RenterCareProvider>
-                              </VehiclesProvider>
-                            </ContactsProvider>
-                          </IdCardsProvider>
-                        </SafetyProvider>
-                      </DocumentsProvider>
-                    </ConsumablesProvider>
-                  </NotesProvider>
-                </CalendarDataProvider>
-              </BudgetProvider>
-            </TasksProvider>
-          </VaultLockProvider>
-        </OnboardingProvider>
-      </AuthProvider>
-    </ThemeProvider>
+    <LanguageProvider>
+      <ThemeProvider>
+        <AuthProvider>
+          <OnboardingProvider>
+            <ThemeProfileSync />
+            <LanguageProfileSync />
+            <VaultLockProvider>
+              <TasksProvider>
+                <BudgetProvider>
+                  <CalendarDataProvider>
+                    <NotesProvider>
+                      <ConsumablesProvider>
+                        <DocumentsProvider>
+                          <SafetyProvider>
+                            <IdCardsProvider>
+                              <ContactsProvider>
+                                <VehiclesProvider>
+                                  <RenterCareProvider>
+                                    <WorkProvider>
+                                      <RemindersProvider>
+                                        <PurchasesProvider>
+                                          <DigestProvider>
+                                            <ThemedShell />
+                                          </DigestProvider>
+                                        </PurchasesProvider>
+                                      </RemindersProvider>
+                                    </WorkProvider>
+                                  </RenterCareProvider>
+                                </VehiclesProvider>
+                              </ContactsProvider>
+                            </IdCardsProvider>
+                          </SafetyProvider>
+                        </DocumentsProvider>
+                      </ConsumablesProvider>
+                    </NotesProvider>
+                  </CalendarDataProvider>
+                </BudgetProvider>
+              </TasksProvider>
+            </VaultLockProvider>
+          </OnboardingProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </LanguageProvider>
   );
 }
 

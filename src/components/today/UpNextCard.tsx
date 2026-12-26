@@ -3,6 +3,7 @@ import { View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { GroupedCard, ListRow, StatusDot, type StatusDotTone } from "@/components/ui";
+import { useI18n } from "@/context/LanguageContext";
 import { hearthTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -27,10 +28,11 @@ export type UpNextCardProps = {
  * vehicle). Renders nothing when there is nothing to surface.
  */
 export function UpNextCard({ items }: UpNextCardProps) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
 
   return (
-    <GroupedCard title="Up next">
+    <GroupedCard title={t("today.upNext")}>
       {items.map((item, index) => (
         <ListRow
           key={item.key}

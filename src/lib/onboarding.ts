@@ -117,6 +117,7 @@ export async function completeOnboarding(
     if (patch.region_code !== undefined) profileUpdate.region_code = patch.region_code;
     if (patch.country_code !== undefined) profileUpdate.country_code = patch.country_code;
     if (patch.current_funds !== undefined) profileUpdate.current_funds = patch.current_funds;
+    if (patch.language_code !== undefined) profileUpdate.language_code = patch.language_code;
   }
 
   if (Object.keys(profileUpdate).length > 0) {

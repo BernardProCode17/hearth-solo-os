@@ -2,6 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
+import { useI18n } from "@/context/LanguageContext";
 
 export type TodayHeaderProps = {
   /** Subtle uppercase date micro-label, e.g. "FRIDAY, DECEMBER 20". */
@@ -38,6 +39,7 @@ export function TodayHeader({
   onPressAvatar,
 }: TodayHeaderProps) {
   const insets = useSafeAreaInsets();
+  const { t } = useI18n();
 
   return (
     <View className="bg-surface px-4 pb-3" style={{ paddingTop: insets.top + 12 }}>
@@ -57,7 +59,7 @@ export function TodayHeader({
         <Pressable
           onPress={onPressAvatar}
           accessibilityRole="button"
-          accessibilityLabel="Open profile"
+          accessibilityLabel={t("settings.openProfileA11y")}
           hitSlop={8}
           className="active:opacity-80"
         >
