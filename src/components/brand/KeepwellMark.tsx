@@ -1,19 +1,19 @@
 import { View } from "react-native";
 
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
-export type HearthMarkProps = {
+export type KeepwellMarkProps = {
   /** Overall square size in px (default 56). */
   size?: number;
   tone?: "sage" | "surface";
 };
 
 /**
- * Geometric Hearth "H" mark (v1.5 UI): two rounded vertical bars joined by a
+ * Geometric Keepwell OS mark (v1.5 UI, carried over from Hearth): two rounded vertical bars joined by a
  * crossbar. Used by the sign-in screen and the branded splash.
  */
-export function HearthMark({ size = 56, tone = "sage" }: HearthMarkProps) {
-  const color = tone === "sage" ? hearthTokens.colors.sage : hearthTokens.colors.surface;
+export function KeepwellMark({ size = 56, tone = "sage" }: KeepwellMarkProps) {
+  const color = tone === "sage" ? keepwellTokens.colors.sage : keepwellTokens.colors.surface;
   const bar = Math.max(4, Math.round(size * 0.2));
 
   return (

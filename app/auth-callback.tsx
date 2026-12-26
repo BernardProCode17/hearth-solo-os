@@ -4,16 +4,16 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
 import { router } from "expo-router";
 
-import { HearthMark } from "@/components/brand/HearthMark";
+import { KeepwellMark } from "@/components/brand/KeepwellMark";
 import { useAuth } from "@/context/AuthContext";
 import { getFriendlyAuthError, parseRecoveryUrl } from "@/lib/passwordRecoveryRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 /**
  * Auth callback route (v1.6.1, QA batch 1) — the redirect target for Google
  * OAuth and email-confirmation links:
  *   web     → http://localhost:8081/auth-callback?code=… (or #access_token=…)
- *   native  → hearth://auth-callback?code=… (or #access_token=…)
+ *   native  → keepwell://auth-callback?code=… (or #access_token=…)
  *   Expo Go → exp://…/--/auth-callback?code=…
  *
  * Exchanges the code/tokens for a session (`completeAuthCallbackFromUrl`) and
@@ -61,13 +61,13 @@ export default function AuthCallbackScreen() {
   return (
     <View className="flex-1 items-center justify-center bg-canvas px-6">
       <View className="h-16 w-16 items-center justify-center rounded-3xl border border-border bg-surface">
-        <HearthMark size={32} tone="sage" />
+        <KeepwellMark size={32} tone="sage" />
       </View>
 
       {errorMessage ? (
         <>
           <View className="mt-5 w-full flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5">
-            <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
+            <Ionicons name="alert-circle-outline" size={18} color={keepwellTokens.colors.error} />
             <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">{errorMessage}</Text>
           </View>
           <Pressable
@@ -85,7 +85,7 @@ export default function AuthCallbackScreen() {
         </Text>
       ) : (
         <>
-          <ActivityIndicator className="mt-5" color={hearthTokens.colors.primary} />
+          <ActivityIndicator className="mt-5" color={keepwellTokens.colors.primary} />
           <Text className="mt-3 font-inter-medium text-sm text-text-secondary">
             Finishing sign-in…
           </Text>

@@ -12,7 +12,7 @@ import type {
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { formatLongDate } from "@/lib/taskRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { BillRecurrence, IsoDate, TaskRow as TaskRowData } from "@/types/contracts";
 
 export type CalendarAgendaProps = {
@@ -173,7 +173,7 @@ function CalendarReminderRow({
         className="flex-1 flex-row items-center active:opacity-70"
       >
         <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-surface-secondary">
-          <Ionicons name={meta.icon} size={15} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name={meta.icon} size={15} color={keepwellTokens.colors.textSecondary} />
         </View>
         <View className="flex-1 pr-2">
           <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
@@ -219,7 +219,7 @@ function CalendarEventRow({
         className="flex-1 flex-row items-center active:opacity-70"
       >
         <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-success-soft">
-          <Ionicons name="calendar-outline" size={15} color={hearthTokens.colors.success} />
+          <Ionicons name="calendar-outline" size={15} color={keepwellTokens.colors.success} />
         </View>
         <View className="flex-1">
           <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
@@ -230,7 +230,7 @@ function CalendarEventRow({
               <Ionicons
                 name="notifications-outline"
                 size={11}
-                color={hearthTokens.colors.primary}
+                color={keepwellTokens.colors.primary}
                 style={{ marginRight: 4 }}
               />
             ) : null}
@@ -255,7 +255,7 @@ function CalendarBillRow({ item, divider }: { item: CalendarBillItem; divider: b
   return (
     <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
       <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-warning-soft">
-        <Ionicons name="receipt-outline" size={15} color={hearthTokens.colors.warning} />
+        <Ionicons name="receipt-outline" size={15} color={keepwellTokens.colors.warning} />
       </View>
       <View className="flex-1">
         <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>

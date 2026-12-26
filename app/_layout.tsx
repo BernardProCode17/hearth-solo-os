@@ -14,7 +14,7 @@ import {
   useFonts,
 } from "@expo-google-fonts/inter";
 
-import { HearthSplash } from "@/components/brand/HearthSplash";
+import { KeepwellSplash } from "@/components/brand/KeepwellSplash";
 import { LanguageProfileSync } from "@/components/settings/LanguageProfileSync";
 import { ThemeProfileSync } from "@/components/settings/ThemeProfileSync";
 import { AuthProvider } from "@/context/AuthContext";
@@ -32,13 +32,14 @@ import { PurchasesProvider } from "@/context/PurchasesContext";
 import { RemindersProvider } from "@/context/RemindersContext";
 import { RenterCareProvider } from "@/context/RenterCareContext";
 import { SafetyProvider } from "@/context/SafetyContext";
+import { TabBarProvider } from "@/context/TabBarContext";
 import { TasksProvider } from "@/context/TasksContext";
 import { ThemeProvider, useTheme, useThemeColors } from "@/context/ThemeContext";
 import { VaultLockProvider } from "@/context/VaultLockContext";
 import { VehiclesProvider } from "@/context/VehiclesContext";
 import { WorkProvider } from "@/context/WorkContext";
 import { getThemeVars } from "@/theme/themes";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export default function RootLayout() {
   const [fontsLoaded, fontsError] = useFonts({
@@ -64,8 +65,8 @@ export default function RootLayout() {
     // Branded splash paints immediately while Inter loads (static Linen canvas —
     // the theme provider mounts once the fonts are ready).
     return (
-      <View style={{ flex: 1, backgroundColor: hearthTokens.colors.canvas }}>
-        <HearthSplash ready={false} />
+      <View style={{ flex: 1, backgroundColor: keepwellTokens.colors.canvas }}>
+        <KeepwellSplash ready={false} />
       </View>
     );
   }
@@ -96,7 +97,10 @@ export default function RootLayout() {
                                       <RemindersProvider>
                                         <PurchasesProvider>
                                           <DigestProvider>
-                                            <ThemedShell />
+                                            {/* v1.12.0: bottom menu bar slots (device preference) */}
+                                            <TabBarProvider>
+                                              <ThemedShell />
+                                            </TabBarProvider>
                                           </DigestProvider>
                                         </PurchasesProvider>
                                       </RemindersProvider>
@@ -148,7 +152,7 @@ function ThemedShell() {
           />
         </Stack>
         {!splashFinished ? (
-          <HearthSplash ready onFinished={() => setSplashFinished(true)} />
+          <KeepwellSplash ready onFinished={() => setSplashFinished(true)} />
         ) : null}
       </View>
     </>

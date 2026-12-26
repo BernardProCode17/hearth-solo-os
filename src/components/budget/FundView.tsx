@@ -12,7 +12,7 @@ import { formatCAD } from "@/lib/formatCAD";
 import { getPlannedExpensesTotal } from "@/lib/budgetRules";
 import { buildFundsOverview } from "@/lib/fundsRules";
 import { calculatePurchaseSummary, filterPurchaseItems } from "@/lib/purchaseRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 
 /**
  * Fund section (v1.5 UI 2, Budget tab): clean hero Current Funds figure with a
@@ -83,7 +83,7 @@ export function FundView() {
             hitSlop={8}
             className="flex-row items-center active:opacity-70"
           >
-            <Ionicons name="pencil" size={13} color={hearthTokens.colors.primary} />
+            <Ionicons name="pencil" size={13} color={keepwellTokens.colors.primary} />
             <Text className="ml-1 font-inter-semibold text-xs text-primary">Edit</Text>
           </Pressable>
         ) : null}
@@ -144,7 +144,7 @@ export function FundView() {
             onChangeText={setDraft}
             keyboardType="decimal-pad"
             placeholder="0.00"
-            placeholderTextColor={hearthTokens.colors.textSecondary}
+            placeholderTextColor={keepwellTokens.colors.textSecondary}
             accessibilityLabel="Current Funds"
             className="mt-2 w-full rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary"
           />
@@ -160,7 +160,7 @@ export function FundView() {
               )}
             >
               {saving ? (
-                <ActivityIndicator color={hearthTokens.colors.surface} />
+                <ActivityIndicator color={keepwellTokens.colors.surface} />
               ) : (
                 <Text className="font-inter-semibold text-sm text-white">Save</Text>
               )}

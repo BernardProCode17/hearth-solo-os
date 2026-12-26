@@ -14,6 +14,7 @@ import { SupportTicketDetailSheet } from "@/components/feedback/SupportTicketDet
 import { Badge, EmptyState, InlineError, ScreenHeader } from "@/components/ui";
 import { useSafety } from "@/context/SafetyContext";
 import { useThemeColors } from "@/context/ThemeContext";
+import { hasAdminAccess } from "@/lib/accessTagRules";
 import { cn } from "@/lib/cn";
 import { goBackOr } from "@/lib/navigation";
 import {
@@ -41,7 +42,7 @@ import type { SupportTicketRow } from "@/types/contracts";
 export default function SupportInboxScreen() {
   const colors = useThemeColors();
   const { profile } = useSafety();
-  const isAdmin = profile?.is_admin === true;
+  const isAdmin = hasAdminAccess(profile);
 
   const [tickets, setTickets] = useState<SupportTicketRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -101,7 +102,7 @@ export default function SupportInboxScreen() {
           <EmptyState
             icon="lock-closed-outline"
             title="Admins only"
-            description="The Support Inbox is available to the Hearth support team."
+            description="The Support Inbox is available to the Keepwell OS support team."
             actionLabel="Back to Feedback"
             onAction={() => goBackOr("/feedback")}
           />

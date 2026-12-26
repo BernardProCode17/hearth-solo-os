@@ -35,7 +35,7 @@ import {
   type QuickContextAction,
   type QuickCreateActionKey,
 } from "@/lib/quickCreateRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -222,7 +222,7 @@ export function QuickCreateSheet() {
               hitSlop={8}
               className="mr-2 h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="chevron-back" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="chevron-back" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           ) : null}
           <Text className="flex-1 font-inter-bold text-xl text-text-primary">{headerTitle}</Text>
@@ -233,7 +233,7 @@ export function QuickCreateSheet() {
             hitSlop={8}
             className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
           >
-            <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+            <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
           </Pressable>
         </View>
 
@@ -298,7 +298,7 @@ export function QuickCreateSheet() {
                         <Ionicons
                           name="arrow-forward"
                           size={16}
-                          color={hearthTokens.colors.primary}
+                          color={keepwellTokens.colors.primary}
                         />
                       </Pressable>
                     );
@@ -334,7 +334,7 @@ export function QuickCreateSheet() {
                         isSuggested ? "bg-surface" : "bg-primary-soft",
                       )}
                     >
-                      <Ionicons name={meta.icon} size={20} color={hearthTokens.colors.primary} />
+                      <Ionicons name={meta.icon} size={20} color={keepwellTokens.colors.primary} />
                     </View>
                     <Text
                       className="font-inter-semibold text-sm text-text-primary"

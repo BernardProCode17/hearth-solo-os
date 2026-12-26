@@ -40,7 +40,7 @@ import {
   type MaintenanceStatusFilter,
 } from "@/lib/renterCareRules";
 import { formatShortDate, getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { MaintenanceRequestRow, MaintenanceStatus } from "@/types/contracts";
 
 const STATUS_DOT: Record<MaintenanceStatus, StatusDotTone> = {
@@ -182,8 +182,8 @@ export default function MaintenanceScreen() {
             onRefresh={() => {
               void refresh();
             }}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
@@ -261,7 +261,7 @@ export default function MaintenanceScreen() {
 
         {loading && requests.length === 0 ? (
           <View className="items-center py-8">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : visibleRequests.length > 0 ? (
           <GroupedCard className="mt-3">
@@ -334,7 +334,7 @@ export default function MaintenanceScreen() {
                         <Ionicons
                           name="pencil-outline"
                           size={15}
-                          color={hearthTokens.colors.textSecondary}
+                          color={keepwellTokens.colors.textSecondary}
                         />
                       </Pressable>
                     </View>

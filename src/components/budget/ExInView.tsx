@@ -14,7 +14,7 @@ import { buildExInSummary } from "@/lib/exInRules";
 import { formatCAD } from "@/lib/formatCAD";
 import { getLocalTodayIso } from "@/lib/taskRules";
 import { formatHours } from "@/lib/workRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 
 /**
  * ExIn section (Budget tab, v1.5 UI 2): two-column Income card (Last mo |
@@ -116,7 +116,7 @@ export function ExInView() {
               hitSlop={8}
               className="flex-row items-center active:opacity-70"
             >
-              <Ionicons name="pencil" size={13} color={hearthTokens.colors.primary} />
+              <Ionicons name="pencil" size={13} color={keepwellTokens.colors.primary} />
               <Text className="ml-1 font-inter-semibold text-xs text-primary">Edit income</Text>
             </Pressable>
           ) : null}
@@ -177,7 +177,7 @@ export function ExInView() {
           hitSlop={6}
           className="mt-3 flex-row items-center self-start py-1 active:opacity-70"
         >
-          <Ionicons name="briefcase-outline" size={14} color={hearthTokens.colors.primary} />
+          <Ionicons name="briefcase-outline" size={14} color={keepwellTokens.colors.primary} />
           <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
             {summary.workTrackerAvailable ? "Log shift in Work" : "Set up Work"}
           </Text>
@@ -193,7 +193,7 @@ export function ExInView() {
               onChangeText={setIncomeDraft}
               keyboardType="decimal-pad"
               placeholder="0.00"
-              placeholderTextColor={hearthTokens.colors.textSecondary}
+              placeholderTextColor={keepwellTokens.colors.textSecondary}
               accessibilityLabel="Monthly income"
               className="mt-2 w-full rounded-xl border border-border bg-surface-secondary px-3 py-2.5 font-inter-regular text-base text-text-primary"
             />
@@ -209,7 +209,7 @@ export function ExInView() {
                 )}
               >
                 {savingIncome ? (
-                  <ActivityIndicator color={hearthTokens.colors.surface} />
+                  <ActivityIndicator color={keepwellTokens.colors.surface} />
                 ) : (
                   <Text className="font-inter-semibold text-sm text-white">Save</Text>
                 )}

@@ -16,7 +16,7 @@ import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { getFriendlyAuthError } from "@/lib/passwordRecoveryRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type ForgotPasswordSheetProps = {
   visible: boolean;
@@ -103,7 +103,7 @@ export function ForgotPasswordSheet({ visible, initialEmail, onClose }: ForgotPa
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -120,7 +120,7 @@ export function ForgotPasswordSheet({ visible, initialEmail, onClose }: ForgotPa
                 <Ionicons
                   name="alert-circle-outline"
                   size={16}
-                  color={hearthTokens.colors.error}
+                  color={keepwellTokens.colors.error}
                 />
                 <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">
                   {errorMessage}
@@ -134,10 +134,10 @@ export function ForgotPasswordSheet({ visible, initialEmail, onClose }: ForgotPa
                   <Ionicons
                     name="mail-unread-outline"
                     size={18}
-                    color={hearthTokens.colors.primary}
+                    color={keepwellTokens.colors.primary}
                   />
                   <Text className="ml-2 flex-1 font-inter-medium text-sm text-primary">
-                    Check your inbox for a reset link from Hearth. Open it on this device to set a
+                    Check your inbox for a reset link from Keepwell OS. Open it on this device to set a
                     new password.
                   </Text>
                 </View>
@@ -160,7 +160,7 @@ export function ForgotPasswordSheet({ visible, initialEmail, onClose }: ForgotPa
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@example.com"
-                  placeholderTextColor={hearthTokens.colors.textSecondary}
+                  placeholderTextColor={keepwellTokens.colors.textSecondary}
                   accessibilityLabel="Email for password reset"
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -180,7 +180,7 @@ export function ForgotPasswordSheet({ visible, initialEmail, onClose }: ForgotPa
                   )}
                 >
                   {sending ? (
-                    <ActivityIndicator color={hearthTokens.colors.surface} />
+                    <ActivityIndicator color={keepwellTokens.colors.surface} />
                   ) : (
                     <Text className="font-inter-semibold text-base text-white">
                       Send reset link

@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { InlineError } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 /**
  * Sign-out row shown at the bottom of the More -> App card (v1.5.3; previously
@@ -68,7 +68,7 @@ export function MoreSignOutButton({ divider = true }: { divider?: boolean } = {}
         )}
       >
         <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-error-soft">
-          <Ionicons name="log-out-outline" size={16} color={hearthTokens.colors.error} />
+          <Ionicons name="log-out-outline" size={16} color={keepwellTokens.colors.error} />
         </View>
         <View className="flex-1">
           <Text className="font-inter-medium text-sm text-error">Sign out</Text>
@@ -91,7 +91,7 @@ export function MoreSignOutButton({ divider = true }: { divider?: boolean } = {}
           />
           <View className="w-full max-w-[340px] rounded-2xl bg-surface p-5">
             <Text className="font-inter-semibold text-lg text-text-primary">
-              Sign out of Hearth?
+              Sign out of Keepwell OS?
             </Text>
             <Text className="mt-1 font-inter-regular text-sm text-text-secondary">
               You&apos;ll need to sign in again to get back to your household. Your data stays
@@ -119,7 +119,7 @@ export function MoreSignOutButton({ divider = true }: { divider?: boolean } = {}
                 )}
               >
                 {signingOut ? (
-                  <ActivityIndicator size="small" color={hearthTokens.colors.surface} />
+                  <ActivityIndicator size="small" color={keepwellTokens.colors.surface} />
                 ) : (
                   <Text className="font-inter-semibold text-sm text-white">Sign out</Text>
                 )}

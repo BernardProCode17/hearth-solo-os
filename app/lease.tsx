@@ -47,7 +47,7 @@ import {
   type LeasePayload,
 } from "@/lib/renterCareRules";
 import { formatShortDate, getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type {
   ConditionLogRow,
   ConditionLogType,
@@ -257,8 +257,8 @@ export default function LeaseScreen() {
             onRefresh={() => {
               void refresh();
             }}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
@@ -284,7 +284,7 @@ export default function LeaseScreen() {
 
         {loading && leases.length === 0 ? (
           <View className="items-center py-8">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : countdown && activeLease ? (
           <Card className="mt-3">
@@ -374,7 +374,7 @@ export default function LeaseScreen() {
                     <Ionicons
                       name="call-outline"
                       size={14}
-                      color={hearthTokens.colors.primary}
+                      color={keepwellTokens.colors.primary}
                     />
                     <Text className="ml-1.5 font-inter-medium text-sm text-primary">
                       {activeLease.landlord_phone}
@@ -391,7 +391,7 @@ export default function LeaseScreen() {
                     <Ionicons
                       name="mail-outline"
                       size={14}
-                      color={hearthTokens.colors.primary}
+                      color={keepwellTokens.colors.primary}
                     />
                     <Text className="ml-1.5 font-inter-medium text-sm text-primary">
                       {activeLease.landlord_email}
@@ -471,12 +471,12 @@ export default function LeaseScreen() {
           )}
         >
           {exporting ? (
-            <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+            <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
           ) : (
             <Ionicons
               name="document-text-outline"
               size={16}
-              color={hearthTokens.colors.primary}
+              color={keepwellTokens.colors.primary}
             />
           )}
           <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
@@ -490,7 +490,7 @@ export default function LeaseScreen() {
 
         {loading && conditionLogs.length === 0 ? (
           <View className="items-center py-8">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : roomGroups.length > 0 ? (
           <View className="mt-3 gap-3">
@@ -535,7 +535,7 @@ export default function LeaseScreen() {
                           <Ionicons
                             name="pencil-outline"
                             size={14}
-                            color={hearthTokens.colors.textSecondary}
+                            color={keepwellTokens.colors.textSecondary}
                           />
                         </Pressable>
                         <Pressable
@@ -548,7 +548,7 @@ export default function LeaseScreen() {
                           <Ionicons
                             name="trash-outline"
                             size={14}
-                            color={hearthTokens.colors.textSecondary}
+                            color={keepwellTokens.colors.textSecondary}
                           />
                         </Pressable>
                       </View>

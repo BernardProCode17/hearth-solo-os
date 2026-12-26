@@ -19,7 +19,7 @@ import { pickPhotosFromLibrary, type PickedPhoto } from "@/lib/photoPicker";
 import { validateNoteDraft } from "@/lib/quickCreateRules";
 import { removeVaultFiles, uploadVaultFile } from "@/lib/vaultStorage";
 import { MAX_NOTE_PHOTOS } from "@/lib/vaultRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type NoteQuickFormProps = QuickFormProps & {
   /** Preselected notebook (e.g. adding a note from inside a notebook view). */
@@ -166,7 +166,7 @@ export function NoteQuickForm({ onSaved, initialNotebookId = null }: NoteQuickFo
           (saving || totalPhotos >= MAX_NOTE_PHOTOS) && "opacity-50",
         )}
       >
-        <Ionicons name="image-outline" size={15} color={hearthTokens.colors.primary} />
+        <Ionicons name="image-outline" size={15} color={keepwellTokens.colors.primary} />
         <Text className="ml-1 font-inter-semibold text-sm text-primary">Add photo</Text>
       </Pressable>
 

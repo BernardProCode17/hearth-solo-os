@@ -8,7 +8,7 @@ import { supabaseAnonKey, supabaseUrl } from "@/lib/env";
 import type { Database } from "@/types/database";
 
 /**
- * Single shared Supabase client for Hearth.
+ * Single shared Supabase client for Keepwell OS.
  * Sessions are persisted in AsyncStorage (not SecureStore) so web + native behave the same.
  */
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {

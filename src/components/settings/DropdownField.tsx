@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type DropdownOption = {
   value: string;
@@ -30,7 +30,7 @@ export type DropdownFieldProps = {
  * Compact select field: a pressable input-like box that opens the option list
  * (bottom-sheet Modal by default, or an inline panel with
  * `presentation="inline"`). Checkmark on the selected option; no native picker
- * dependency — matches Hearth's sheet + form-control styling.
+ * dependency — matches Keepwell OS's sheet + form-control styling.
  */
 export function DropdownField({
   label,
@@ -74,7 +74,7 @@ export function DropdownField({
           {option.label}
         </Text>
         {isSelected ? (
-          <Ionicons name="checkmark" size={18} color={hearthTokens.colors.primary} />
+          <Ionicons name="checkmark" size={18} color={keepwellTokens.colors.primary} />
         ) : null}
       </Pressable>
     );
@@ -108,7 +108,7 @@ export function DropdownField({
         <Ionicons
           name={open ? "chevron-up" : "chevron-down"}
           size={18}
-          color={hearthTokens.colors.textSecondary}
+          color={keepwellTokens.colors.textSecondary}
         />
       </Pressable>
 
@@ -148,7 +148,7 @@ export function DropdownField({
                   hitSlop={8}
                   className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
                 >
-                  <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+                  <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
                 </Pressable>
               </View>
               <ScrollView

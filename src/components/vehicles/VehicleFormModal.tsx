@@ -27,7 +27,7 @@ import {
   type VehiclePayload,
 } from "@/lib/vehicleRules";
 import { VAULT_MAX_BYTES } from "@/lib/vaultRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { VehicleRow } from "@/types/contracts";
 
 export interface VehiclePhotoDraft {
@@ -209,7 +209,7 @@ export function VehicleFormModal({
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -256,7 +256,7 @@ export function VehicleFormModal({
                   <Ionicons
                     name="close-circle"
                     size={20}
-                    color={hearthTokens.colors.textSecondary}
+                    color={keepwellTokens.colors.textSecondary}
                   />
                 </Pressable>
               </View>
@@ -290,7 +290,7 @@ export function VehicleFormModal({
                 accessibilityLabel="Add vehicle photo"
                 className="flex-row items-center justify-center rounded-xl border border-primary bg-primary-soft px-4 py-2.5 active:opacity-80"
               >
-                <Ionicons name="image-outline" size={16} color={hearthTokens.colors.primary} />
+                <Ionicons name="image-outline" size={16} color={keepwellTokens.colors.primary} />
                 <Text className="ml-1.5 font-inter-semibold text-sm text-primary">Add photo</Text>
               </Pressable>
             )}

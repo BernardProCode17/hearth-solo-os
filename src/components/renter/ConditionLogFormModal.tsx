@@ -19,7 +19,7 @@ import {
 } from "@/lib/renterCareRules";
 import { validateVaultFile } from "@/lib/vaultRules";
 import { removeVaultFile, uploadVaultFile, type VaultFileInput } from "@/lib/vaultStorage";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { ConditionLogRow, ConditionLogType, IsoDate } from "@/types/contracts";
 
 export type ConditionLogFormProps = {
@@ -229,7 +229,7 @@ export function ConditionLogForm({
           <ConditionPhotoThumb photoPath={draft.photoPath} size={88} />
         ) : (
           <View className="h-[88px] w-[88px] items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-secondary">
-            <Ionicons name="camera-outline" size={22} color={hearthTokens.colors.textSecondary} />
+            <Ionicons name="camera-outline" size={22} color={keepwellTokens.colors.textSecondary} />
           </View>
         )}
         <View className="ml-3 flex-1">
@@ -243,7 +243,7 @@ export function ConditionLogForm({
               busy && "opacity-60",
             )}
           >
-            <Ionicons name="image-outline" size={15} color={hearthTokens.colors.primary} />
+            <Ionicons name="image-outline" size={15} color={keepwellTokens.colors.primary} />
             <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
               {pickedPhoto || showExistingPhoto ? "Change photo" : "Add photo"}
             </Text>

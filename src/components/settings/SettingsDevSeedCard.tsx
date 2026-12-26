@@ -9,7 +9,7 @@ import { useOnboarding } from "@/context/OnboardingContext";
 import { useTasks } from "@/context/TasksContext";
 import { buildDevSeedSelection, seedDevSampleData } from "@/lib/devSeed";
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 /**
  * v1.6.1 (QA batch 1) — DEV-ONLY sample data card.
@@ -55,7 +55,7 @@ export function SettingsDevSeedCard() {
     <Card className="mt-3">
       <View className="flex-row items-center">
         <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-warning-soft">
-          <Ionicons name="construct-outline" size={18} color={hearthTokens.colors.warning} />
+          <Ionicons name="construct-outline" size={18} color={keepwellTokens.colors.warning} />
         </View>
         <View className="flex-1">
           <Text className="font-inter-semibold text-sm text-text-primary">
@@ -86,10 +86,10 @@ export function SettingsDevSeedCard() {
         )}
       >
         {busy ? (
-          <ActivityIndicator color={hearthTokens.colors.primary} />
+          <ActivityIndicator color={keepwellTokens.colors.primary} />
         ) : (
           <>
-            <Ionicons name="flask-outline" size={16} color={hearthTokens.colors.primary} />
+            <Ionicons name="flask-outline" size={16} color={keepwellTokens.colors.primary} />
             <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
               Insert sample data
             </Text>

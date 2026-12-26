@@ -12,7 +12,7 @@ import {
   splitTaxInclusiveAmount,
   type TaxSettings,
 } from "@/lib/taxPresets";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { ExpenseRow, IsoDate } from "@/types/contracts";
 
 export type ExpenseItemProps = {
@@ -89,7 +89,7 @@ export function ExpenseItem({
           <Ionicons
             name={planned ? "time-outline" : isBillPayment ? "receipt-outline" : "card-outline"}
             size={15}
-            color={tone === "warning" ? hearthTokens.colors.warning : hearthTokens.colors.primary}
+            color={tone === "warning" ? keepwellTokens.colors.warning : keepwellTokens.colors.primary}
           />
         </View>
 
@@ -134,7 +134,7 @@ export function ExpenseItem({
             className="mt-1 py-0.5 active:opacity-70"
           >
             {pending ? (
-              <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+              <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
             ) : (
               <Text className="font-inter-semibold text-[11px] text-primary">
                 Mark purchased

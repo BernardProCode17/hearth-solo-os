@@ -6,7 +6,7 @@ import { router } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
 import { getFriendlyAuthError } from "@/lib/passwordRecoveryRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 /**
  * Non-blocking "Confirm your email" reminder (v1.6.1, QA batch 1).
@@ -51,7 +51,7 @@ export function ConfirmEmailBanner() {
   return (
     <View className="mb-3 rounded-2xl border border-warning bg-warning-soft px-3 py-3">
       <View className="flex-row items-start">
-        <Ionicons name="mail-unread-outline" size={18} color={hearthTokens.colors.warning} />
+        <Ionicons name="mail-unread-outline" size={18} color={keepwellTokens.colors.warning} />
         <View className="ml-2 flex-1">
           <Text className="font-inter-semibold text-sm text-warning">Confirm your email</Text>
           <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
@@ -66,7 +66,7 @@ export function ConfirmEmailBanner() {
           hitSlop={8}
           className="ml-1 active:opacity-70"
         >
-          <Ionicons name="close" size={18} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="close" size={18} color={keepwellTokens.colors.textSecondary} />
         </Pressable>
       </View>
 
@@ -89,7 +89,7 @@ export function ConfirmEmailBanner() {
           )}
         >
           {sending ? (
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           ) : (
             <Text className="font-inter-semibold text-xs text-primary">Resend email</Text>
           )}

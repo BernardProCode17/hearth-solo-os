@@ -30,7 +30,7 @@ import {
 import { countLowStock } from "@/lib/supplyRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
 import { countDueVehicleReminders, getVehicleReminders } from "@/lib/vehicleRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -224,7 +224,7 @@ export default function MoreScreen() {
         {
           key: "docs",
           label: "Docs & Help",
-          description: "How Hearth works",
+          description: "How Keepwell OS works",
           href: "/docs" as Href,
           icon: "help-circle-outline",
         },
@@ -267,7 +267,7 @@ export default function MoreScreen() {
                   accessibilityLabel={link.label}
                   leading={
                     <View className="h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
-                      <Ionicons name={link.icon} size={16} color={hearthTokens.colors.primary} />
+                      <Ionicons name={link.icon} size={16} color={keepwellTokens.colors.primary} />
                     </View>
                   }
                   right={

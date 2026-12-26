@@ -31,7 +31,7 @@ import {
 import { getDocumentTypeLabel } from "@/lib/vaultRules";
 import { getVehicleTypeLabel } from "@/lib/vehicleRules";
 import { getJobTypeLabel } from "@/lib/workRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 /**
  * Global Search (v1.7.0, QA batch 2): searches the household's in-memory
@@ -243,12 +243,12 @@ export function GlobalSearchPanel() {
   return (
     <View className="pb-2">
       <View className="flex-row items-center rounded-xl border border-border bg-surface-secondary px-3">
-        <Ionicons name="search-outline" size={18} color={hearthTokens.colors.textSecondary} />
+        <Ionicons name="search-outline" size={18} color={keepwellTokens.colors.textSecondary} />
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder="Search everything…"
-          placeholderTextColor={hearthTokens.colors.textSecondary}
+          placeholderTextColor={keepwellTokens.colors.textSecondary}
           accessibilityLabel="Search everything"
           autoCapitalize="none"
           autoCorrect={false}
@@ -263,7 +263,7 @@ export function GlobalSearchPanel() {
             hitSlop={8}
             className="active:opacity-70"
           >
-            <Ionicons name="close-circle" size={18} color={hearthTokens.colors.textSecondary} />
+            <Ionicons name="close-circle" size={18} color={keepwellTokens.colors.textSecondary} />
           </Pressable>
         ) : null}
       </View>
@@ -311,7 +311,7 @@ export function GlobalSearchPanel() {
                 <Ionicons
                   name="chevron-forward"
                   size={16}
-                  color={hearthTokens.colors.textSecondary}
+                  color={keepwellTokens.colors.textSecondary}
                 />
               </Pressable>
             ))}

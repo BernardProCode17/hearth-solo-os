@@ -9,7 +9,7 @@ import {
   getPurchaseDateLabel,
   type PurchaseLineTotals,
 } from "@/lib/purchaseRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { IsoDate, PurchaseItemRow as PurchaseItemRowData } from "@/types/contracts";
 
 export type PurchaseItemRowProps = {
@@ -64,7 +64,7 @@ export function PurchaseItemRow({
     <View className={cn("flex-row items-center px-4 py-3", divider && "border-t border-border")}>
       {isHistory ? (
         <View className="mr-3 h-7 w-7 items-center justify-center rounded-full bg-success-soft">
-          <Ionicons name="checkmark" size={14} color={hearthTokens.colors.success} />
+          <Ionicons name="checkmark" size={14} color={keepwellTokens.colors.success} />
         </View>
       ) : (
         <Pressable
@@ -79,9 +79,9 @@ export function PurchaseItemRow({
           )}
         >
           {pending ? (
-            <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+            <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
           ) : (
-            <Ionicons name="checkmark" size={14} color={hearthTokens.colors.primary} />
+            <Ionicons name="checkmark" size={14} color={keepwellTokens.colors.primary} />
           )}
         </Pressable>
       )}

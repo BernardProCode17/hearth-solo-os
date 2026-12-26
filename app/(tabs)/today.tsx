@@ -53,7 +53,7 @@ import {
 import { getGreetingName, getGreetingWithName, getTimeOfDayGreeting } from "@/lib/todayRules";
 import { formatVehicleDaysLabel, getVehicleReminders } from "@/lib/vehicleRules";
 import { getNextPayday, getPaydayCountdownLabel } from "@/lib/workRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { IsoDate, TaskRow as TaskRowData } from "@/types/contracts";
 
 /**
@@ -271,8 +271,8 @@ export default function TodayScreen() {
           <RefreshControl
             refreshing={refreshing || budgetRefreshing}
             onRefresh={handleRefresh}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
@@ -312,7 +312,7 @@ export default function TodayScreen() {
 
         {loading && tasks.length === 0 ? (
           <View className="items-center py-10">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : active.length > 0 ? (
           <GroupedCard className="mt-3">

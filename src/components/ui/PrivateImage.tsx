@@ -17,7 +17,7 @@ import {
   getCachedVaultSignedUrl,
   invalidateSignedUrl,
 } from "@/lib/signedUrlCache";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type PrivateImageProps = {
   /** Which private bucket the object path belongs to (default "vault"). */
@@ -141,7 +141,7 @@ export function PrivateImage({
     </View>
   ) : (
     <View className="items-center px-2">
-      <Ionicons name="alert-circle-outline" size={20} color={hearthTokens.colors.textSecondary} />
+      <Ionicons name="alert-circle-outline" size={20} color={keepwellTokens.colors.textSecondary} />
       <Text className="mt-1 text-center font-inter-medium text-xs text-text-primary">
         Couldn&apos;t load this photo
       </Text>
@@ -180,7 +180,7 @@ export function PrivateImage({
         onError={handleImageError}
       />
     ) : (
-      <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+      <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
     );
 
   // Only one pressable per tile: Retry alone in the error state, the tile

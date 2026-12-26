@@ -2,14 +2,14 @@ import type { TextStyle } from "react-native";
 
 import { THEMES } from "@/theme/themes";
 
-/** Hearth design tokens — Stitch "Linen + Sage" system (v1.5 UI).
+/** Keepwell OS design tokens — Stitch "Linen + Sage" system (v1.5 UI).
  *
  *  v1.10.0: the palette is the Linen default from src/theme/themes.ts. Live
  *  theming flows through CSS variables (NativeWind classes) and the
- *  `useThemeColors()` hook (JS color consumers) — `hearthTokens.colors` stays
+ *  `useThemeColors()` hook (JS color consumers) — `keepwellTokens.colors` stays
  *  the static fallback for pre-provider surfaces such as the splash screen.
  */
-export const hearthTokens = {
+export const keepwellTokens = {
   font: "Inter",
   currency: "CAD",
   fonts: {
@@ -24,7 +24,7 @@ export const hearthTokens = {
 /** Tabular numerals for money & countdown values (spread into Text style). */
 export const tabularNums: TextStyle = { fontVariant: ["tabular-nums"] };
 
-export type HearthTokens = typeof hearthTokens;
+export type KeepwellTokens = typeof keepwellTokens;
 
-export type HearthColor = (typeof hearthTokens.colors)[keyof typeof hearthTokens.colors];
+export type KeepwellColor = (typeof keepwellTokens.colors)[keyof typeof keepwellTokens.colors];
 

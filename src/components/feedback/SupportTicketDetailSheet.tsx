@@ -271,7 +271,7 @@ export function SupportTicketDetailSheet({
         { label: "Category", value: ticket.category ?? "Other" },
         { label: "Created", value: formatTicketDateTimeLabel(ticket.created_at) || createdLabel },
         ...(showUpdated ? [{ label: "Updated", value: updatedLabel }] : []),
-        ...(ticket.app_version ? [{ label: "App", value: `Hearth ${ticket.app_version}` }] : []),
+        ...(ticket.app_version ? [{ label: "App", value: `Keepwell OS ${ticket.app_version}` }] : []),
         ...(ticket.platform ? [{ label: "Platform", value: ticket.platform }] : []),
         ...(ticket.contact_email
           ? [{ label: isAdminMode ? "User email" : "Account", value: ticket.contact_email }]

@@ -11,7 +11,7 @@ import {
   getLastRestockedLabel,
   getSupplyStatus,
 } from "@/lib/supplyRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { ConsumableRow, IsoDate } from "@/types/contracts";
 
 export type SupplyRowProps = {
@@ -51,10 +51,10 @@ export function SupplyRow({
   const fillFraction = getFillLevelFraction(item);
   const fillBarColor =
     fillStatus === "empty"
-      ? hearthTokens.colors.error
+      ? keepwellTokens.colors.error
       : fillStatus === "low"
-        ? hearthTokens.colors.warning
-        : hearthTokens.colors.primary;
+        ? keepwellTokens.colors.warning
+        : keepwellTokens.colors.primary;
   const statusWord = status === "out" ? "Out" : status === "low" ? "Low" : null;
   const metaParts = [
     statusWord,
@@ -110,7 +110,7 @@ export function SupplyRow({
 
         <View className="items-end">
           {pending ? (
-            <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+            <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
           ) : (
             <>
               <Text
@@ -141,7 +141,7 @@ export function SupplyRow({
           hitSlop={6}
           className="ml-1 h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary"
         >
-          <Ionicons name="pencil-outline" size={15} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="pencil-outline" size={15} color={keepwellTokens.colors.textSecondary} />
         </Pressable>
       ) : null}
 
@@ -156,7 +156,7 @@ export function SupplyRow({
           (pending || !canConsume) && "opacity-40",
         )}
       >
-        <Ionicons name="remove" size={18} color={hearthTokens.colors.textSecondary} />
+        <Ionicons name="remove" size={18} color={keepwellTokens.colors.textSecondary} />
       </Pressable>
     </View>
   );

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, View } from "react-native";
 
-import { HearthMark } from "@/components/brand/HearthMark";
-import { hearthTokens } from "@/theme/tokens";
+import { KeepwellMark } from "@/components/brand/KeepwellMark";
+import { keepwellTokens } from "@/theme/tokens";
 
-export type HearthSplashProps = {
+export type KeepwellSplashProps = {
   /** When true (fonts loaded), the splash holds briefly, fades out, then finishes. */
   ready: boolean;
   /** Called once the splash has faded out and can be unmounted. */
@@ -14,12 +14,12 @@ export type HearthSplashProps = {
 const HOLD_AFTER_INTRO_MS = 500;
 
 /**
- * Branded Hearth — Solo OS launch splash (v1.5 "Linen + Sage"): Warm Linen
- * canvas with the geometric sage Hearth "H" mark, the Hearth wordmark, and the
+ * Branded Keepwell OS — Solo OS launch splash (v1.5 "Linen + Sage"): Warm Linen
+ * canvas with the geometric sage Keepwell OS mark, the Keepwell OS wordmark, and the
  * Solo OS tagline. Uses core Animated + system fonts only (no extra packages)
  * so it paints before Inter and the icon font finish loading.
  */
-export function HearthSplash({ ready, onFinished }: HearthSplashProps) {
+export function KeepwellSplash({ ready, onFinished }: KeepwellSplashProps) {
   const logo = useRef(new Animated.Value(0)).current;
   const tagline = useRef(new Animated.Value(0)).current;
   const overlayOpacity = useRef(new Animated.Value(1)).current;
@@ -73,14 +73,14 @@ export function HearthSplash({ ready, onFinished }: HearthSplashProps) {
   return (
     <Animated.View
       style={[styles.overlay, { opacity: overlayOpacity }]}
-      accessibilityLabel="Hearth — Solo OS"
+      accessibilityLabel="Keepwell OS — Solo OS"
     >
       <Animated.View style={{ opacity: logo, transform: [{ scale: logoScale }] }}>
         <View style={styles.logoTile}>
-          <HearthMark size={48} tone="sage" />
+          <KeepwellMark size={48} tone="sage" />
         </View>
       </Animated.View>
-      <Animated.Text style={[styles.wordmark, { opacity: logo }]}>Hearth</Animated.Text>
+      <Animated.Text style={[styles.wordmark, { opacity: logo }]}>Keepwell OS</Animated.Text>
       <Animated.Text style={[styles.tagline, { opacity: tagline }]}>Solo OS</Animated.Text>
     </Animated.View>
   );
@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
     left: 0,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: hearthTokens.colors.canvas,
+    backgroundColor: keepwellTokens.colors.canvas,
   },
   logoTile: {
     height: 92,
@@ -103,18 +103,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 28,
-    backgroundColor: hearthTokens.colors.primarySoft,
+    backgroundColor: keepwellTokens.colors.primarySoft,
   },
   wordmark: {
     marginTop: 16,
-    color: hearthTokens.colors.textPrimary,
+    color: keepwellTokens.colors.textPrimary,
     fontSize: 30,
     fontWeight: "700",
     letterSpacing: 0.2,
   },
   tagline: {
     marginTop: 2,
-    color: hearthTokens.colors.textSecondary,
+    color: keepwellTokens.colors.textSecondary,
     fontSize: 13,
     fontWeight: "600",
     letterSpacing: 1.6,

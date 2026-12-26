@@ -20,7 +20,7 @@ import {
   type LeaseDraftInput,
   type LeasePayload,
 } from "@/lib/renterCareRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { LeaseProfileRow } from "@/types/contracts";
 
 export type LeaseFormProps = {
@@ -169,7 +169,7 @@ export function LeaseForm({ lease, onClose, onSubmit, onDelete }: LeaseFormProps
             (busy || contactOptions.length === 0) && "opacity-50",
           )}
         >
-          <Ionicons name="people-outline" size={14} color={hearthTokens.colors.primary} />
+          <Ionicons name="people-outline" size={14} color={keepwellTokens.colors.primary} />
           <Text className="ml-1.5 font-inter-semibold text-xs text-primary">
             {contactPickerOpen ? "Hide Contacts" : "Choose from Contacts"}
           </Text>
@@ -205,7 +205,7 @@ export function LeaseForm({ lease, onClose, onSubmit, onDelete }: LeaseFormProps
                       <Ionicons
                         name="star"
                         size={12}
-                        color={hearthTokens.colors.primary}
+                        color={keepwellTokens.colors.primary}
                         style={{ marginLeft: 6 }}
                       />
                     ) : null}
@@ -220,7 +220,7 @@ export function LeaseForm({ lease, onClose, onSubmit, onDelete }: LeaseFormProps
                 <Ionicons
                   name="chevron-forward"
                   size={16}
-                  color={hearthTokens.colors.textSecondary}
+                  color={keepwellTokens.colors.textSecondary}
                 />
               </Pressable>
             ))}

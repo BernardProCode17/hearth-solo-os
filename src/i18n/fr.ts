@@ -34,7 +34,7 @@ export const fr: TranslationDictionary = {
   // ---------- app shell ----------
   "shell.checkErrorTitle": "Impossible de vérifier votre configuration",
   "shell.checkErrorDescription":
-    "Nous n'avons pas pu joindre votre compte Hearth. Vérifiez votre connexion et réessayez.",
+    "Nous n'avons pas pu joindre votre compte Keepwell OS. Vérifiez votre connexion et réessayez.",
 
   // ---------- Settings ----------
   "settings.title": "Réglages",
@@ -201,6 +201,6 @@ export const fr: TranslationDictionary = {
     "Choisissez votre langue — vous pourrez la changer dans Réglages → Réglages de l'application.",
   "onboarding.signInToSaveTitle": "Connectez-vous pour enregistrer votre configuration",
   "onboarding.signInToSaveDesc":
-    "La configuration initiale est enregistrée dans votre compte Hearth. Connectez-vous ou créez un compte pour lancer l'assistant.",
+    "La configuration initiale est enregistrée dans votre compte Keepwell OS. Connectez-vous ou créez un compte pour lancer l'assistant.",
   "onboarding.signIn": "Se connecter",
 };

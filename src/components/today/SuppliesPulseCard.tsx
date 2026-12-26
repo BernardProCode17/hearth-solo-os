@@ -3,7 +3,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { StatusDot } from "@/components/ui";
 import { useI18n } from "@/context/LanguageContext";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type SuppliesPulseCardProps = {
   lowCount: number;
@@ -46,7 +46,7 @@ export function SuppliesPulseCard({ lowCount, lowItemLabels, onPress }: Supplies
             : t("today.suppliesHint")}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textSecondary} />
+      <Ionicons name="chevron-forward" size={16} color={keepwellTokens.colors.textSecondary} />
     </Pressable>
   );
 }

@@ -17,7 +17,7 @@ import {
   type HomePreferencesPatch,
 } from "@/lib/settingsRules";
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { HomeProfileRow } from "@/types/contracts";
 
 export type SettingsPreferencesCardProps = {
@@ -98,7 +98,7 @@ export function SettingsPreferencesCard({
   };
 
   const digestHelper = !digest.supported
-    ? "Available in the Hearth mobile app."
+    ? "Available in the Keepwell OS mobile app."
     : digest.infoNote && digest.enabled
       ? "Daily digest is on - preference saved."
       : !digest.enabled
@@ -113,7 +113,7 @@ export function SettingsPreferencesCard({
       icon="options-outline"
       defaultExpanded
       right={
-        savingKey ? <ActivityIndicator size="small" color={hearthTokens.colors.primary} /> : undefined
+        savingKey ? <ActivityIndicator size="small" color={keepwellTokens.colors.primary} /> : undefined
       }
     >
       <Text className="mt-3 font-inter-semibold text-sm text-text-primary">Quiet hours</Text>
@@ -162,7 +162,7 @@ export function SettingsPreferencesCard({
         )}
       >
         {savingQuiet ? (
-          <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+          <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
         ) : (
           <Text className="font-inter-semibold text-sm text-primary">Save quiet hours</Text>
         )}

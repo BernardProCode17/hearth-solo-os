@@ -31,7 +31,7 @@ import {
 } from "@/lib/contactImportRules";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { ContactRow } from "@/types/contracts";
 
 /**
@@ -171,18 +171,18 @@ export default function ContactsScreen() {
             onRefresh={() => {
               void refresh();
             }}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
         <View className="flex-row items-center rounded-xl border border-border bg-surface px-3">
-          <Ionicons name="search-outline" size={18} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="search-outline" size={18} color={keepwellTokens.colors.textSecondary} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search contacts"
-            placeholderTextColor={hearthTokens.colors.textSecondary}
+            placeholderTextColor={keepwellTokens.colors.textSecondary}
             accessibilityLabel="Search contacts"
             autoCapitalize="none"
             autoCorrect={false}
@@ -200,7 +200,7 @@ export default function ContactsScreen() {
               <Ionicons
                 name="close-circle"
                 size={18}
-                color={hearthTokens.colors.textSecondary}
+                color={keepwellTokens.colors.textSecondary}
               />
             </Pressable>
           ) : null}
@@ -247,7 +247,7 @@ export default function ContactsScreen() {
             hitSlop={6}
             className="flex-row items-center rounded-full border border-border bg-surface px-3 py-1.5 active:opacity-80"
           >
-            <Ionicons name="download-outline" size={14} color={hearthTokens.colors.primary} />
+            <Ionicons name="download-outline" size={14} color={keepwellTokens.colors.primary} />
             <Text className="ml-1.5 font-inter-semibold text-xs text-primary">Import</Text>
           </Pressable>
         </View>
@@ -269,7 +269,7 @@ export default function ContactsScreen() {
 
         {loading && contacts.length === 0 ? (
           <View className="items-center py-10">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : displayContacts.length > 0 ? (
           <GroupedCard className="mt-3">

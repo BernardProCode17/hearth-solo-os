@@ -25,7 +25,7 @@ import {
   type PurchaseListPayload,
 } from "@/lib/purchaseRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type {
   PurchaseItemRow as PurchaseItemRowData,
   PurchaseListRow,
@@ -276,7 +276,7 @@ export function PurchaseListSection({
 
           {loading && lists.length === 0 ? (
             <View className="items-center py-8">
-              <ActivityIndicator color={hearthTokens.colors.primary} />
+              <ActivityIndicator color={keepwellTokens.colors.primary} />
             </View>
           ) : lists.length === 0 ? (
             <EmptyState
@@ -332,7 +332,7 @@ export function PurchaseListSection({
             hitSlop={6}
             className="flex-row items-center self-start py-1 active:opacity-70"
           >
-            <Ionicons name="chevron-back" size={16} color={hearthTokens.colors.primary} />
+            <Ionicons name="chevron-back" size={16} color={keepwellTokens.colors.primary} />
             <Text className="ml-0.5 font-inter-semibold text-sm text-primary">All lists</Text>
           </Pressable>
 
@@ -362,7 +362,7 @@ export function PurchaseListSection({
               <Ionicons
                 name="pencil-outline"
                 size={15}
-                color={hearthTokens.colors.textSecondary}
+                color={keepwellTokens.colors.textSecondary}
               />
             </Pressable>
           </View>

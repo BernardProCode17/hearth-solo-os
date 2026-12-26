@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { getShortImageErrorReason, getStorageErrorInfo } from "@/lib/privateImage";
 import { getProfileInitials, isExternalAvatarUrl } from "@/lib/profileRules";
 import { getCachedAvatarSignedUrl, invalidateSignedUrl } from "@/lib/signedUrlCache";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type ProfileAvatarProps = {
   /** Storage object path from `profiles.avatar_url` (or a legacy http URL). */
@@ -165,7 +165,7 @@ export function ProfileAvatar({
             <Ionicons
               name="refresh"
               size={Math.max(10, Math.round(retrySize * 0.55))}
-              color={hearthTokens.colors.primary}
+              color={keepwellTokens.colors.primary}
             />
           </Pressable>
         ) : null}

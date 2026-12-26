@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { GroupedCard, ListRow, StatusDot, type StatusDotTone } from "@/components/ui";
 import { useI18n } from "@/context/LanguageContext";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -44,7 +44,7 @@ export function UpNextCard({ items }: UpNextCardProps) {
           accessibilityLabel={`${item.title} — ${item.subtitle}`}
           leading={
             <View className="h-8 w-8 items-center justify-center rounded-full bg-surface-secondary">
-              <Ionicons name={item.icon} size={15} color={hearthTokens.colors.textSecondary} />
+              <Ionicons name={item.icon} size={15} color={keepwellTokens.colors.textSecondary} />
             </View>
           }
           right={<StatusDot tone={item.tone} size={7} />}

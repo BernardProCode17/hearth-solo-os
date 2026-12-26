@@ -9,7 +9,7 @@ import {
   getNoteUpdatedLabel,
   getNotebookColorHex,
 } from "@/lib/noteRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { IsoDate, NoteRow } from "@/types/contracts";
 
 export type NoteCardNotebookBadge = {
@@ -63,7 +63,7 @@ export function NoteCard({
           <View className="flex-row items-center">
             {note.pinned ? (
               <View className="mr-1.5">
-                <Ionicons name="pin" size={12} color={hearthTokens.colors.primary} />
+                <Ionicons name="pin" size={12} color={keepwellTokens.colors.primary} />
               </View>
             ) : null}
             <Text className="flex-1 font-inter-medium text-sm text-text-primary" numberOfLines={1}>
@@ -110,13 +110,13 @@ export function NoteCard({
           className="ml-2 h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary"
         >
           {pending ? (
-            <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+            <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
           ) : (
             <Ionicons
               name={note.pinned ? "pin" : "pin-outline"}
               size={15}
               color={
-                note.pinned ? hearthTokens.colors.primary : hearthTokens.colors.textSecondary
+                note.pinned ? keepwellTokens.colors.primary : keepwellTokens.colors.textSecondary
               }
             />
           )}

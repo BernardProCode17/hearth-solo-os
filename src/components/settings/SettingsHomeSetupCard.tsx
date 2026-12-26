@@ -9,7 +9,7 @@ import {
   LAUNDRY_SETUP_OPTIONS,
   type HomePreferencesPatch,
 } from "@/lib/settingsRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { HomeProfileRow } from "@/types/contracts";
 
 export type SettingsHomeSetupCardProps = {
@@ -54,7 +54,7 @@ export function SettingsHomeSetupCard({
       icon="home-outline"
       defaultExpanded
       right={
-        savingKey ? <ActivityIndicator size="small" color={hearthTokens.colors.primary} /> : undefined
+        savingKey ? <ActivityIndicator size="small" color={keepwellTokens.colors.primary} /> : undefined
       }
     >
       {homeProfile ? (

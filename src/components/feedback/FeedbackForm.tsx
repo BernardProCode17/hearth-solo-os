@@ -10,7 +10,7 @@ import { cn } from "@/lib/cn";
 import { getFeedbackErrorMessage, submitFeedback } from "@/lib/feedback";
 import {
   FEEDBACK_CATEGORIES,
-  HEARTH_APP_VERSION,
+  KEEPWELL_APP_VERSION,
   validateFeedbackDraft,
   type FeedbackCategory,
 } from "@/lib/feedbackRules";
@@ -69,7 +69,7 @@ export function FeedbackForm({ standalone = false }: FeedbackFormProps) {
       await submitFeedback(user.id, {
         category: result.payload.category,
         message: result.payload.message,
-        appVersion: HEARTH_APP_VERSION,
+        appVersion: KEEPWELL_APP_VERSION,
       });
       setMessage("");
       setNotice("Thanks - your feedback was sent.");
@@ -131,7 +131,7 @@ export function FeedbackForm({ standalone = false }: FeedbackFormProps) {
       ) : null}
       {error ? <InlineError message={error} className="mt-2" onDismiss={() => setError(null)} /> : null}
       <Text className="mt-2 text-center font-inter-regular text-xs text-text-secondary">
-        Stored privately in your Hearth account.
+        Stored privately in your Keepwell OS account.
       </Text>
     </>
   );

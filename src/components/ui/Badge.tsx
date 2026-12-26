@@ -26,7 +26,7 @@ const toneTextClassName: Record<BadgeTone, string> = {
   error: "text-error",
 };
 
-/** Small status pill (e.g. "Paid", "Soon") used across Hearth screens. */
+/** Small status pill (e.g. "Paid", "Soon") used across Keepwell OS screens. */
 export function Badge({ label, tone = "neutral", className }: BadgeProps) {
   return (
     <View

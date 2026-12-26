@@ -2,7 +2,7 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 import { Ionicons } from "@expo/vector-icons";
 
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type QuickFormProps = {
   /** Called after a successful Supabase insert (sheet dismisses immediately). */
@@ -47,7 +47,7 @@ export function QuickTextField({
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={hearthTokens.colors.textSecondary}
+        placeholderTextColor={keepwellTokens.colors.textSecondary}
         keyboardType={keyboardType}
         multiline={multiline}
         autoCapitalize={autoCapitalize}
@@ -154,7 +154,7 @@ export function QuickToggleRow({
           value ? "border-primary bg-primary" : "border-border-strong bg-surface",
         )}
       >
-        {value ? <Ionicons name="checkmark" size={13} color={hearthTokens.colors.surface} /> : null}
+        {value ? <Ionicons name="checkmark" size={13} color={keepwellTokens.colors.surface} /> : null}
       </View>
       <View className="flex-1">
         <Text className="font-inter-semibold text-sm text-text-primary">{label}</Text>
@@ -185,7 +185,7 @@ export function QuickSaveButton({ label, saving, onPress }: QuickSaveButtonProps
       )}
     >
       {saving ? (
-        <ActivityIndicator color={hearthTokens.colors.surface} />
+        <ActivityIndicator color={keepwellTokens.colors.surface} />
       ) : (
         <Text className="font-inter-semibold text-base text-white">{label}</Text>
       )}

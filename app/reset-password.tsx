@@ -12,7 +12,7 @@ import * as Linking from "expo-linking";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HearthMark } from "@/components/brand/HearthMark";
+import { KeepwellMark } from "@/components/brand/KeepwellMark";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
@@ -22,11 +22,11 @@ import {
   parseRecoveryUrl,
   validateNewPassword,
 } from "@/lib/passwordRecoveryRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 /**
  * Account recovery — "Set new password" (v1.5 UI 3, Linen + Sage).
- * Reached from the reset email deep link (`hearth://reset-password#access_token=…`
+ * Reached from the reset email deep link (`keepwell://reset-password#access_token=…`
  * or `?code=…`) or after the `PASSWORD_RECOVERY` auth event. Consumes the link
  * once, validates the new password (length + match), calls
  * `supabase.auth.updateUser({ password })` via AuthContext, and shows a calm
@@ -126,19 +126,19 @@ export default function ResetPasswordScreen() {
       >
         <View className="items-center">
           <View className="h-20 w-20 items-center justify-center rounded-3xl border border-border bg-surface">
-            <HearthMark size={40} tone="sage" />
+            <KeepwellMark size={40} tone="sage" />
           </View>
           <Text className="mt-4 font-inter-bold text-2xl text-text-primary">
             Set new password
           </Text>
           <Text className="mt-1 text-center font-inter-regular text-sm text-text-secondary">
-            Choose a new password for your Hearth account.
+            Choose a new password for your Keepwell OS account.
           </Text>
         </View>
 
         {errorMessage ? (
           <View className="mt-6 flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5">
-            <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
+            <Ionicons name="alert-circle-outline" size={18} color={keepwellTokens.colors.error} />
             <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">
               {errorMessage}
             </Text>
@@ -151,7 +151,7 @@ export default function ResetPasswordScreen() {
               <Ionicons
                 name="checkmark-circle-outline"
                 size={22}
-                color={hearthTokens.colors.success}
+                color={keepwellTokens.colors.success}
               />
               <Text className="ml-2 flex-1 font-inter-semibold text-base text-text-primary">
                 Password updated
@@ -195,7 +195,7 @@ export default function ResetPasswordScreen() {
                 value={password}
                 onChangeText={setPassword}
                 placeholder={`At least ${MIN_NEW_PASSWORD_LENGTH} characters`}
-                placeholderTextColor={hearthTokens.colors.textSecondary}
+                placeholderTextColor={keepwellTokens.colors.textSecondary}
                 accessibilityLabel="New password"
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
@@ -213,7 +213,7 @@ export default function ResetPasswordScreen() {
                 <Ionicons
                   name={showPassword ? "eye-off-outline" : "eye-outline"}
                   size={18}
-                  color={hearthTokens.colors.textSecondary}
+                  color={keepwellTokens.colors.textSecondary}
                 />
               </Pressable>
             </View>
@@ -225,7 +225,7 @@ export default function ResetPasswordScreen() {
               value={confirm}
               onChangeText={setConfirm}
               placeholder="Type it again"
-              placeholderTextColor={hearthTokens.colors.textSecondary}
+              placeholderTextColor={keepwellTokens.colors.textSecondary}
               accessibilityLabel="Confirm new password"
               secureTextEntry={!showPassword}
               autoCapitalize="none"
@@ -246,7 +246,7 @@ export default function ResetPasswordScreen() {
               )}
             >
               {submitting ? (
-                <ActivityIndicator color={hearthTokens.colors.surface} />
+                <ActivityIndicator color={keepwellTokens.colors.surface} />
               ) : (
                 <Text className="font-inter-semibold text-base text-white">Update password</Text>
               )}

@@ -89,9 +89,9 @@ export function buildDataExportHtml(payload: DataExportPayload): string {
       : `<p class="note">No data exported yet.</p>`;
 
   return [
-    "<!doctype html><html><head><meta charset=\"utf-8\" /><title>Hearth data export</title>",
+    "<!doctype html><html><head><meta charset=\"utf-8\" /><title>Keepwell OS data export</title>",
     `<style>${REPORT_STYLES}</style></head><body>`,
-    "<h1>Hearth - Solo OS data export</h1>",
+    "<h1>Keepwell OS - Solo OS data export</h1>",
     `<p class="meta">Exported ${escapeHtml(formatReportTimestamp(payload.exported_at))} &middot; Account: ${accountEmail} &middot; Schema v${EXPORT_SCHEMA_VERSION}</p>`,
     `<p class="meta">${populatedKeys.length} of ${EXPORT_TABLE_KEYS.length} tables have data.</p>`,
     summaryTable,

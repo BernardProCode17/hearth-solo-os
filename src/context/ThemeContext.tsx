@@ -15,6 +15,7 @@ import {
   DEFAULT_THEME_ID,
   THEMES,
   THEME_STORAGE_KEY,
+  LEGACY_THEME_STORAGE_KEY,
   getTheme,
   getThemeVars,
   normalizeThemeId,
@@ -26,7 +27,7 @@ import {
 /**
  * Light-mode theme provider (v1.10.0, App settings).
  *
- * The device preference lives in AsyncStorage (`hearth:theme:v1`) so it loads
+ * The device preference lives in AsyncStorage (`keepwell:theme:v1`, with a one-time fallback read of the legacy `hearth:theme:v1`) so it loads
  * before sign-in and applies instantly. NativeWind consumes the palette through
  * CSS variables: the root layout applies `vars(getThemeVars(themeId))` to its
  * wrapper View, and on web the same variables are mirrored onto
@@ -76,10 +77,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     void AsyncStorage.getItem(THEME_STORAGE_KEY)
-      .then((raw) => {
+      .then(async (raw) => {
         if (!active) return;
-        if (raw) {
-          setThemeId(normalizeThemeId(raw));
+        let value = raw;
+        if (!value) {
+          // v1.12.0 rename: read the legacy Hearth key once and migrate it.
+          const legacy = await AsyncStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+          if (legacy) {
+            value = legacy;
+            void AsyncStorage.setItem(THEME_STORAGE_KEY, legacy).catch(() => undefined);
+            void AsyncStorage.removeItem(LEGACY_THEME_STORAGE_KEY).catch(() => undefined);
+          }
+        }
+        if (!active) return;
+        if (value) {
+          setThemeId(normalizeThemeId(value));
           setHasDevicePreference(true);
         }
       })

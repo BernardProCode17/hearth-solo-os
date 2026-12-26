@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 
 import { ConfirmEmailBanner } from "@/components/auth/ConfirmEmailBanner";
+import { AccessTagBadges } from "@/components/profile/AccessTagBadges";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { SettingsAppSettingsCard } from "@/components/settings/SettingsAppSettingsCard";
 import {
@@ -111,6 +112,11 @@ export default function SettingsScreen() {
             <Text className="font-inter-regular text-sm text-text-secondary" numberOfLines={1}>
               {displayEmail}
             </Text>
+            <AccessTagBadges
+              accessTags={profile?.access_tags}
+              isAdmin={profile?.is_admin}
+              className="mt-1"
+            />
           </View>
           <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
         </Card>

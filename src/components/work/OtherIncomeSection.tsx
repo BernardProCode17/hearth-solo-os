@@ -10,7 +10,7 @@ import {
   selectRecentIncomeEntries,
 } from "@/lib/incomeRules";
 import { formatShortDate } from "@/lib/taskRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { IncomeEntryRow, IsoDate } from "@/types/contracts";
 
 /** Recent income rows listed under the summary. */
@@ -51,7 +51,7 @@ export function OtherIncomeSection({
           accessibilityLabel="Add other income"
           className="flex-row items-center rounded-full bg-primary px-3.5 py-1.5 active:opacity-80"
         >
-          <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
+          <Ionicons name="add" size={16} color={keepwellTokens.colors.surface} />
           <Text className="ml-1 font-inter-semibold text-sm text-white">Add income</Text>
         </Pressable>
       </View>
@@ -132,7 +132,7 @@ export function OtherIncomeSection({
               <Ionicons
                 name="chevron-forward"
                 size={16}
-                color={hearthTokens.colors.textSecondary}
+                color={keepwellTokens.colors.textSecondary}
                 style={{ marginLeft: 6 }}
               />
             </Pressable>

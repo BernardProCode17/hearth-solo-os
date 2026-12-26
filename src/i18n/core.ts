@@ -16,7 +16,9 @@ import { de } from "./de";
 export type LanguageCode = "en" | "fr" | "de";
 
 export const DEFAULT_LANGUAGE: LanguageCode = "en";
-export const LANGUAGE_STORAGE_KEY = "hearth:language:v1";
+export const LANGUAGE_STORAGE_KEY = "keepwell:language:v1";
+/** Pre-rename (Hearth) key - read once as a fallback, then migrated to the key above. */
+export const LEGACY_LANGUAGE_STORAGE_KEY = "hearth:language:v1";
 
 export interface LanguageOption {
   code: LanguageCode;

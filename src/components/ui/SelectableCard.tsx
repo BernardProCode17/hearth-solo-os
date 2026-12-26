@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -47,7 +47,7 @@ export function SelectableCard({
           <Ionicons
             name={icon}
             size={20}
-            color={selected ? hearthTokens.colors.surface : hearthTokens.colors.textSecondary}
+            color={selected ? keepwellTokens.colors.surface : keepwellTokens.colors.textSecondary}
           />
         </View>
       ) : null}
@@ -66,7 +66,7 @@ export function SelectableCard({
         )}
       >
         {selected ? (
-          <Ionicons name="checkmark" size={13} color={hearthTokens.colors.surface} />
+          <Ionicons name="checkmark" size={13} color={keepwellTokens.colors.surface} />
         ) : null}
       </View>
     </Pressable>

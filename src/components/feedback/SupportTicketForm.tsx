@@ -16,7 +16,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useThemeColors } from "@/context/ThemeContext";
 import { cn } from "@/lib/cn";
-import { HEARTH_APP_VERSION } from "@/lib/feedbackRules";
+import { KEEPWELL_APP_VERSION } from "@/lib/feedbackRules";
 import { pickPhotosFromLibrary, type PickedPhoto } from "@/lib/photoPicker";
 import { sendSupportEmail, type SupportEmailAttachment } from "@/lib/supportEmail";
 import {
@@ -47,7 +47,7 @@ export type SupportTicketFormProps = {
 /**
  * Feedback -> Email support ticket form (v1.10.0, Batch 4): subject, category,
  * message, and an optional screenshot. Signed-in users get a logged ticket
- * (`public.support_tickets`) with a reference like HEA-261224-7F3A; the
+ * (`public.support_tickets`) with a reference like KW-261224-7F3A; the
  * compose sheet then opens addressed to support with the ticket details and
  * the screenshot attached (web falls back to a mailto: draft, no attachments).
  */
@@ -122,7 +122,7 @@ export function SupportTicketForm({ onTicketSaved }: SupportTicketFormProps) {
         try {
           ticket = await submitSupportTicket(user.id, payload, {
             reference,
-            appVersion: HEARTH_APP_VERSION,
+            appVersion: KEEPWELL_APP_VERSION,
             platform,
             contactEmail: user.email ?? null,
             screenshotPath,
@@ -139,7 +139,7 @@ export function SupportTicketForm({ onTicketSaved }: SupportTicketFormProps) {
           reference: finalReference,
           subject: payload.subject,
           category: payload.category,
-          appVersion: HEARTH_APP_VERSION,
+          appVersion: KEEPWELL_APP_VERSION,
         }),
         body: buildSupportTicketEmailBody({
           reference: finalReference,
@@ -147,7 +147,7 @@ export function SupportTicketForm({ onTicketSaved }: SupportTicketFormProps) {
           category: payload.category,
           message: payload.message,
           contactEmail: user?.email ?? null,
-          appVersion: HEARTH_APP_VERSION,
+          appVersion: KEEPWELL_APP_VERSION,
           platform,
           screenshotName: screenshot?.name ?? null,
           senderName: profile?.full_name ?? null,
@@ -315,7 +315,7 @@ export function SupportTicketForm({ onTicketSaved }: SupportTicketFormProps) {
         <InlineError message={error} className="mt-2" onDismiss={() => setError(null)} />
       ) : null}
       <Text className="mt-2 text-center font-inter-regular text-xs text-text-secondary">
-        App version {HEARTH_APP_VERSION} and your platform are included so support can help faster.
+        App version {KEEPWELL_APP_VERSION} and your platform are included so support can help faster.
         Support replies right here in the app — open the ticket under Your tickets to read the thread
         and reply. Tickets and replies stay private to your account.
       </Text>

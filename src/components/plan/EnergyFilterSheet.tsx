@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { EnergyFilterBar } from "@/components/tasks/EnergyFilterBar";
 import type { EnergyFilter } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type EnergyFilterSheetProps = {
   visible: boolean;
@@ -54,7 +54,7 @@ export function EnergyFilterSheet({ visible, value, onChange, onClose }: EnergyF
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 

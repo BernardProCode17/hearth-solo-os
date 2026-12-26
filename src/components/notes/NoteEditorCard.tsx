@@ -19,7 +19,7 @@ import { pickPhotosFromLibrary, type PickedPhoto } from "@/lib/photoPicker";
 import { invalidateSignedUrl } from "@/lib/signedUrlCache";
 import { removeVaultFile, removeVaultFiles, uploadVaultFile } from "@/lib/vaultStorage";
 import { MAX_NOTE_PHOTOS } from "@/lib/vaultRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { NoteRow } from "@/types/contracts";
 
 export type NoteEditorCardProps = {
@@ -210,7 +210,7 @@ export function NoteEditorCard({ note, onDone, onCancel }: NoteEditorCardProps) 
           (busy || totalPhotos >= MAX_NOTE_PHOTOS) && "opacity-50",
         )}
       >
-        <Ionicons name="image-outline" size={15} color={hearthTokens.colors.primary} />
+        <Ionicons name="image-outline" size={15} color={keepwellTokens.colors.primary} />
         <Text className="ml-1 font-inter-semibold text-sm text-primary">Add photo</Text>
       </Pressable>
 
@@ -265,7 +265,7 @@ export function NoteEditorCard({ note, onDone, onCancel }: NoteEditorCardProps) 
               )}
             >
               {deleting ? (
-                <ActivityIndicator size="small" color={hearthTokens.colors.error} />
+                <ActivityIndicator size="small" color={keepwellTokens.colors.error} />
               ) : (
                 <Text className="font-inter-semibold text-sm text-error">Delete note</Text>
               )}

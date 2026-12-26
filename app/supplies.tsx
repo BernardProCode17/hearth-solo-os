@@ -24,7 +24,7 @@ import {
   type SupplyItemPayload,
 } from "@/lib/supplyRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { ConsumableRow } from "@/types/contracts";
 
 type SuppliesSection = "inventory" | "purchase_list";
@@ -162,8 +162,8 @@ export default function SuppliesScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
@@ -192,7 +192,7 @@ export default function SuppliesScreen() {
 
             {loading && consumables.length === 0 ? (
               <View className="items-center py-10">
-                <ActivityIndicator color={hearthTokens.colors.primary} />
+                <ActivityIndicator color={keepwellTokens.colors.primary} />
               </View>
             ) : sortedConsumables.length > 0 ? (
               <GroupedCard className="mt-3">

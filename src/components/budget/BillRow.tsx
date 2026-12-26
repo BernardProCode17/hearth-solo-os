@@ -5,7 +5,7 @@ import { StatusDot } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { getDueDateLabel } from "@/lib/taskRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { BillRecurrence, BudgetBillRow, IsoDate } from "@/types/contracts";
 
 export type BillRowProps = {
@@ -58,7 +58,7 @@ export function BillRow({
         <Ionicons
           name="receipt-outline"
           size={15}
-          color={bill.is_paid ? hearthTokens.colors.success : hearthTokens.colors.warning}
+          color={bill.is_paid ? keepwellTokens.colors.success : keepwellTokens.colors.warning}
         />
       </View>
 
@@ -101,9 +101,9 @@ export function BillRow({
           )}
         >
           {pending ? (
-            <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+            <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
           ) : (
-            <Ionicons name="checkmark" size={16} color={hearthTokens.colors.primary} />
+            <Ionicons name="checkmark" size={16} color={keepwellTokens.colors.primary} />
           )}
         </Pressable>
       )}

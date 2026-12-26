@@ -20,7 +20,7 @@ import {
   type SupplyItemDraftInput,
   type SupplyItemPayload,
 } from "@/lib/supplyRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { ConsumableRow } from "@/types/contracts";
 
 export type SupplyItemFormProps = {
@@ -64,10 +64,10 @@ export function SupplyItemForm({ item, onClose, onSubmit, onDelete }: SupplyItem
   const fillPreviewFraction = getFillLevelFraction(fillPreviewInput);
   const fillPreviewColor =
     fillPreviewStatus === "empty"
-      ? hearthTokens.colors.error
+      ? keepwellTokens.colors.error
       : fillPreviewStatus === "low"
-        ? hearthTokens.colors.warning
-        : hearthTokens.colors.primary;
+        ? keepwellTokens.colors.warning
+        : keepwellTokens.colors.primary;
 
   const handleSubmit = async () => {
     if (busy) return;

@@ -32,7 +32,7 @@ export default function Index() {
           title="Couldn't check your home setup"
           description={
             errorMessage ??
-            "We couldn't reach your Hearth account. Check your connection and try again."
+            "We couldn't reach your Keepwell OS account. Check your connection and try again."
           }
           actionLabel="Try again"
           onAction={refresh}

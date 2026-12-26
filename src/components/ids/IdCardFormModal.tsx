@@ -32,7 +32,7 @@ import type { IdCardSavePayload } from "@/lib/idCards";
 import { VAULT_ALLOWED_MIME_TYPES, validateVaultFile } from "@/lib/vaultRules";
 import { removeVaultFile, uploadVaultFile, type VaultFileInput } from "@/lib/vaultStorage";
 import { getRegionalIdCardTypeOptions } from "@/lib/regionalTypes";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { IdCardRow } from "@/types/contracts";
 
 export type IdCardFormModalProps = {
@@ -276,7 +276,7 @@ export function IdCardFormModal({
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -382,7 +382,7 @@ export function IdCardFormModal({
                 />
               ) : (
                 <View className="h-16 w-24 items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-secondary">
-                  <Ionicons name="images-outline" size={20} color={hearthTokens.colors.textSecondary} />
+                  <Ionicons name="images-outline" size={20} color={keepwellTokens.colors.textSecondary} />
                 </View>
               )}
               <View className="ml-3 flex-1">
@@ -396,7 +396,7 @@ export function IdCardFormModal({
                     busy && "opacity-60",
                   )}
                 >
-                  <Ionicons name="image-outline" size={15} color={hearthTokens.colors.primary} />
+                  <Ionicons name="image-outline" size={15} color={keepwellTokens.colors.primary} />
                   <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
                     {pickedFront || (card?.front_photo_path && !removeFront)
                       ? "Change image"
@@ -449,7 +449,7 @@ export function IdCardFormModal({
                 />
               ) : (
                 <View className="h-16 w-24 items-center justify-center rounded-xl border border-dashed border-border-strong bg-surface-secondary">
-                  <Ionicons name="images-outline" size={20} color={hearthTokens.colors.textSecondary} />
+                  <Ionicons name="images-outline" size={20} color={keepwellTokens.colors.textSecondary} />
                 </View>
               )}
               <View className="ml-3 flex-1">
@@ -463,7 +463,7 @@ export function IdCardFormModal({
                     busy && "opacity-60",
                   )}
                 >
-                  <Ionicons name="image-outline" size={15} color={hearthTokens.colors.primary} />
+                  <Ionicons name="image-outline" size={15} color={keepwellTokens.colors.primary} />
                   <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
                     {pickedBack || (card?.back_photo_path && !removeBack)
                       ? "Change image"

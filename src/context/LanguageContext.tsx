@@ -13,6 +13,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   DEFAULT_LANGUAGE,
   LANGUAGE_STORAGE_KEY,
+  LEGACY_LANGUAGE_STORAGE_KEY,
   detectDeviceLanguage,
   normalizeLanguageCode,
   translate,
@@ -24,7 +25,7 @@ import {
  * Language provider (v1.11.0) — mirrors `ThemeContext`.
  *
  * Boot order:
- * 1. A saved device preference (AsyncStorage `hearth:language:v1`) wins — it is
+ * 1. A saved device preference (AsyncStorage `keepwell:language:v1`, with a one-time fallback read of the legacy `hearth:language:v1`) wins — it is
  *    the user's explicit choice from onboarding or Settings and overrides the
  *    system language on every future launch.
  * 2. Otherwise the detected device/system language is used for this launch
@@ -62,10 +63,21 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     void AsyncStorage.getItem(LANGUAGE_STORAGE_KEY)
-      .then((raw) => {
+      .then(async (raw) => {
         if (!active) return;
-        if (raw) {
-          setLanguageState(normalizeLanguageCode(raw));
+        let value = raw;
+        if (!value) {
+          // v1.12.0 rename: read the legacy Hearth key once and migrate it.
+          const legacy = await AsyncStorage.getItem(LEGACY_LANGUAGE_STORAGE_KEY);
+          if (legacy) {
+            value = legacy;
+            void AsyncStorage.setItem(LANGUAGE_STORAGE_KEY, legacy).catch(() => undefined);
+            void AsyncStorage.removeItem(LEGACY_LANGUAGE_STORAGE_KEY).catch(() => undefined);
+          }
+        }
+        if (!active) return;
+        if (value) {
+          setLanguageState(normalizeLanguageCode(value));
           setHasDevicePreference(true);
         }
       })

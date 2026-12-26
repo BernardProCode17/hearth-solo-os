@@ -18,7 +18,7 @@ import { cn } from "@/lib/cn";
 import { parseTimeInput } from "@/lib/quickCreateRules";
 import { formatShortDate } from "@/lib/taskRules";
 import { getScheduleTimeHint } from "@/lib/workRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { IsoTime, JobScheduleEntry } from "@/types/contracts";
 
 export type SchedulePickerModalProps = {
@@ -158,7 +158,7 @@ export function SchedulePickerModal({
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -179,7 +179,7 @@ export function SchedulePickerModal({
                 hitSlop={8}
                 className="h-8 w-8 items-center justify-center rounded-full active:opacity-70"
               >
-                <Ionicons name="chevron-back" size={18} color={hearthTokens.colors.textPrimary} />
+                <Ionicons name="chevron-back" size={18} color={keepwellTokens.colors.textPrimary} />
               </Pressable>
               <Text className="font-inter-semibold text-sm text-text-primary">
                 {getPickerMonthLabel(monthKey)}
@@ -191,7 +191,7 @@ export function SchedulePickerModal({
                 hitSlop={8}
                 className="h-8 w-8 items-center justify-center rounded-full active:opacity-70"
               >
-                <Ionicons name="chevron-forward" size={18} color={hearthTokens.colors.textPrimary} />
+                <Ionicons name="chevron-forward" size={18} color={keepwellTokens.colors.textPrimary} />
               </Pressable>
             </View>
 

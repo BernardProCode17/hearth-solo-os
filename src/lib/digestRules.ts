@@ -245,8 +245,8 @@ export function buildDailyDigestPlan(input: {
 
   return {
     shouldNotify: true,
-    title: "Today in Hearth",
-    body: `${parts.join(" · ")}. Open Hearth when you have a moment.`,
+    title: "Today in Keepwell OS",
+    body: `${parts.join(" · ")}. Open Keepwell OS when you have a moment.`,
     dedupeKey: toLocalDateKey(nextDigestAt),
     nextDigestAt,
     overdueTaskCount,

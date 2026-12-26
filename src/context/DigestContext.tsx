@@ -159,7 +159,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
           if (active) {
             setRuntimeInfoNote(null);
             setError(
-              "Notifications are off for Hearth. Enable them in device settings to get the digest.",
+              "Notifications are off for Keepwell OS. Enable them in device settings to get the digest.",
             );
           }
           return;
@@ -288,7 +288,7 @@ export function DigestProvider({ children }: { children: ReactNode }) {
         const granted = await requestDigestPermission();
         if (!granted) {
           setError(
-            "Notifications are off for Hearth. Enable them in device settings to get the digest.",
+            "Notifications are off for Keepwell OS. Enable them in device settings to get the digest.",
           );
           return;
         }

@@ -10,7 +10,7 @@ import {
   getContactInitials,
   getContactRelationshipLabel,
 } from "@/lib/contactRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { ContactRow } from "@/types/contracts";
 
 export type ContactCardProps = {
@@ -81,15 +81,15 @@ export function ContactCard({
           className="h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary"
         >
           {pending ? (
-            <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+            <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
           ) : (
             <Ionicons
               name={contact.is_favorite ? "star" : "star-outline"}
               size={16}
               color={
                 contact.is_favorite
-                  ? hearthTokens.colors.warning
-                  : hearthTokens.colors.textSecondary
+                  ? keepwellTokens.colors.warning
+                  : keepwellTokens.colors.textSecondary
               }
             />
           )}
@@ -101,7 +101,7 @@ export function ContactCard({
           hitSlop={8}
           className="h-8 w-8 items-center justify-center rounded-full active:bg-surface-secondary"
         >
-          <Ionicons name="pencil-outline" size={15} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="pencil-outline" size={15} color={keepwellTokens.colors.textSecondary} />
         </Pressable>
       </View>
 
@@ -115,7 +115,7 @@ export function ContactCard({
               hitSlop={6}
               className="flex-row items-center active:opacity-70"
             >
-              <Ionicons name="call-outline" size={12} color={hearthTokens.colors.primary} />
+              <Ionicons name="call-outline" size={12} color={keepwellTokens.colors.primary} />
               <Text className="ml-1 font-inter-medium text-xs text-primary">{contact.phone}</Text>
             </Pressable>
           ) : null}
@@ -127,7 +127,7 @@ export function ContactCard({
               hitSlop={6}
               className="flex-row items-center active:opacity-70"
             >
-              <Ionicons name="mail-outline" size={12} color={hearthTokens.colors.primary} />
+              <Ionicons name="mail-outline" size={12} color={keepwellTokens.colors.primary} />
               <Text
                 className="ml-1 max-w-[170px] font-inter-medium text-xs text-primary"
                 numberOfLines={1}

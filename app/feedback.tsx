@@ -11,6 +11,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/context/LanguageContext";
 import { useSafety } from "@/context/SafetyContext";
 import { useThemeColors } from "@/context/ThemeContext";
+import { hasAdminAccess } from "@/lib/accessTagRules";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { goBackOr } from "@/lib/navigation";
 import { getSupportEmail } from "@/lib/supportRules";
@@ -33,7 +34,7 @@ export default function FeedbackScreen() {
   const { profile } = useSafety();
   const { t } = useI18n();
   const colors = useThemeColors();
-  const isAdmin = profile?.is_admin === true;
+  const isAdmin = hasAdminAccess(profile);
   const [mode, setMode] = useState<FeedbackMode>("feedback");
   const [ticketRefreshKey, setTicketRefreshKey] = useState(0);
 
@@ -65,7 +66,7 @@ export default function FeedbackScreen() {
         {mode === "feedback" ? (
           <>
             <Text className="mb-3 font-inter-regular text-sm text-text-secondary">
-              Tell us what to fix, add, or polish. Notes go straight to the Hearth team.
+              Tell us what to fix, add, or polish. Notes go straight to the Keepwell OS team.
             </Text>
             <FeedbackForm standalone />
           </>

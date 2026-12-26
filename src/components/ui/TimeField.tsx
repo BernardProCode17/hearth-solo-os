@@ -17,7 +17,7 @@ import {
   type TimeMinuteStep,
   type TimeValueParts,
 } from "@/lib/timeRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 
 export type TimeFieldProps = {
   label: string;
@@ -160,7 +160,7 @@ export function TimeField({
         >
           {display || placeholder}
         </Text>
-        <Ionicons name="time-outline" size={18} color={hearthTokens.colors.textSecondary} />
+        <Ionicons name="time-outline" size={18} color={keepwellTokens.colors.textSecondary} />
       </Pressable>
       {helperText ? (
         <Text className="mt-1 font-inter-regular text-xs text-text-secondary">{helperText}</Text>
@@ -208,8 +208,8 @@ export function TimeField({
               display="spinner"
               minuteInterval={minuteStep}
               themeVariant="light"
-              textColor={hearthTokens.colors.textPrimary}
-              accentColor={hearthTokens.colors.primary}
+              textColor={keepwellTokens.colors.textPrimary}
+              accentColor={keepwellTokens.colors.primary}
               onValueChange={(_event, date) => {
                 if (date) setPendingDate(date);
               }}

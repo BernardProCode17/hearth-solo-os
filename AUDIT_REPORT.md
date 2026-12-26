@@ -2,7 +2,7 @@
 
 - **Audit date:** 2026-12-18
 - **Baseline:** `0d9c731` (`[C10] fix Android notification channel null error and Expo Go guard`)
-- **Scope:** read-only production-readiness audit across secrets/Git hygiene, TypeScript/build/dependencies, Supabase schema/RLS/Storage, cross-screen logic, and error handling/performance. High findings were fixed in the follow-up `[AUDIT]` commit; Medium #1, #2, #5, #6 were fixed in `[AUDIT] fix medium items #1, #2, #5, #6`; Medium #3, #4, #7 and the strict Vault MIME allowlist were completed in the 2026-12-20 wrap-up commit `fix(v1.0): resolve 4 medium audit items and add vault mime allowlist`; the 5 Low items remain recorded for approval.
+- **Scope:** read-only production-readiness audit across secrets/Git hygiene, TypeScript/build/dependencies, Supabase schema/RLS/Storage, cross-screen logic, and error handling/performance. High findings were fixed in the follow-up `[AUDIT]` commit; Medium #1, #2, #5, #6 were fixed in `[AUDIT] fix medium items #1, #2, #5, #6`; Medium #3, #4, #7 and the strict Vault MIME allowlist were completed in the 2026-12-20 wrap-up commit `fix(v1.0): resolve 4 medium audit items and add vault mime allowlist`; the 5 Low items were resolved in v1.12.0 (see the v1.12.0 wrap-up at the end of this report).
 - **Limitations:** no live Supabase project/session, Android/iOS device, or emulator was available in this environment. Live RLS, Storage uploads, notification delivery, and native runtime behavior remain manual-QA items (see `STATE.md`).
 - **v1.4 re-audit (2026-12-20, baseline `501ba6f`):** full C0 → v1.4 audit appended at the bottom (“v1.4 Full Audit”) — verdict **Ready for beta; needs fixes before public store submission**; no Critical/High code-security findings; the 4 device-QA UX Low fixes shipped in `a243085` (`fix(v1.4): quick-create calendar pickers and device-QA visual polish`).
 
@@ -87,18 +87,18 @@
 
 ---
 
-## Low (Open — awaiting approval)
+## Low (All 5 resolved — v1.12.0)
 
-1. **Vault signed URL TTL is 60 seconds.**
-   - `src/lib/vaultStorage.ts:72` default `expiresIn = 60`; each Open resolves a fresh URL (`src/components/vault/DocumentCard.tsx` Open action → `DocumentsContext.getDocumentSignedUrl`) and errors are caught (`app/vault.tsx:60-68`), so expiry is handled cleanly; consider 300 seconds for slower devices/browser handoff.
-2. **Unused direct dependency `expo-linking`.**
-   - `package.json:25` lists `expo-linking`, but no `app/`/`src/` import uses it; `expo-router` already depends on it (`node_modules/expo-router/package.json:338`). Harmless; remove only if Expo Router compatibility is verified.
-3. **`ProfileAvatar` has no image `onError` fallback.**
-   - `src/components/profile/ProfileAvatar.tsx:79` renders `<Image>` for signed/external URLs; a broken image leaves an empty circle instead of initials. Consider `onError` to clear the resolved URI.
-4. **`dataExport.ts` uses `as never` for table queries.**
-   - `src/lib/dataExport.ts:28,39` bypasses typed table names; runtime queries are correctly user-scoped. Consider a typed per-table mapper later.
-5. **`documents.ts` header comment is stale.**
-   - `src/lib/documents.ts:4-7` says files live in Storage “until then Quick Create stores pending…” — Storage upload is implemented; consider updating the comment.
+1. **Vault signed URL TTL is 60 seconds. — RESOLVED (v1.12.0)**
+   - `src/lib/vaultStorage.ts` `getVaultSignedUrl` default TTL is now **300 seconds** (was 60), with a doc comment; callers that pass an explicit TTL (signed-URL cache, ID/condition previews) are unchanged and each Open still resolves a fresh URL.
+2. **Unused direct dependency `expo-linking`. — RESOLVED (no change needed)**
+   - Closed during the v1.6.1 auth work: `expo-linking` is now imported directly by `app/auth-callback.tsx`, `app/reset-password.tsx` and `src/context/AuthContext.tsx` (`Linking.createURL`, `getInitialURL`, `addEventListener`), and remains a peer dependency of `expo-router`. Dependency kept.
+3. **`ProfileAvatar` has no image `onError` fallback. — RESOLVED (v1.5.2)**
+   - `src/components/profile/ProfileAvatar.tsx` renders through `expo-image` with `onError={handleImageError}`: a broken signed/external URL invalidates the cached URL, falls back to the initials badge, shows the short reason, and offers a Retry control.
+4. **`dataExport.ts` uses `as never` for table queries. — RESOLVED (v1.12.0)**
+   - `src/lib/dataExport.ts` now uses a typed `TABLE_FETCHERS` map (`{ [K in ExportTableKey]: (userId) => Promise<TableContracts[K]["Row"][]> }`) with literal `.from("…")` calls per table (`unwrapRows` / `unwrapSingleRow` helpers) and a keyed `fetchAllUserData`; the `from(table as never)` and `as T` casts are gone. Queries stay user-scoped (`eq("user_id", userId)`), list tables are ordered by `created_at` ascending, and single-row tables (`profiles`, `home_profile`, `emergency_card`) still export as 0/1-row arrays.
+5. **`documents.ts` header comment is stale. — RESOLVED (no change needed)**
+   - `src/lib/documents.ts` header now describes the private `vault` Storage bucket, per-user folder RLS and signed-URL previews (the old “pending” wording is gone).
 
 ---
 
@@ -145,10 +145,10 @@
 | # | Checklist area | Result |
 |---|---|---|
 | 1 | Secrets & Git Hygiene | **PASS** |
-| 2 | TypeScript, Build & Dependencies | **PASS** (Low note: `expo-linking`) |
+| 2 | TypeScript, Build & Dependencies | **PASS** (Low #2 closed — `expo-linking` is used directly) |
 | 3 | Supabase Security & Storage | **PASS after H1 + Medium #6** (strict `vault` allowlist + 20 MB cap; run `006_vault_mime_allowlist.sql` manually in the Supabase SQL Editor) |
 | 4 | Logic, Edge Cases & Cross-Screen Connections | **PASS after H2 + Medium #7** |
-| 5 | Error Handling & Performance | **PASS after Medium #3/#4/#5** (5 Low items open for approval) |
+| 5 | Error Handling & Performance | **PASS after Medium #3/#4/#5** (all 5 Low items resolved — v1.12.0) |
 
 ## Audit limitations
 - Live Supabase project migrations/RLS, authenticated CRUD, Vault/avatar Storage uploads/signed URLs, notification delivery, and native PDF/share/export flows were not exercised in this environment (no credentials/device/emulator); they remain on the manual QA checklist in `STATE.md`.
@@ -214,11 +214,11 @@
 
 | # | Item | Status | Disposition |
 |---|---|---|---|
-| 1 | Vault signed-URL TTL 60 s | callers now pass 300 s for ID/condition previews | **Close** (optionally bump the default) |
-| 2 | `expo-linking` unused | still 0 usages | **Close** — remove from `package.json` |
-| 3 | `ProfileAvatar` `onError` | still missing | **Keep open** — 3-line fix |
-| 4 | `dataExport` `as never` | still at lines 32/43 | **Keep open** (optional) |
-| 5 | `documents.ts` stale comment | still stale | **Close** — one-line fix |
+| 1 | Vault signed-URL TTL 60 s | default bumped to 300 s (v1.12.0) | **Closed** |
+| 2 | `expo-linking` unused | used directly by auth-callback / reset-password / AuthContext since v1.6.1; expo-router peer dependency | **Closed** — dependency kept |
+| 3 | `ProfileAvatar` `onError` | `expo-image` `onError` + initials fallback + Retry (v1.5.2) | **Closed** |
+| 4 | `dataExport` `as never` | typed per-table `TABLE_FETCHERS` map (v1.12.0) | **Closed** |
+| 5 | `documents.ts` stale comment | header describes the private `vault` bucket + signed URLs | **Closed** |
 
 ## Security & privacy evidence (PASS)
 
@@ -245,4 +245,14 @@ Funds math is integer-cent + NaN-safe (`src/lib/fundsRules.ts:39+`); bill-paymen
 ## Limitations
 
 - No live device/emulator or authenticated network session was available in this environment: `tsc`, `expo-doctor`, static scans, migration/policy review, and code-level logic/UX/perf review were executed; live RLS, Storage uploads/signed URLs, notifications, and native PDF/share remain manual QA.
+
+---
+
+## v1.12.0 wrap-up (2026-12-26) — 5 Low items resolved
+
+- **Low #1 — FIXED:** `src/lib/vaultStorage.ts` `getVaultSignedUrl` default TTL **60 s → 300 s** (doc comment added; explicit-TTL callers unchanged).
+- **Low #4 — FIXED:** `src/lib/dataExport.ts` `as never` casts replaced with a typed per-table fetcher map (`ExportTableKey` → `TableContracts[K]["Row"]`) using literal `.from("…")` calls; queries stay user-scoped and list tables stay `created_at` ascending.
+- **Low #2 / #3 / #5 — VERIFIED ALREADY RESOLVED** (see the Low section above): `expo-linking` is imported directly by the auth deep-link code, `ProfileAvatar` has an `expo-image` `onError` fallback since v1.5.2, and the `documents.ts` header comment already describes the private `vault` bucket.
+- **Verification:** `npx tsc --noEmit` PASS (0 errors); `npx tsc --noEmit --noUnusedLocals --noUnusedParameters` PASS (0 errors); 102 v1.12.0 Node rule checks PASS; `npx expo export --platform web` bundled every route (including the new `*-tab` launcher routes); migration `027_access_tags.sql` pushed with `npx supabase db push --remote --yes` (`migration list --remote` shows 001–027 matching; REST probe `profiles?select=access_tags,is_admin` → HTTP 200).
+- **Same release:** full Hearth → Keepwell OS rename (scheme `keepwell`, iOS bundle / Android package `com.keepwellos.app`, `keepwell:*` AsyncStorage keys with a one-time legacy `hearth:*` fallback read, `KW-` ticket prefix for new tickets with existing `HEA-…` rows untouched, `keepwell-*` export filenames, `keepwellTokens` / `KeepwellMark` / `KeepwellSplash` / `KEEPWELL_APP_VERSION`), server-managed access tags (`admin` / `promoter` / `tester`), and bottom menu bar customization (Settings → App settings; Today, + and More pinned).
 

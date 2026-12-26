@@ -7,7 +7,7 @@ import {
   PURCHASE_CATEGORY_FILTER_OPTIONS,
   type PurchaseCategoryFilter,
 } from "@/lib/purchaseRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type PurchaseFilterSheetProps = {
   visible: boolean;
@@ -69,7 +69,7 @@ export function PurchaseFilterSheet({
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 

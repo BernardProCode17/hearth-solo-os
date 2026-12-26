@@ -3,12 +3,15 @@ import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-nativ
 import { Ionicons } from "@expo/vector-icons";
 
 import { QuickToggleRow } from "@/components/quick-create/FormControls";
+import { OptionChipGroup } from "@/components/settings/OptionChipGroup";
 import { AccordionCard, InlineError } from "@/components/ui";
 import { useI18n, useLanguage } from "@/context/LanguageContext";
+import { useTabBar } from "@/context/TabBarContext";
 import { useTheme, useThemeColors } from "@/context/ThemeContext";
 import { useVaultLock } from "@/context/VaultLockContext";
 import { cn } from "@/lib/cn";
-import { HEARTH_APP_VERSION } from "@/lib/feedbackRules";
+import { KEEPWELL_APP_VERSION } from "@/lib/feedbackRules";
+import { TAB_BAR_OPTIONS } from "@/lib/tabBarRules";
 import { LANGUAGES, type LanguageOption } from "@/i18n";
 import {
   PIN_MAX_LENGTH,
@@ -24,17 +27,27 @@ export type SettingsAppSettingsCardProps = {
 
 type PinMode = "none" | "setup" | "change" | "disable";
 
+/** Chip options for the two customizable bottom-menu slots (v1.12.0). */
+const BOTTOM_BAR_OPTIONS = TAB_BAR_OPTIONS.map((option) => ({
+  value: option.key,
+  label: option.label,
+}));
+
 /**
  * App settings (v1.10.0, Batch 4): the three light-mode themes (Linen default
  * plus Soft Linen, Muted Sage, and Paper — each toning colour/contrast down a
  * little) and the Vault & ID Card privacy lock (app PIN + optional biometric
  * unlock). The theme applies instantly and persists on the device + profile.
+ * v1.12.0: also the Bottom menu bar picker — Today, the center + (Quick Create)
+ * and More stay pinned; the two remaining tab slots are user-chosen sections
+ * (Plan and Budget by default) stored on the device and applied live.
  */
 export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardProps) {
   const colors = useThemeColors();
   const { themeId, setTheme } = useTheme();
   const { language, setLanguage } = useLanguage();
   const { t } = useI18n();
+  const { slots, setSlot, resetSlots, hydrated } = useTabBar();
   const lock = useVaultLock();
 
   const [pinMode, setPinMode] = useState<PinMode>("none");
@@ -194,6 +207,56 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
             />
           ))}
         </View>
+      </View>
+
+      <View className="mt-5 border-t border-border pt-4">
+        <Text className="font-inter-semibold text-sm text-text-primary">
+          Bottom menu bar
+        </Text>
+        <Text className="mt-0.5 font-inter-regular text-xs text-text-secondary">
+          Pick the two middle tabs. Today, the center + and More always stay pinned.
+        </Text>
+        <OptionChipGroup
+          label="First tab"
+          options={BOTTOM_BAR_OPTIONS}
+          value={slots[0]}
+          onChange={(value) => {
+            setSlot(0, value);
+            setNotice("Bottom menu bar updated.");
+            setError(null);
+          }}
+          disabled={!hydrated}
+        />
+        <OptionChipGroup
+          label="Second tab"
+          options={BOTTOM_BAR_OPTIONS}
+          value={slots[1]}
+          onChange={(value) => {
+            setSlot(1, value);
+            setNotice("Bottom menu bar updated.");
+            setError(null);
+          }}
+          disabled={!hydrated}
+        />
+        <Pressable
+          onPress={() => {
+            resetSlots();
+            setNotice("Bottom menu bar reset to Plan and Budget.");
+            setError(null);
+          }}
+          disabled={!hydrated}
+          accessibilityRole="button"
+          accessibilityLabel="Reset bottom menu bar to the default tabs"
+          className={cn(
+            "mt-3 flex-row items-center self-start rounded-full border border-border bg-surface px-3.5 py-1.5 active:opacity-80",
+            !hydrated && "opacity-60",
+          )}
+        >
+          <Ionicons name="refresh-outline" size={14} color={colors.textSecondary} />
+          <Text className="ml-1.5 font-inter-semibold text-sm text-text-secondary">
+            Reset to Plan &amp; Budget
+          </Text>
+        </Pressable>
       </View>
 
       <View className="mt-5 border-t border-border pt-4">
@@ -414,7 +477,7 @@ export function SettingsAppSettingsCard({ signedIn }: SettingsAppSettingsCardPro
           <Text className="font-inter-medium text-sm text-text-secondary">
             {t("settings.appVersion")}
           </Text>
-          <Text className="font-inter-semibold text-sm text-text-primary">{HEARTH_APP_VERSION}</Text>
+          <Text className="font-inter-semibold text-sm text-text-primary">{KEEPWELL_APP_VERSION}</Text>
         </View>
       </View>
     </AccordionCard>

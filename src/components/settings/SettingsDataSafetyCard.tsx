@@ -21,7 +21,7 @@ import {
   type DataExportPayload,
   type ExportTableKey,
 } from "@/lib/exportRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 type ExportAction = "json" | "pdf" | "csv";
@@ -71,10 +71,10 @@ function ExportButton({
       )}
     >
       {active ? (
-        <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+        <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
       ) : (
         <>
-          <Ionicons name={icon} size={16} color={hearthTokens.colors.primary} />
+          <Ionicons name={icon} size={16} color={keepwellTokens.colors.primary} />
           <Text className="ml-1.5 font-inter-semibold text-sm text-primary">{label}</Text>
         </>
       )}
@@ -239,7 +239,7 @@ export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardP
             className="flex-row items-center py-3 active:opacity-70"
           >
             <View className="mr-3 h-9 w-9 items-center justify-center rounded-xl bg-primary-soft">
-              <Ionicons name={link.icon} size={18} color={hearthTokens.colors.primary} />
+              <Ionicons name={link.icon} size={18} color={keepwellTokens.colors.primary} />
             </View>
             <View className="flex-1">
               <Text className="font-inter-semibold text-sm text-text-primary">{link.label}</Text>
@@ -250,7 +250,7 @@ export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardP
             <Ionicons
               name="chevron-forward"
               size={18}
-              color={hearthTokens.colors.textSecondary}
+              color={keepwellTokens.colors.textSecondary}
             />
           </Pressable>
         ))}
@@ -280,7 +280,7 @@ export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardP
                 hitSlop={8}
                 className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
               >
-                <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+                <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
               </Pressable>
             </View>
             <Text className="px-4 font-inter-regular text-xs text-text-secondary">
@@ -320,12 +320,12 @@ export function SettingsDataSafetyCard({ profileEmail }: SettingsDataSafetyCardP
                       </Text>
                     </View>
                     {rowBusy ? (
-                      <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+                      <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
                     ) : (
                       <Ionicons
                         name="download-outline"
                         size={16}
-                        color={hearthTokens.colors.primary}
+                        color={keepwellTokens.colors.primary}
                       />
                     )}
                   </Pressable>

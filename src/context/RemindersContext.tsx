@@ -162,7 +162,7 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
           setPermissionGranted(granted);
           if (!granted) {
             setError(
-              "Notifications are off for Hearth. Enable them in device settings to get reminders.",
+              "Notifications are off for Keepwell OS. Enable them in device settings to get reminders.",
             );
           } else {
             for (const entry of schedule) {
@@ -232,7 +232,7 @@ export function RemindersProvider({ children }: { children: ReactNode }) {
       setPermissionGranted(granted);
       if (!granted) {
         setError(
-          "Notifications are off for Hearth. Enable them in device settings to get reminders.",
+          "Notifications are off for Keepwell OS. Enable them in device settings to get reminders.",
         );
       }
       return granted;

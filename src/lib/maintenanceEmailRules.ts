@@ -50,7 +50,7 @@ export interface MaintenanceEmailContext extends MaintenanceEmailRecipientInput 
 
 /** Longest plain-text body we hand to a mail app / mailto link (safety cap). */
 export const MAX_MAILTO_BODY_LENGTH = 4000;
-/** Longest description shown in the email (the full text stays in Hearth). */
+/** Longest description shown in the email (the full text stays in Keepwell OS). */
 export const MAX_EMAIL_DESCRIPTION_LENGTH = 1200;
 
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/;
@@ -171,7 +171,7 @@ function formatDetailRows(rows: { label: string; value: string }[]): string[] {
  * Plain-text request body (v1.10.0 custom template): a short intro, aligned
  * REQUEST DETAILS block, DESCRIPTION, PHOTOS (real attachment filenames when
  * known), CONTACT, and a signature. Optional rows are omitted when empty; very
- * long descriptions are shortened with a pointer back to Hearth.
+ * long descriptions are shortened with a pointer back to Keepwell OS.
  */
 export function buildMaintenanceEmailBody(
   payload: MaintenancePayload,
@@ -227,7 +227,7 @@ export function buildMaintenanceEmailBody(
     lines.push("DESCRIPTION");
     lines.push(
       description.length > MAX_EMAIL_DESCRIPTION_LENGTH
-        ? `${description.slice(0, MAX_EMAIL_DESCRIPTION_LENGTH).trimEnd()}… (full description saved in Hearth)`
+        ? `${description.slice(0, MAX_EMAIL_DESCRIPTION_LENGTH).trimEnd()}… (full description saved in Keepwell OS)`
         : description,
     );
   }
@@ -255,7 +255,7 @@ export function buildMaintenanceEmailBody(
   lines.push("Thanks,");
   if (senderName) lines.push(senderName);
   lines.push("");
-  lines.push("Sent from Hearth — Solo OS");
+  lines.push("Sent from Keepwell OS — Solo OS");
 
   const body = lines.join("\n");
   if (body.length <= MAX_MAILTO_BODY_LENGTH) return body;

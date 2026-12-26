@@ -18,7 +18,7 @@ import { formatCAD } from "@/lib/formatCAD";
 import { KEYBOARD_DISMISS_MODE, MODAL_KAV_BEHAVIOR } from "@/lib/keyboard";
 import { calculatePurchaseLineTotals, type BoughtDraftInput } from "@/lib/purchaseRules";
 import type { TaxSettings } from "@/lib/taxPresets";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { ConsumableRow, PurchaseItemRow } from "@/types/contracts";
 
 export type MarkBoughtSheetProps = {
@@ -127,7 +127,7 @@ export function MarkBoughtSheet({
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -215,7 +215,7 @@ export function MarkBoughtSheet({
                   Supply to update
                 </Text>
                 <Text className="mt-1 font-inter-regular text-xs text-text-secondary">
-                  Pick a supply to restock, or let Hearth match by name / create one.
+                  Pick a supply to restock, or let Keepwell OS match by name / create one.
                 </Text>
                 <View className="mt-2 flex-row flex-wrap gap-2.5">
                   <Pressable
@@ -289,7 +289,7 @@ export function MarkBoughtSheet({
                 )}
               >
                 {saving ? (
-                  <ActivityIndicator color={hearthTokens.colors.surface} />
+                  <ActivityIndicator color={keepwellTokens.colors.surface} />
                 ) : (
                   <Text className="font-inter-semibold text-base text-white">Mark bought</Text>
                 )}

@@ -34,7 +34,7 @@ export const de: TranslationDictionary = {
   // ---------- app shell ----------
   "shell.checkErrorTitle": "Einrichtung konnte nicht geprüft werden",
   "shell.checkErrorDescription":
-    "Wir konnten dein Hearth-Konto nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
+    "Wir konnten dein Keepwell OS-Konto nicht erreichen. Prüfe deine Verbindung und versuche es erneut.",
 
   // ---------- Settings ----------
   "settings.title": "Einstellungen",
@@ -202,6 +202,6 @@ export const de: TranslationDictionary = {
   "onboarding.signInToSaveTitle":
     "Melde dich an, um deine Einrichtung zu speichern",
   "onboarding.signInToSaveDesc":
-    "Die Ersteinrichtung wird in deinem Hearth-Konto gespeichert. Melde dich an oder erstelle ein Konto, um den Assistenten zu starten.",
+    "Die Ersteinrichtung wird in deinem Keepwell OS-Konto gespeichert. Melde dich an oder erstelle ein Konto, um den Assistenten zu starten.",
   "onboarding.signIn": "Anmelden",
 };

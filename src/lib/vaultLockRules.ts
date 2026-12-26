@@ -15,7 +15,9 @@ export const PIN_MAX_ATTEMPTS = 5;
 /** Cool-down after too many wrong PIN entries (30 seconds). */
 export const PIN_LOCKOUT_MS = 30_000;
 
-export const VAULT_LOCK_STORAGE_PREFIX = "hearth:vault-lock:v1:";
+export const VAULT_LOCK_STORAGE_PREFIX = "keepwell:vault-lock:v1:";
+/** Pre-rename (Hearth) prefix - read once as a fallback, then migrated. */
+export const LEGACY_VAULT_LOCK_STORAGE_PREFIX = "hearth:vault-lock:v1:";
 
 export type VaultLockScope = "vault" | "ids";
 

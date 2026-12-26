@@ -11,14 +11,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { HearthMark } from "@/components/brand/HearthMark";
+import { KeepwellMark } from "@/components/brand/KeepwellMark";
 import { ForgotPasswordSheet } from "@/components/auth/ForgotPasswordSheet";
 import { SegmentedControl } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { cn } from "@/lib/cn";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { getFriendlyAuthError } from "@/lib/passwordRecoveryRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 type AuthMode = "sign-in" | "sign-up";
 
@@ -29,7 +29,7 @@ const MODE_OPTIONS: { value: AuthMode; label: string }[] = [
 
 /**
  * Auth gate (stack route, not one of the feature screens), restyled for the
- * v1.5 "Linen + Sage" system: Warm Linen canvas, geometric sage Hearth mark,
+ * v1.5 "Linen + Sage" system: Warm Linen canvas, geometric sage Keepwell OS mark,
  * Sign in | Create account segmented toggle, calm hairline inputs, sage CTA.
  * Uses the existing AuthContext email methods; once signed in, `app/index.tsx`
  * routes to /onboarding when home_profile.onboarding_completed is false, else
@@ -199,9 +199,9 @@ export default function SignInScreen() {
       >
         <View className="items-center">
           <View className="h-20 w-20 items-center justify-center rounded-3xl border border-border bg-surface">
-            <HearthMark size={40} tone="sage" />
+            <KeepwellMark size={40} tone="sage" />
           </View>
-          <Text className="mt-4 font-inter-bold text-2xl text-text-primary">Hearth</Text>
+          <Text className="mt-4 font-inter-bold text-2xl text-text-primary">Keepwell OS</Text>
           <Text
             className="mt-1 font-inter-semibold text-[11px] uppercase text-text-secondary"
             style={{ letterSpacing: 1.6 }}
@@ -223,7 +223,7 @@ export default function SignInScreen() {
               <Ionicons
                 name="mail-unread-outline"
                 size={18}
-                color={hearthTokens.colors.primary}
+                color={keepwellTokens.colors.primary}
               />
               <Text className="ml-2 font-inter-semibold text-base text-primary">
                 Confirm your email
@@ -251,7 +251,7 @@ export default function SignInScreen() {
               )}
             >
               {resending ? (
-                <ActivityIndicator color={hearthTokens.colors.primary} />
+                <ActivityIndicator color={keepwellTokens.colors.primary} />
               ) : (
                 <Text className="font-inter-semibold text-sm text-primary">Resend email</Text>
               )}
@@ -304,7 +304,7 @@ export default function SignInScreen() {
                 <Ionicons
                   name="alert-circle-outline"
                   size={18}
-                  color={hearthTokens.colors.error}
+                  color={keepwellTokens.colors.error}
                 />
                 <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">
                   {errorMessage}
@@ -317,7 +317,7 @@ export default function SignInScreen() {
                 <Ionicons
                   name="information-circle-outline"
                   size={18}
-                  color={hearthTokens.colors.primary}
+                  color={keepwellTokens.colors.primary}
                 />
                 <Text className="ml-2 flex-1 font-inter-medium text-sm text-primary">
                   {infoMessage}
@@ -336,13 +336,13 @@ export default function SignInScreen() {
               )}
             >
               {googleSubmitting ? (
-                <ActivityIndicator color={hearthTokens.colors.textPrimary} />
+                <ActivityIndicator color={keepwellTokens.colors.textPrimary} />
               ) : (
                 <>
                   <Ionicons
                     name="logo-google"
                     size={18}
-                    color={hearthTokens.colors.textPrimary}
+                    color={keepwellTokens.colors.textPrimary}
                   />
                   <Text className="ml-2 font-inter-semibold text-base text-text-primary">
                     Continue with Google
@@ -363,7 +363,7 @@ export default function SignInScreen() {
                 value={email}
                 onChangeText={setEmail}
                 placeholder="you@example.com"
-                placeholderTextColor={hearthTokens.colors.textSecondary}
+                placeholderTextColor={keepwellTokens.colors.textSecondary}
                 accessibilityLabel="Email"
                 keyboardType="email-address"
                 autoCapitalize="none"
@@ -377,7 +377,7 @@ export default function SignInScreen() {
                 value={password}
                 onChangeText={setPassword}
                 placeholder={mode === "sign-in" ? "Your password" : "At least 6 characters"}
-                placeholderTextColor={hearthTokens.colors.textSecondary}
+                placeholderTextColor={keepwellTokens.colors.textSecondary}
                 accessibilityLabel="Password"
                 secureTextEntry
                 autoCapitalize="none"
@@ -413,7 +413,7 @@ export default function SignInScreen() {
                 )}
               >
                 {submitting ? (
-                  <ActivityIndicator color={hearthTokens.colors.surface} />
+                  <ActivityIndicator color={keepwellTokens.colors.surface} />
                 ) : (
                   <Text className="font-inter-semibold text-base text-white">
                     {mode === "sign-in" ? "Sign in" : "Create account"}
@@ -437,7 +437,7 @@ export default function SignInScreen() {
               accessibilityLabel="Preview onboarding without an account"
               className="mt-3 flex-row items-center justify-center rounded-xl border border-primary bg-primary-soft px-4 py-2.5 active:opacity-80"
             >
-              <Ionicons name="construct-outline" size={16} color={hearthTokens.colors.primary} />
+              <Ionicons name="construct-outline" size={16} color={keepwellTokens.colors.primary} />
               <Text className="ml-1.5 font-inter-semibold text-sm text-primary">
                 Preview onboarding
               </Text>

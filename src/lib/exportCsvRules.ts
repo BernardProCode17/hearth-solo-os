@@ -119,7 +119,7 @@ export function buildCsvForTable(
   return buildCsvForRows(payload.data[tableKey] ?? []);
 }
 
-/** e.g. "hearth-tasks-2026-12-22.csv". */
+/** e.g. "keepwell-tasks-2026-12-22.csv". */
 export function buildCsvFilename(tableKey: ExportTableKey, exportedAt: Date = new Date()): string {
-  return `hearth-${tableKey.replace(/_/g, "-")}-${getExportDateKey(exportedAt)}.csv`;
+  return `keepwell-${tableKey.replace(/_/g, "-")}-${getExportDateKey(exportedAt)}.csv`;
 }

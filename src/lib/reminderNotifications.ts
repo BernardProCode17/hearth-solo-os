@@ -24,9 +24,11 @@ export const EXPO_GO_ANDROID_REMINDER_NOTICE =
 export const REMINDER_SCHEDULING_AVAILABLE =
   REMINDER_NOTIFICATIONS_SUPPORTED && !IS_EXPO_GO_ANDROID;
 
-const MAP_PREFIX = "hearth:reminders:map:v1:";
+const MAP_PREFIX = "keepwell:reminders:map:v1:";
 /** v1.7.0 global prefs (enabled / lead / itemKeys) — removed in v1.8.1. */
 const LEGACY_PREFS_PREFIX = "hearth:reminders:prefs:v1:";
+/** Pre-rename (Hearth) schedule map prefix - read once as a fallback, then migrated. */
+const LEGACY_MAP_PREFIX = "hearth:reminders:map:v1:";
 
 export class ReminderSchedulingUnavailableError extends Error {
   constructor(message: string = EXPO_GO_ANDROID_REMINDER_NOTICE) {
@@ -78,7 +80,16 @@ export async function clearLegacyReminderPrefs(userId: string): Promise<void> {
 
 export async function readReminderMap(userId: string): Promise<ReminderScheduleMap> {
   try {
-    const raw = await AsyncStorage.getItem(`${MAP_PREFIX}${userId}`);
+    let raw = await AsyncStorage.getItem(`${MAP_PREFIX}${userId}`);
+    if (!raw) {
+      // v1.12.0 rename: read the legacy Hearth key once and migrate it.
+      const legacy = await AsyncStorage.getItem(`${LEGACY_MAP_PREFIX}${userId}`);
+      if (legacy) {
+        raw = legacy;
+        void AsyncStorage.setItem(`${MAP_PREFIX}${userId}`, legacy).catch(() => undefined);
+        void AsyncStorage.removeItem(`${LEGACY_MAP_PREFIX}${userId}`).catch(() => undefined);
+      }
+    }
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (!parsed || typeof parsed !== "object") return {};
@@ -144,7 +155,7 @@ export async function scheduleReminderNotification(
 ): Promise<string> {
   if (!REMINDER_NOTIFICATIONS_SUPPORTED) {
     throw new ReminderSchedulingUnavailableError(
-      "Reminders are only available in the Hearth mobile app.",
+      "Reminders are only available in the Keepwell OS mobile app.",
     );
   }
   if (!REMINDER_SCHEDULING_AVAILABLE) {

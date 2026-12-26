@@ -30,7 +30,7 @@ import {
 import { formatCAD } from "@/lib/formatCAD";
 import { KEYBOARD_DISMISS_MODE } from "@/lib/keyboard";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { BudgetBillRow, ExpenseRow } from "@/types/contracts";
 
 /** Rows shown in the History list before the "showing N of M" note. */
@@ -174,8 +174,8 @@ export default function BudgetScreen() {
           <RefreshControl
             refreshing={refreshing || purchasesRefreshing}
             onRefresh={handleRefresh}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
@@ -198,7 +198,7 @@ export default function BudgetScreen() {
           <BuyingView autoOpenAdd={autoOpenAdd} onAutoAddHandled={() => setAutoOpenAdd(false)} />
         ) : loadingBudget ? (
           <View className="items-center py-10">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : section === "fund" ? (
           <>
@@ -254,7 +254,7 @@ export default function BudgetScreen() {
                   <Ionicons
                     name="options-outline"
                     size={14}
-                    color={filterActive ? hearthTokens.colors.primary : hearthTokens.colors.textSecondary}
+                    color={filterActive ? keepwellTokens.colors.primary : keepwellTokens.colors.textSecondary}
                   />
                   <Text
                     className={cn(

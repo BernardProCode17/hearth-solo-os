@@ -9,7 +9,7 @@ import {
   getDocumentUpdatedLabel,
   isPendingStoragePath,
 } from "@/lib/vaultRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { DocumentRow, DocumentType, IsoDate } from "@/types/contracts";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -88,7 +88,7 @@ export function DocumentCard({
     <View className={cn("px-4 py-3", divider && "border-t border-border")}>
       <View className="flex-row items-center">
         <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-primary-soft">
-          <Ionicons name={icon} size={15} color={hearthTokens.colors.primary} />
+          <Ionicons name={icon} size={15} color={keepwellTokens.colors.primary} />
         </View>
         <View className="flex-1 pr-2">
           <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>
@@ -117,12 +117,12 @@ export function DocumentCard({
                 )}
               >
                 {opening ? (
-                  <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+                  <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
                 ) : (
                   <Ionicons
                     name="open-outline"
                     size={15}
-                    color={hearthTokens.colors.primary}
+                    color={keepwellTokens.colors.primary}
                   />
                 )}
               </Pressable>
@@ -138,7 +138,7 @@ export function DocumentCard({
               <Ionicons
                 name="trash-outline"
                 size={15}
-                color={hearthTokens.colors.textSecondary}
+                color={keepwellTokens.colors.textSecondary}
               />
             </Pressable>
           </>
@@ -180,7 +180,7 @@ export function DocumentCard({
             )}
           >
             {pending ? (
-              <ActivityIndicator size="small" color={hearthTokens.colors.surface} />
+              <ActivityIndicator size="small" color={keepwellTokens.colors.surface} />
             ) : (
               <Text className="font-inter-semibold text-xs text-white">Delete</Text>
             )}

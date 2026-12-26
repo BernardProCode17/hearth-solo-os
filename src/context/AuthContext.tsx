@@ -26,7 +26,7 @@ export interface SignUpResult {
 /**
  * Redirect URL for Supabase Auth links (OAuth callback, email confirmation,
  * password recovery). Web uses the current origin; native uses the app scheme
- * deep link (`hearth://auth-callback` / `hearth://reset-password` in standalone
+ * deep link (`keepwell://auth-callback` / `keepwell://reset-password` in standalone
  * builds, `exp://…/--/auth-callback` in Expo Go). Every value must be listed in
  * Supabase Auth → URL Configuration → Redirect URLs.
  */
@@ -39,7 +39,9 @@ export function getAuthRedirectUrl(path: string): string {
 }
 
 /** AsyncStorage key for the "check your inbox" pending-confirmation email. */
-const PENDING_CONFIRM_STORAGE_KEY = "hearth:auth:pending-confirm:v1";
+const PENDING_CONFIRM_STORAGE_KEY = "keepwell:auth:pending-confirm:v1";
+/** Pre-rename (Hearth) key - read once as a fallback, then migrated. */
+const LEGACY_PENDING_CONFIRM_STORAGE_KEY = "hearth:auth:pending-confirm:v1";
 
 export interface AuthContextValue {
   /** Current Supabase session, or null when signed out. */
@@ -82,7 +84,7 @@ export interface AuthContextValue {
   updatePassword: (password: string) => Promise<AuthError | null>;
   /** True while a recovery session is active (PASSWORD_RECOVERY event or deep link). */
   passwordRecovery: boolean;
-  /** Consume a recovery deep link (`hearth://reset-password#access_token=…` or `?code=…`). */
+  /** Consume a recovery deep link (`keepwell://reset-password#access_token=…` or `?code=…`). */
   completeRecoveryFromUrl: (url: string) => Promise<Error | null>;
   /** Leave recovery mode (after the password was updated or the user backs out). */
   clearPasswordRecovery: () => void;
@@ -134,9 +136,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem(PENDING_CONFIRM_STORAGE_KEY)
-      .then((stored) => {
+      .then(async (stored) => {
         if (!active) return;
-        if (stored && stored.trim().length > 0) setPendingConfirmationEmailState(stored);
+        let value = stored;
+        if (!value || value.trim().length === 0) {
+          // v1.12.0 rename: read the legacy Hearth key once and migrate it.
+          const legacy = await AsyncStorage.getItem(LEGACY_PENDING_CONFIRM_STORAGE_KEY);
+          if (legacy && legacy.trim().length > 0) {
+            value = legacy;
+            void AsyncStorage.setItem(PENDING_CONFIRM_STORAGE_KEY, legacy).catch(() => undefined);
+            void AsyncStorage.removeItem(LEGACY_PENDING_CONFIRM_STORAGE_KEY).catch(() => undefined);
+          }
+        }
+        if (!active) return;
+        if (value && value.trim().length > 0) setPendingConfirmationEmailState(value);
       })
       .catch(() => undefined);
     return () => {
@@ -151,6 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!userId) return;
     setPendingConfirmationEmailState(null);
     void AsyncStorage.removeItem(PENDING_CONFIRM_STORAGE_KEY).catch(() => undefined);
+    void AsyncStorage.removeItem(LEGACY_PENDING_CONFIRM_STORAGE_KEY).catch(() => undefined);
   }, [userId]);
 
   const setPendingConfirmationEmail = useCallback(async (email: string) => {
@@ -168,6 +182,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setPendingConfirmationEmailState(null);
     try {
       await AsyncStorage.removeItem(PENDING_CONFIRM_STORAGE_KEY);
+      await AsyncStorage.removeItem(LEGACY_PENDING_CONFIRM_STORAGE_KEY);
     } catch {
       // Best-effort persistence only.
     }
@@ -255,7 +270,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetPassword = useCallback(async (email: string) => {
-    // Deep link back into the app (hearth://reset-password); Supabase appends the
+    // Deep link back into the app (keepwell://reset-password); Supabase appends the
     // recovery tokens / code. Add this URL to Supabase Auth → Redirect URLs.
     const redirectTo = getAuthRedirectUrl("/reset-password");
     const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });

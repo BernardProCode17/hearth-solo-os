@@ -335,7 +335,7 @@ export function buildIceCardHtml({
 </head>
 <body>
   <h1>Safety &amp; ICE Card</h1>
-  <p class="generated">Generated ${escapeHtml(formatGeneratedAt(generatedAt))} · Hearth — Solo OS</p>
+  <p class="generated">Generated ${escapeHtml(formatGeneratedAt(generatedAt))} · Keepwell OS — Solo OS</p>
   ${memberSection}
   <section>
     <h2>Medical</h2>

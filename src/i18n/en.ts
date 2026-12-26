@@ -34,7 +34,7 @@ export const en = {
   // ---------- app shell ----------
   "shell.checkErrorTitle": "Couldn't check your home setup",
   "shell.checkErrorDescription":
-    "We couldn't reach your Hearth account. Check your connection and try again.",
+    "We couldn't reach your Keepwell OS account. Check your connection and try again.",
 
   // ---------- Settings ----------
   "settings.title": "Settings",
@@ -196,7 +196,7 @@ export const en = {
     "Pick your language — you can change it any time in Settings → App settings.",
   "onboarding.signInToSaveTitle": "Sign in to save your setup",
   "onboarding.signInToSaveDesc":
-    "Home Setup saves to your Hearth account. Sign in or create an account to run the quick setup wizard.",
+    "Home Setup saves to your Keepwell OS account. Sign in or create an account to run the quick setup wizard.",
   "onboarding.signIn": "Sign in",
 } as const;
 

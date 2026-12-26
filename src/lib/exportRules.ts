@@ -4,7 +4,7 @@
  */
 
 export const EXPORT_SCHEMA_VERSION = 1;
-export const EXPORT_APP_NAME = "Hearth — Solo OS";
+export const EXPORT_APP_NAME = "Keepwell OS — Solo OS";
 
 export const EXPORT_TABLE_KEYS = [
   "profiles",
@@ -53,7 +53,7 @@ export function getExportDateKey(exportedAt: Date): string {
 }
 
 export function buildExportFilename(exportedAt: Date = new Date()): string {
-  return `hearth-export-${getExportDateKey(exportedAt)}.json`;
+  return `keepwell-export-${getExportDateKey(exportedAt)}.json`;
 }
 
 /** Normalize rows into arrays and compute per-table counts for the export. */
@@ -87,7 +87,7 @@ export function serializeExportPayload(payload: DataExportPayload): string {
 }
 
 
-/** e.g. "hearth-export-2026-12-22.pdf" (Data & Safety PDF summary). */
+/** e.g. "keepwell-export-2026-12-22.pdf" (Data & Safety PDF summary). */
 export function buildExportPdfFilename(exportedAt: Date = new Date()): string {
-  return `hearth-export-${getExportDateKey(exportedAt)}.pdf`;
+  return `keepwell-export-${getExportDateKey(exportedAt)}.pdf`;
 }

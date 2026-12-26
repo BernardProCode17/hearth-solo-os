@@ -12,7 +12,7 @@ import {
   getIdCardStatusBadge,
   getIdCardTypeLabel,
 } from "@/lib/idCardRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { IdCardRow, IsoDate } from "@/types/contracts";
 
 export type IdCardTileProps = {
@@ -70,7 +70,7 @@ export function IdCardTile({ card, todayIso, onEdit, resetKey = 0 }: IdCardTileP
     <View className="rounded-2xl border border-border bg-surface p-4">
       <View className="flex-row items-start">
         <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-primary-soft">
-          <Ionicons name="card-outline" size={20} color={hearthTokens.colors.primary} />
+          <Ionicons name="card-outline" size={20} color={keepwellTokens.colors.primary} />
         </View>
         <View className="flex-1">
           <View className="flex-row flex-wrap items-center gap-2">
@@ -98,7 +98,7 @@ export function IdCardTile({ card, todayIso, onEdit, resetKey = 0 }: IdCardTileP
           hitSlop={8}
           className="ml-2 h-8 w-8 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
         >
-          <Ionicons name="pencil-outline" size={16} color={hearthTokens.colors.primary} />
+          <Ionicons name="pencil-outline" size={16} color={keepwellTokens.colors.primary} />
         </Pressable>
       </View>
 
@@ -131,7 +131,7 @@ export function IdCardTile({ card, todayIso, onEdit, resetKey = 0 }: IdCardTileP
                 <Ionicons
                   name={revealed ? "eye-off-outline" : "eye-outline"}
                   size={18}
-                  color={hearthTokens.colors.primary}
+                  color={keepwellTokens.colors.primary}
                 />
               </Pressable>
             ) : null}
@@ -222,7 +222,7 @@ export function IdCardTile({ card, todayIso, onEdit, resetKey = 0 }: IdCardTileP
             <Ionicons
               name="lock-closed-outline"
               size={14}
-              color={hearthTokens.colors.textSecondary}
+              color={keepwellTokens.colors.textSecondary}
             />
             <Text className="ml-2 flex-1 font-inter-regular text-xs text-text-secondary">
               Front/back scans hidden — tap the eye (or here) to reveal this card.

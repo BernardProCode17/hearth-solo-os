@@ -6,6 +6,7 @@ import { Platform } from "react-native";
 import {
   EMPTY_VAULT_LOCK_SETTINGS,
   formatPinHash,
+  LEGACY_VAULT_LOCK_STORAGE_PREFIX,
   getVaultLockStorageKey,
   parsePinHash,
   parseVaultLockSettings,
@@ -96,7 +97,15 @@ export async function verifyPin(pin: string, settings: VaultLockSettings): Promi
 export async function loadVaultLockSettings(userId: string): Promise<VaultLockSettings> {
   try {
     const raw = await AsyncStorage.getItem(getVaultLockStorageKey(userId));
-    return parseVaultLockSettings(raw);
+    if (raw) return parseVaultLockSettings(raw);
+    // v1.12.0 rename: read the legacy Hearth key once and migrate it.
+    const legacyKey = `${LEGACY_VAULT_LOCK_STORAGE_PREFIX}${userId.trim()}`;
+    const legacy = await AsyncStorage.getItem(legacyKey);
+    if (legacy) {
+      void AsyncStorage.setItem(getVaultLockStorageKey(userId), legacy).catch(() => undefined);
+      void AsyncStorage.removeItem(legacyKey).catch(() => undefined);
+    }
+    return parseVaultLockSettings(legacy);
   } catch {
     return { ...EMPTY_VAULT_LOCK_SETTINGS };
   }
@@ -112,6 +121,7 @@ export async function saveVaultLockSettings(
 export async function clearVaultLockSettings(userId: string): Promise<void> {
   try {
     await AsyncStorage.removeItem(getVaultLockStorageKey(userId));
+    await AsyncStorage.removeItem(`${LEGACY_VAULT_LOCK_STORAGE_PREFIX}${userId.trim()}`);
   } catch {
     // Best effort: a failed clear leaves the old lock record in place.
   }

@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import type { ColorValue, OpaqueColorValue } from "react-native";
 import { View } from "react-native";
-import { Redirect, Tabs } from "expo-router";
+import { Redirect, Tabs, router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 
 import { QuickCreateButton } from "@/components/navigation/QuickCreateButton";
@@ -9,8 +9,10 @@ import { EmptyState } from "@/components/ui";
 import { useAuth } from "@/context/AuthContext";
 import { useI18n } from "@/context/LanguageContext";
 import { useOnboarding } from "@/context/OnboardingContext";
+import { useTabBar } from "@/context/TabBarContext";
 import { useThemeColors } from "@/context/ThemeContext";
-import { hearthTokens } from "@/theme/tokens";
+import { getHiddenTabBarOptions, type TabBarOption } from "@/lib/tabBarRules";
+import { keepwellTokens } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -43,11 +45,46 @@ function tabIcon(focusedName: IoniconName, unfocusedName: IoniconName) {
   };
 }
 
+/** Options for one of the two customizable slot tabs. */
+function slotTabOptions(option: TabBarOption) {
+  return {
+    title: option.label,
+    tabBarLabel: option.label,
+    tabBarAccessibilityLabel: `${option.label} tab`,
+    tabBarIcon: tabIcon(option.icon as IoniconName, option.iconOutline as IoniconName),
+  };
+}
+
+/**
+ * The section tabs (Supplies, Work, Notes, Vehicles, Contacts, Maintenance)
+ * open the existing full-screen root-stack section when tapped, exactly like
+ * the More hub rows do — the tab press is intercepted so the thin launcher
+ * route (which only redirects) never becomes the focused screen.
+ */
+function slotTabListeners(option: TabBarOption) {
+  if (!option.opensFullScreen) return undefined;
+  return {
+    tabPress: (event: { preventDefault: () => void }) => {
+      event.preventDefault();
+      router.push(option.route);
+    },
+  };
+}
+
+/**
+ * Protected tab shell (#11). v1.12.0: Today, the center + (Quick Create) and
+ * More are always pinned; the two remaining slots come from `useTabBar()` —
+ * chosen in Settings -> App settings, default Plan + Budget. Slots are declared
+ * in bar order [today, slot 1, create, slot 2, more]; every section that is
+ * not in a slot is declared with `href: null` so it stays out of the bar while
+ * its route still exists.
+ */
 export default function TabsLayout() {
   const { status, errorMessage, refresh } = useOnboarding();
   const { pendingConfirmationEmail } = useAuth();
   const { t } = useI18n();
   const colors = useThemeColors();
+  const { slots, slotOptions } = useTabBar();
 
   if (status === "loading") {
     return <View className="flex-1 bg-surface-secondary" />;
@@ -79,6 +116,9 @@ export default function TabsLayout() {
     return <Redirect href="/sign-in" />;
   }
 
+  const [firstSlot, secondSlot] = slotOptions;
+  const hiddenOptions = getHiddenTabBarOptions(slots);
+
   return (
     <Tabs
       screenOptions={{
@@ -92,7 +132,7 @@ export default function TabsLayout() {
           elevation: 0,
         },
         tabBarLabelStyle: {
-          fontFamily: hearthTokens.fonts.medium,
+          fontFamily: keepwellTokens.fonts.medium,
           fontSize: 11,
           letterSpacing: 0.2,
         },
@@ -107,12 +147,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="plan"
-        options={{
-          title: t("tabs.plan"),
-          tabBarLabel: t("tabs.plan"),
-          tabBarIcon: tabIcon("calendar", "calendar-outline"),
-        }}
+        key={`slot-1-${firstSlot.screen}`}
+        name={firstSlot.screen}
+        options={slotTabOptions(firstSlot)}
+        listeners={slotTabListeners(firstSlot)}
       />
       <Tabs.Screen
         name="create"
@@ -124,12 +162,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="budget"
-        options={{
-          title: t("tabs.budget"),
-          tabBarLabel: t("tabs.budget"),
-          tabBarIcon: tabIcon("wallet", "wallet-outline"),
-        }}
+        key={`slot-2-${secondSlot.screen}`}
+        name={secondSlot.screen}
+        options={slotTabOptions(secondSlot)}
+        listeners={slotTabListeners(secondSlot)}
       />
       <Tabs.Screen
         name="more"
@@ -139,6 +175,9 @@ export default function TabsLayout() {
           tabBarIcon: tabIcon("ellipsis-horizontal-circle", "ellipsis-horizontal-circle-outline"),
         }}
       />
+      {hiddenOptions.map((option) => (
+        <Tabs.Screen key={`hidden-${option.screen}`} name={option.screen} options={{ href: null }} />
+      ))}
     </Tabs>
   );
 }

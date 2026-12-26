@@ -39,7 +39,7 @@ import {
   type VehiclePayload,
   type VehicleReminderStatus,
 } from "@/lib/vehicleRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { IsoDate, VehicleRow } from "@/types/contracts";
 
 function getReminderDotTone(status: VehicleReminderStatus): StatusDotTone {
@@ -151,14 +151,14 @@ export default function VehiclesScreen() {
             onRefresh={() => {
               void refresh();
             }}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
         {!hasTransport ? (
           <View className="mb-3 flex-row items-start rounded-xl border border-primary bg-primary-soft px-3 py-2.5">
-            <Ionicons name="information-circle-outline" size={16} color={hearthTokens.colors.primary} />
+            <Ionicons name="information-circle-outline" size={16} color={keepwellTokens.colors.primary} />
             <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
               Vehicles is hidden from More until you turn on “I own a vehicle or transport” in
               Settings → Profile.
@@ -183,7 +183,7 @@ export default function VehiclesScreen() {
 
         {loading && vehicles.length === 0 ? (
           <View className="items-center py-10">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : (
           <>
@@ -292,7 +292,7 @@ export default function VehiclesScreen() {
                         <Ionicons
                           name="pencil-outline"
                           size={15}
-                          color={hearthTokens.colors.textSecondary}
+                          color={keepwellTokens.colors.textSecondary}
                         />
                       </Pressable>
                     </View>

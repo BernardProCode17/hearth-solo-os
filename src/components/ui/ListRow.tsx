@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type ListRowProps = {
   title: string;
@@ -52,7 +52,7 @@ export function ListRow({
       {right ? <View className="ml-2">{right}</View> : null}
       {showChevron ? (
         <View className="ml-2">
-          <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="chevron-forward" size={16} color={keepwellTokens.colors.textSecondary} />
         </View>
       ) : null}
     </>

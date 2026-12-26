@@ -4,7 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useI18n } from "@/context/LanguageContext";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 
 export type MoneySnapshotCardProps = {
   currentFunds: number;
@@ -40,7 +40,7 @@ export function MoneySnapshotCard({
           <Text className="font-inter-medium text-xs text-text-secondary">
             {t("today.currentFunds")}
           </Text>
-          <Ionicons name="wallet-outline" size={16} color={hearthTokens.colors.primary} />
+          <Ionicons name="wallet-outline" size={16} color={keepwellTokens.colors.primary} />
         </View>
         <Text style={tabularNums} className="mt-1 font-inter-bold text-3xl text-text-primary">
           {formatCAD(currentFunds)}
@@ -77,7 +77,7 @@ export function MoneySnapshotCard({
             <Ionicons
               name="chevron-forward"
               size={15}
-              color={hearthTokens.colors.textSecondary}
+              color={keepwellTokens.colors.textSecondary}
             />
           </View>
         </View>

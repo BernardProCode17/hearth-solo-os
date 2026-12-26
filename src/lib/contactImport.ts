@@ -24,7 +24,7 @@ export function canImportFromDevice(): boolean {
 export async function importContactsFromDevice(): Promise<ContactImportCandidate[]> {
   if (!canImportFromDevice()) {
     throw new Error(
-      "Importing from your phone is available in the Hearth mobile app. Import a .vcf file instead.",
+      "Importing from your phone is available in the Keepwell OS mobile app. Import a .vcf file instead.",
     );
   }
   const Contacts = await import("expo-contacts");

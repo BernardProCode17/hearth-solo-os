@@ -19,7 +19,9 @@ export const DIGEST_CHANNEL_NAME = "Daily digest";
 export const EXPO_GO_ANDROID_DIGEST_NOTICE =
   "Scheduled notifications need a development build on Android Expo Go.";
 
-const PREFS_PREFIX = "hearth:digest:v1:";
+const PREFS_PREFIX = "keepwell:digest:v1:";
+/** Pre-rename (Hearth) prefix - read once as a fallback, then migrated. */
+const LEGACY_PREFS_PREFIX = "hearth:digest:v1:";
 
 function detectExpoGo(): boolean {
   try {
@@ -99,7 +101,16 @@ if (DIGEST_SCHEDULING_AVAILABLE) {
 
 export async function readDigestPrefs(userId: string): Promise<DigestPrefs> {
   try {
-    const raw = await AsyncStorage.getItem(`${PREFS_PREFIX}${userId}`);
+    let raw = await AsyncStorage.getItem(`${PREFS_PREFIX}${userId}`);
+    if (!raw) {
+      // v1.12.0 rename: read the legacy Hearth key once and migrate it.
+      const legacy = await AsyncStorage.getItem(`${LEGACY_PREFS_PREFIX}${userId}`);
+      if (legacy) {
+        raw = legacy;
+        void AsyncStorage.setItem(`${PREFS_PREFIX}${userId}`, legacy).catch(() => undefined);
+        void AsyncStorage.removeItem(`${LEGACY_PREFS_PREFIX}${userId}`).catch(() => undefined);
+      }
+    }
     if (!raw) return { ...DEFAULT_PREFS };
     const parsed = JSON.parse(raw) as Partial<DigestPrefs>;
     return {
@@ -175,7 +186,7 @@ async function ensureDigestChannel(channelId: string): Promise<void> {
 export async function scheduleDigestNotification(input: DigestNotificationInput): Promise<string> {
   if (!DIGEST_NOTIFICATIONS_SUPPORTED) {
     throw new DigestSchedulingUnavailableError(
-      "Notifications are only available in the Hearth mobile app.",
+      "Notifications are only available in the Keepwell OS mobile app.",
     );
   }
   if (!DIGEST_SCHEDULING_AVAILABLE) {

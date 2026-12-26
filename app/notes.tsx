@@ -30,7 +30,7 @@ import {
   type NotebookPayload,
 } from "@/lib/noteRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { NoteRow, NotebookRow } from "@/types/contracts";
 
 /** Full-size private photo viewer for a note attachment (v1.6.1, migration 018). */
@@ -229,18 +229,18 @@ export default function NotesScreen() {
             onRefresh={() => {
               void refresh();
             }}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
         <View className="flex-row items-center rounded-xl border border-border bg-surface px-3">
-          <Ionicons name="search-outline" size={18} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="search-outline" size={18} color={keepwellTokens.colors.textSecondary} />
           <TextInput
             value={query}
             onChangeText={setQuery}
             placeholder="Search notes"
-            placeholderTextColor={hearthTokens.colors.textSecondary}
+            placeholderTextColor={keepwellTokens.colors.textSecondary}
             accessibilityLabel="Search notes"
             autoCapitalize="none"
             autoCorrect={false}
@@ -255,7 +255,7 @@ export default function NotesScreen() {
               accessibilityLabel="Clear search"
               className="active:opacity-70"
             >
-              <Ionicons name="close-circle" size={18} color={hearthTokens.colors.textSecondary} />
+              <Ionicons name="close-circle" size={18} color={keepwellTokens.colors.textSecondary} />
             </Pressable>
           ) : null}
         </View>
@@ -287,7 +287,7 @@ export default function NotesScreen() {
 
         {loading && notes.length === 0 ? (
           <View className="items-center py-10">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : searching ? (
           displayNotes.length > 0 ? (
@@ -416,7 +416,7 @@ export default function NotesScreen() {
                     <Ionicons
                       name="pencil-outline"
                       size={16}
-                      color={hearthTokens.colors.primary}
+                      color={keepwellTokens.colors.primary}
                     />
                   </Pressable>
                 </View>

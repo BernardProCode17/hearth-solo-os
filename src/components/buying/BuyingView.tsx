@@ -24,7 +24,7 @@ import {
   type PurchaseSummary,
 } from "@/lib/purchaseRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type {
   PurchaseItemRow as PurchaseItemRowData,
   PurchaseItemStatus,
@@ -260,8 +260,8 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
             size={16}
             color={
               hasActiveFilters
-                ? hearthTokens.colors.primary
-                : hearthTokens.colors.textSecondary
+                ? keepwellTokens.colors.primary
+                : keepwellTokens.colors.textSecondary
             }
           />
           {hasActiveFilters ? (
@@ -280,7 +280,7 @@ export function BuyingView({ autoOpenAdd = false, onAutoAddHandled }: BuyingView
 
       {loading && items.length === 0 ? (
         <View className="items-center py-8">
-          <ActivityIndicator color={hearthTokens.colors.primary} />
+          <ActivityIndicator color={keepwellTokens.colors.primary} />
         </View>
       ) : visibleItems.length > 0 ? (
         <GroupedCard className="mt-3">

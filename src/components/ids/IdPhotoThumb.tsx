@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { PrivateImage } from "@/components/ui";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type IdPhotoThumbProps = {
   /** Private `vault` Storage object path (`<userId>/...`) - never a public URL. */
@@ -45,7 +45,7 @@ export function IdPhotoThumb({
   if (isPdfPath(filePath)) {
     const chip = (
       <>
-        <Ionicons name="document-lock-outline" size={18} color={hearthTokens.colors.primary} />
+        <Ionicons name="document-lock-outline" size={18} color={keepwellTokens.colors.primary} />
         <Text className="ml-1.5 font-inter-semibold text-xs text-text-secondary">
           Private PDF
         </Text>

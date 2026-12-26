@@ -25,7 +25,7 @@ import {
   type EnergyFilter,
   type PlanSegment,
 } from "@/lib/taskRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { TaskRow as TaskRowData } from "@/types/contracts";
 
 /**
@@ -153,8 +153,8 @@ export function PlanTasksView() {
           onRefresh={() => {
             void refresh();
           }}
-          tintColor={hearthTokens.colors.primary}
-          colors={[hearthTokens.colors.primary]}
+          tintColor={keepwellTokens.colors.primary}
+          colors={[keepwellTokens.colors.primary]}
         />
       }
     >
@@ -212,8 +212,8 @@ export function PlanTasksView() {
             size={17}
             color={
               energyFilter === "all"
-                ? hearthTokens.colors.textSecondary
-                : hearthTokens.colors.primary
+                ? keepwellTokens.colors.textSecondary
+                : keepwellTokens.colors.primary
             }
           />
           {energyFilter !== "all" ? (
@@ -241,7 +241,7 @@ export function PlanTasksView() {
 
       {loading && tasks.length === 0 ? (
         <View className="items-center py-10">
-          <ActivityIndicator color={hearthTokens.colors.primary} />
+          <ActivityIndicator color={keepwellTokens.colors.primary} />
         </View>
       ) : (
         <View className="mt-4">

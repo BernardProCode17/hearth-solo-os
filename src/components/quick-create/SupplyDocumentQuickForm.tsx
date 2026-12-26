@@ -26,7 +26,7 @@ import {
 } from "@/lib/vaultRules";
 import type { VaultFileInput } from "@/lib/vaultStorage";
 import { getRegionalDocumentTypeOptions } from "@/lib/regionalTypes";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { DocumentType } from "@/types/contracts";
 
 const MODE_OPTIONS: { value: SupplyDocumentMode; label: string }[] = [
@@ -233,7 +233,7 @@ export function SupplyDocumentQuickForm({
               <Ionicons
                 name="document-attach-outline"
                 size={18}
-                color={hearthTokens.colors.primary}
+                color={keepwellTokens.colors.primary}
               />
               <View className="ml-2 flex-1">
                 <Text
@@ -256,7 +256,7 @@ export function SupplyDocumentQuickForm({
                 <Ionicons
                   name="close-circle"
                   size={18}
-                  color={hearthTokens.colors.textSecondary}
+                  color={keepwellTokens.colors.textSecondary}
                 />
               </Pressable>
             </View>
@@ -270,7 +270,7 @@ export function SupplyDocumentQuickForm({
               <Ionicons
                 name="cloud-upload-outline"
                 size={16}
-                color={hearthTokens.colors.primary}
+                color={keepwellTokens.colors.primary}
               />
               <Text className="ml-1.5 font-inter-semibold text-sm text-primary">Choose file</Text>
             </Pressable>

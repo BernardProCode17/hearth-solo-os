@@ -22,8 +22,8 @@ function safeDecode(value: string): string {
 
 /**
  * Extract recovery params from a redirect URL. Supports the implicit hash
- * fragment (`hearth://reset-password#access_token=…&refresh_token=…&type=recovery`)
- * and the PKCE query string (`hearth://reset-password?code=…`).
+ * fragment (`keepwell://reset-password#access_token=…&refresh_token=…&type=recovery`)
+ * and the PKCE query string (`keepwell://reset-password?code=…`).
  */
 export function parseRecoveryUrl(url: string | null | undefined): RecoveryLinkParams {
   const empty: RecoveryLinkParams = {
@@ -120,7 +120,7 @@ export function getFriendlyAuthError(message: string | null | undefined): string
     return "Enter a valid email address.";
   }
   if (lower.includes("network") || lower.includes("fetch") || lower.includes("timeout")) {
-    return "Couldn't reach Hearth. Check your connection and try again.";
+    return "Couldn't reach Keepwell OS. Check your connection and try again.";
   }
   if (raw.length > 140) return "Something went wrong. Please try again.";
   return raw;

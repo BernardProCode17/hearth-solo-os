@@ -13,7 +13,7 @@ export type CardProps = {
 
 const baseClassName = "rounded-2xl border border-border bg-surface p-4";
 
-/** Hearth surface card: flat white panel with a subtle border (no shadows). */
+/** Keepwell OS surface card: flat white panel with a subtle border (no shadows). */
 export function Card({ children, className, onPress, accessibilityLabel, style }: CardProps) {
   const classes = cn(baseClassName, className);
 

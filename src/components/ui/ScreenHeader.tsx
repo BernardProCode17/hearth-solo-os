@@ -19,7 +19,7 @@ export type ScreenHeaderProps = {
 };
 
 /**
- * Shared screen header for all Hearth screens (native headers are hidden).
+ * Shared screen header for all Keepwell OS screens (native headers are hidden).
  * Handles the top safe-area inset and renders an optional `‹ Label` back link
  * above the title row so stack screens can implement their exact back rules.
  */

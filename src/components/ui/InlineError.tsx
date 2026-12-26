@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type InlineErrorProps = {
   message: string;
@@ -27,7 +27,7 @@ export function InlineError({
         className,
       )}
     >
-      <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
+      <Ionicons name="alert-circle-outline" size={18} color={keepwellTokens.colors.error} />
       <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">{message}</Text>
       {actionLabel && onAction ? (
         <Pressable
@@ -48,7 +48,7 @@ export function InlineError({
           accessibilityLabel="Dismiss error"
           className="ml-2 active:opacity-70"
         >
-          <Ionicons name="close" size={16} color={hearthTokens.colors.error} />
+          <Ionicons name="close" size={16} color={keepwellTokens.colors.error} />
         </Pressable>
       ) : null}
     </View>

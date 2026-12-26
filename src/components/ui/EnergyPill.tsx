@@ -2,7 +2,7 @@ import { Pressable, Text, View } from "react-native";
 
 import type { EnergyLevel } from "@/types/contracts";
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type EnergyPillProps = {
   level: EnergyLevel;
@@ -30,9 +30,9 @@ const levelTextClassName: Record<EnergyLevel, string> = {
 };
 
 const levelDotColor: Record<EnergyLevel, string> = {
-  low: hearthTokens.colors.success,
-  medium: hearthTokens.colors.warning,
-  high: hearthTokens.colors.error,
+  low: keepwellTokens.colors.success,
+  medium: keepwellTokens.colors.warning,
+  high: keepwellTokens.colors.error,
 };
 
 /**

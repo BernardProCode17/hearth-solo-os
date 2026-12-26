@@ -36,7 +36,7 @@ import {
   type JobDraftInput,
   type JobPayload,
 } from "@/lib/workRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { JobRow } from "@/types/contracts";
 
 export type JobFormModalProps = {
@@ -131,7 +131,7 @@ export function JobFormModal({
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -192,7 +192,7 @@ export function JobFormModal({
                   saving && "opacity-50",
                 )}
               >
-                <Ionicons name="calendar-outline" size={16} color={hearthTokens.colors.primary} />
+                <Ionicons name="calendar-outline" size={16} color={keepwellTokens.colors.primary} />
                 <Text className="ml-2 font-inter-semibold text-sm text-primary">
                   {draft.scheduleEntries.length > 0
                     ? `Add more dates (${draft.scheduleEntries.length} picked)`
@@ -227,7 +227,7 @@ export function JobFormModal({
                     hitSlop={8}
                     className="h-7 w-7 items-center justify-center rounded-full bg-surface active:opacity-70"
                   >
-                    <Ionicons name="close" size={14} color={hearthTokens.colors.textSecondary} />
+                    <Ionicons name="close" size={14} color={keepwellTokens.colors.textSecondary} />
                   </Pressable>
                 </View>
               ))}
@@ -273,7 +273,7 @@ export function JobFormModal({
               onChange={(iso) => update("nextPayday", iso)}
               placeholder="Pick your next payday"
               disabled={saving}
-              helperText="Hearth advances this date by your pay frequency to show your next payday."
+              helperText="Keepwell OS advances this date by your pay frequency to show your next payday."
             />
 
             <Text className="mt-5 font-inter-semibold text-base text-text-primary">

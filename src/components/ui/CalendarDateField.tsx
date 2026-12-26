@@ -22,7 +22,7 @@ import {
   shiftPickerMonth,
   shiftPickerYearPage,
 } from "@/lib/calendarPickerRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 
 export type CalendarDateFieldProps = {
   label: string;
@@ -151,7 +151,7 @@ export function CalendarDateField({
         >
           {display || placeholder}
         </Text>
-        <Ionicons name="calendar-outline" size={18} color={hearthTokens.colors.textSecondary} />
+        <Ionicons name="calendar-outline" size={18} color={keepwellTokens.colors.textSecondary} />
       </Pressable>
       {helperText ? (
         <Text className="mt-1 font-inter-regular text-xs text-text-secondary">{helperText}</Text>
@@ -181,7 +181,7 @@ export function CalendarDateField({
                 hitSlop={8}
                 className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
               >
-                <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+                <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
               </Pressable>
             </View>
 
@@ -196,7 +196,7 @@ export function CalendarDateField({
                 <Ionicons
                   name="chevron-back"
                   size={18}
-                  color={hearthTokens.colors.textPrimary}
+                  color={keepwellTokens.colors.textPrimary}
                 />
               </Pressable>
 
@@ -228,8 +228,8 @@ export function CalendarDateField({
                       size={13}
                       color={
                         panel === "month"
-                          ? hearthTokens.colors.primary
-                          : hearthTokens.colors.textSecondary
+                          ? keepwellTokens.colors.primary
+                          : keepwellTokens.colors.textSecondary
                       }
                     />
                   </View>
@@ -263,8 +263,8 @@ export function CalendarDateField({
                       size={13}
                       color={
                         panel === "year"
-                          ? hearthTokens.colors.primary
-                          : hearthTokens.colors.textSecondary
+                          ? keepwellTokens.colors.primary
+                          : keepwellTokens.colors.textSecondary
                       }
                     />
                   </View>
@@ -281,7 +281,7 @@ export function CalendarDateField({
                 <Ionicons
                   name="chevron-forward"
                   size={18}
-                  color={hearthTokens.colors.textPrimary}
+                  color={keepwellTokens.colors.textPrimary}
                 />
               </Pressable>
             </View>
@@ -340,7 +340,7 @@ export function CalendarDateField({
                     <Ionicons
                       name="chevron-back"
                       size={16}
-                      color={hearthTokens.colors.textPrimary}
+                      color={keepwellTokens.colors.textPrimary}
                     />
                   </Pressable>
                   <Text
@@ -365,7 +365,7 @@ export function CalendarDateField({
                     <Ionicons
                       name="chevron-forward"
                       size={16}
-                      color={hearthTokens.colors.textPrimary}
+                      color={keepwellTokens.colors.textPrimary}
                     />
                   </Pressable>
                 </View>

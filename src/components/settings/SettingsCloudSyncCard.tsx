@@ -18,7 +18,7 @@ import { useTasks } from "@/context/TasksContext";
 import { useVehicles } from "@/context/VehiclesContext";
 import { useWork } from "@/context/WorkContext";
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 /**
  * Cloud Sync section (v1.5.1): collapsible AccordionCard (collapsed by default)
@@ -96,7 +96,7 @@ export function SettingsCloudSyncCard() {
         )}
       >
         {syncing ? (
-          <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+          <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
         ) : (
           <Text className="font-inter-semibold text-sm text-primary">Sync now</Text>
         )}
@@ -160,7 +160,7 @@ export function SettingsSignOutCard() {
       ) : (
         <>
           <Text className="font-inter-medium text-sm text-text-primary">
-            Sign out of Hearth?
+            Sign out of Keepwell OS?
           </Text>
           <View className="mt-3 flex-row gap-2">
             <Pressable
@@ -183,7 +183,7 @@ export function SettingsSignOutCard() {
               )}
             >
               {signingOut ? (
-                <ActivityIndicator size="small" color={hearthTokens.colors.surface} />
+                <ActivityIndicator size="small" color={keepwellTokens.colors.surface} />
               ) : (
                 <Text className="font-inter-semibold text-sm text-white">Sign Out</Text>
               )}

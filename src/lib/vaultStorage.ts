@@ -94,7 +94,12 @@ export async function uploadVaultFile(
   };
 }
 
-export async function getVaultSignedUrl(storagePath: string, expiresIn = 60): Promise<string> {
+/**
+ * Signed URLs default to 300 seconds (v1.12.0, audit Low #1 — was 60 s) so
+ * slower devices and browser hand-offs don't expire mid-open; each Open still
+ * resolves a fresh URL through the signed-URL cache.
+ */
+export async function getVaultSignedUrl(storagePath: string, expiresIn = 300): Promise<string> {
   if (isPendingStoragePath(storagePath)) {
     throw new Error("No file uploaded for this document yet.");
   }

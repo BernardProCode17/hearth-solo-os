@@ -56,7 +56,7 @@ import {
   type OnboardingYouHomeDraft,
 } from "@/lib/onboardingRules";
 import { DEFAULT_COUNTRY_CODE, getRegionOptions } from "@/lib/taxPresets";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { HomeType, LaundrySetup, PetInfo } from "@/types/contracts";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
@@ -202,7 +202,7 @@ export default function OnboardingScreen() {
       <View className="flex-1 bg-canvas">
         <ScreenHeader title={t("onboarding.title")} />
         <View className="flex-1 items-center justify-center">
-          <ActivityIndicator color={hearthTokens.colors.primary} />
+          <ActivityIndicator color={keepwellTokens.colors.primary} />
         </View>
       </View>
     );
@@ -421,7 +421,7 @@ export default function OnboardingScreen() {
 
       <View className="mt-5 rounded-2xl border border-border bg-surface p-4">
         <QuickTextField
-          label="What should Hearth call you? (optional)"
+          label="What should Keepwell OS call you? (optional)"
           value={youHome.preferredName}
           onChangeText={(value) => setYouHome((current) => ({ ...current, preferredName: value }))}
           placeholder="e.g. Alex"
@@ -506,7 +506,7 @@ export default function OnboardingScreen() {
                   key={`${pet.name}-${pet.species}-${index}`}
                   className="flex-row items-center rounded-2xl border border-border bg-surface px-4 py-3"
                 >
-                  <Ionicons name="paw-outline" size={18} color={hearthTokens.colors.textSecondary} />
+                  <Ionicons name="paw-outline" size={18} color={keepwellTokens.colors.textSecondary} />
                   <Text className="ml-3 flex-1 font-inter-semibold text-base text-text-primary">
                     {pet.name === pet.species ? pet.species : `${pet.name} · ${pet.species}`}
                   </Text>
@@ -520,7 +520,7 @@ export default function OnboardingScreen() {
                     <Ionicons
                       name="close-circle-outline"
                       size={22}
-                      color={hearthTokens.colors.textSecondary}
+                      color={keepwellTokens.colors.textSecondary}
                     />
                   </Pressable>
                 </View>
@@ -534,7 +534,7 @@ export default function OnboardingScreen() {
               value={petName}
               onChangeText={setPetName}
               placeholder="Name (optional)"
-              placeholderTextColor={hearthTokens.colors.textSecondary}
+              placeholderTextColor={keepwellTokens.colors.textSecondary}
               accessibilityLabel="Pet name"
               returnKeyType="done"
               onSubmitEditing={handleAddPet}
@@ -574,7 +574,7 @@ export default function OnboardingScreen() {
               accessibilityLabel="Add pet"
               className="mt-4 flex-row items-center justify-center rounded-xl border border-primary bg-primary-soft px-4 py-2.5 active:opacity-80"
             >
-              <Ionicons name="add" size={16} color={hearthTokens.colors.primary} />
+              <Ionicons name="add" size={16} color={keepwellTokens.colors.primary} />
               <Text className="ml-1 font-inter-semibold text-sm text-primary">Add pet</Text>
             </Pressable>
           </View>
@@ -730,9 +730,9 @@ export default function OnboardingScreen() {
           </>
         ) : (
           <View className="flex-row items-start rounded-xl bg-primary-soft px-3 py-2.5">
-            <Ionicons name="notifications-outline" size={14} color={hearthTokens.colors.primary} />
+            <Ionicons name="notifications-outline" size={14} color={keepwellTokens.colors.primary} />
             <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
-              Morning reminders are available in the Hearth mobile app.
+              Morning reminders are available in the Keepwell OS mobile app.
             </Text>
           </View>
         )}
@@ -835,7 +835,7 @@ export default function OnboardingScreen() {
             <Ionicons
               name="checkmark-circle-outline"
               size={15}
-              color={hearthTokens.colors.primary}
+              color={keepwellTokens.colors.primary}
             />
             <Text className="ml-2 flex-1 font-inter-regular text-xs text-text-primary">{line}</Text>
           </View>
@@ -864,7 +864,7 @@ export default function OnboardingScreen() {
           className="flex-row items-center rounded-2xl border border-border bg-surface px-4 py-3 active:bg-surface-secondary"
         >
           <View className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-primary-soft">
-            <Ionicons name="briefcase-outline" size={17} color={hearthTokens.colors.primary} />
+            <Ionicons name="briefcase-outline" size={17} color={keepwellTokens.colors.primary} />
           </View>
           <View className="flex-1 pr-2">
             <Text className="font-inter-semibold text-sm text-text-primary">Add a job</Text>
@@ -872,7 +872,7 @@ export default function OnboardingScreen() {
               Pay rate, payday and tax — powers Work and Today&apos;s Next Payday.
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="chevron-forward" size={16} color={keepwellTokens.colors.textSecondary} />
         </Pressable>
         <Pressable
           onPress={handleAddLease}
@@ -882,7 +882,7 @@ export default function OnboardingScreen() {
           className="flex-row items-center rounded-2xl border border-border bg-surface px-4 py-3 active:bg-surface-secondary"
         >
           <View className="mr-3 h-9 w-9 items-center justify-center rounded-full bg-primary-soft">
-            <Ionicons name="key-outline" size={17} color={hearthTokens.colors.primary} />
+            <Ionicons name="key-outline" size={17} color={keepwellTokens.colors.primary} />
           </View>
           <View className="flex-1 pr-2">
             <Text className="font-inter-semibold text-sm text-text-primary">Add your lease</Text>
@@ -891,7 +891,7 @@ export default function OnboardingScreen() {
               countdown.
             </Text>
           </View>
-          <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textSecondary} />
+          <Ionicons name="chevron-forward" size={16} color={keepwellTokens.colors.textSecondary} />
         </Pressable>
       </View>
     </View>
@@ -931,7 +931,7 @@ export default function OnboardingScreen() {
         >
           {isReplay ? (
             <View className="mb-4 flex-row items-start rounded-xl border border-primary bg-primary-soft px-3 py-2.5">
-              <Ionicons name="refresh-outline" size={16} color={hearthTokens.colors.primary} />
+              <Ionicons name="refresh-outline" size={16} color={keepwellTokens.colors.primary} />
               <Text className="ml-2 flex-1 font-inter-medium text-xs text-primary">
                 Replay mode — finishing re-saves your Home Setup.
               </Text>
@@ -939,7 +939,7 @@ export default function OnboardingScreen() {
           ) : null}
           {isGuestPreview ? (
             <View className="mb-4 flex-row items-start rounded-xl border border-warning bg-warning-soft px-3 py-2.5">
-              <Ionicons name="construct-outline" size={16} color={hearthTokens.colors.warning} />
+              <Ionicons name="construct-outline" size={16} color={keepwellTokens.colors.warning} />
               <Text className="ml-2 flex-1 font-inter-medium text-xs text-warning">
                 {__DEV__ && !pendingConfirmationEmail
                   ? "Dev preview — selections won't be saved to Supabase. Sign in to persist your home setup."
@@ -960,7 +960,7 @@ export default function OnboardingScreen() {
         >
           {errorMessage ? (
             <View className="mb-3 flex-row items-start rounded-xl border border-error bg-error-soft px-3 py-2.5">
-              <Ionicons name="alert-circle-outline" size={18} color={hearthTokens.colors.error} />
+              <Ionicons name="alert-circle-outline" size={18} color={keepwellTokens.colors.error} />
               <Text className="ml-2 flex-1 font-inter-medium text-sm text-error">{errorMessage}</Text>
             </View>
           ) : null}
@@ -988,7 +988,7 @@ export default function OnboardingScreen() {
               )}
             >
               {submitting ? (
-                <ActivityIndicator color={hearthTokens.colors.surface} />
+                <ActivityIndicator color={keepwellTokens.colors.surface} />
               ) : (
                 <Text className="font-inter-semibold text-base text-white">
                   {step < TOTAL_STEPS ? "Next" : "Enter Today"}

@@ -29,7 +29,7 @@ import {
   type CalendarReminderItem,
 } from "@/lib/calendarRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { TaskRow } from "@/types/contracts";
 
 /**
@@ -249,8 +249,8 @@ export function PlanCalendarView() {
         <RefreshControl
           refreshing={refreshing}
           onRefresh={handleRefresh}
-          tintColor={hearthTokens.colors.primary}
-          colors={[hearthTokens.colors.primary]}
+          tintColor={keepwellTokens.colors.primary}
+          colors={[keepwellTokens.colors.primary]}
         />
       }
     >
@@ -262,7 +262,7 @@ export function PlanCalendarView() {
           hitSlop={8}
           className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
         >
-          <Ionicons name="chevron-back" size={18} color={hearthTokens.colors.textPrimary} />
+          <Ionicons name="chevron-back" size={18} color={keepwellTokens.colors.textPrimary} />
         </Pressable>
 
         <View className="flex-1 items-center">
@@ -277,7 +277,7 @@ export function PlanCalendarView() {
             <Ionicons
               name="chevron-down"
               size={14}
-              color={hearthTokens.colors.textPrimary}
+              color={keepwellTokens.colors.textPrimary}
               style={{ marginLeft: 4 }}
             />
           </Pressable>
@@ -304,7 +304,7 @@ export function PlanCalendarView() {
           hitSlop={8}
           className="h-9 w-9 items-center justify-center rounded-full border border-border bg-surface active:opacity-80"
         >
-          <Ionicons name="chevron-forward" size={18} color={hearthTokens.colors.textPrimary} />
+          <Ionicons name="chevron-forward" size={18} color={keepwellTokens.colors.textPrimary} />
         </Pressable>
       </View>
 
@@ -331,7 +331,7 @@ export function PlanCalendarView() {
 
       {loading && !hasAnyData ? (
         <View className="items-center py-10">
-          <ActivityIndicator color={hearthTokens.colors.primary} />
+          <ActivityIndicator color={keepwellTokens.colors.primary} />
         </View>
       ) : (
         <>

@@ -15,7 +15,7 @@ import {
   shiftPayCycle,
   summarizePayCycle,
 } from "@/lib/workRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { IsoDate, JobRow, WorkShiftRow } from "@/types/contracts";
 
 export type ShiftPayCycleSectionProps = {
@@ -91,7 +91,7 @@ export function ShiftPayCycleSection({
           accessibilityLabel="Log shift"
           className="flex-row items-center rounded-full bg-primary px-3.5 py-1.5 active:opacity-80"
         >
-          <Ionicons name="add" size={16} color={hearthTokens.colors.surface} />
+          <Ionicons name="add" size={16} color={keepwellTokens.colors.surface} />
           <Text className="ml-1 font-inter-semibold text-sm text-white">Log shift</Text>
         </Pressable>
       </View>
@@ -117,7 +117,7 @@ export function ShiftPayCycleSection({
             hitSlop={8}
             className="h-8 w-8 items-center justify-center rounded-full bg-surface-secondary active:opacity-70"
           >
-            <Ionicons name="chevron-back" size={16} color={hearthTokens.colors.textPrimary} />
+            <Ionicons name="chevron-back" size={16} color={keepwellTokens.colors.textPrimary} />
           </Pressable>
           <View className="flex-1 items-center px-2">
             <Text className="font-inter-semibold text-sm text-text-primary" numberOfLines={1}>
@@ -140,7 +140,7 @@ export function ShiftPayCycleSection({
               isCurrentCycle && "opacity-40",
             )}
           >
-            <Ionicons name="chevron-forward" size={16} color={hearthTokens.colors.textPrimary} />
+            <Ionicons name="chevron-forward" size={16} color={keepwellTokens.colors.textPrimary} />
           </Pressable>
         </View>
 
@@ -212,7 +212,7 @@ export function ShiftPayCycleSection({
                 <Ionicons
                   name="chevron-forward"
                   size={18}
-                  color={hearthTokens.colors.textSecondary}
+                  color={keepwellTokens.colors.textSecondary}
                 />
               </Pressable>
             );

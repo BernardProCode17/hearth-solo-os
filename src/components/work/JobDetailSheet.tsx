@@ -6,7 +6,7 @@ import { StatusDot } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { formatCAD } from "@/lib/formatCAD";
 import { buildJobDetailRows, getJobTypeLabel } from "@/lib/workRules";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 import type { JobRow as JobRowData } from "@/types/contracts";
 
 export type JobDetailSheetProps = {
@@ -77,7 +77,7 @@ export function JobDetailSheet({
                 hitSlop={8}
                 className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
               >
-                <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+                <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
               </Pressable>
             </View>
 
@@ -125,7 +125,7 @@ export function JobDetailSheet({
                 accessibilityLabel={`Edit ${job.name}`}
                 className="flex-1 flex-row items-center justify-center rounded-xl bg-primary px-4 py-3 active:opacity-80"
               >
-                <Ionicons name="pencil-outline" size={15} color={hearthTokens.colors.surface} />
+                <Ionicons name="pencil-outline" size={15} color={keepwellTokens.colors.surface} />
                 <Text className="ml-1.5 font-inter-semibold text-sm text-white">Edit job</Text>
               </Pressable>
               <Pressable
@@ -137,7 +137,7 @@ export function JobDetailSheet({
                 <Ionicons
                   name={job.is_active ? "archive-outline" : "refresh-outline"}
                   size={15}
-                  color={hearthTokens.colors.textSecondary}
+                  color={keepwellTokens.colors.textSecondary}
                 />
                 <Text className="ml-1.5 font-inter-semibold text-sm text-text-secondary">
                   {job.is_active ? "Archive" : "Restore"}

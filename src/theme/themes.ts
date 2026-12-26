@@ -19,7 +19,9 @@ export type ThemeId = (typeof THEME_IDS)[number];
 export const DEFAULT_THEME_ID: ThemeId = "linen";
 
 /** AsyncStorage key for the device theme (instant boot, applies pre-login). */
-export const THEME_STORAGE_KEY = "hearth:theme:v1";
+export const THEME_STORAGE_KEY = "keepwell:theme:v1";
+/** Pre-rename (Hearth) device theme key - read once as a fallback, then migrated. */
+export const LEGACY_THEME_STORAGE_KEY = "hearth:theme:v1";
 
 export interface ThemeColors {
   canvas: string;

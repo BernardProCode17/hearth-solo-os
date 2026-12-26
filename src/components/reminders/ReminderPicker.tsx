@@ -21,7 +21,7 @@ import {
   type ReminderPreset,
 } from "@/lib/itemReminderRules";
 import { getLocalTodayIso } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { ItemReminder, ReminderOffsetUnit } from "@/types/contracts";
 
 type PickerMode = "offset" | "exact";
@@ -235,7 +235,7 @@ export function ReminderPicker({
               disabled && "opacity-60",
             )}
           >
-            <Ionicons name="add" size={15} color={hearthTokens.colors.primary} />
+            <Ionicons name="add" size={15} color={keepwellTokens.colors.primary} />
             <Text className="ml-1 font-inter-semibold text-sm text-primary">Add offset</Text>
           </Pressable>
         </>
@@ -270,7 +270,7 @@ export function ReminderPicker({
               disabled && "opacity-60",
             )}
           >
-            <Ionicons name="add" size={15} color={hearthTokens.colors.primary} />
+            <Ionicons name="add" size={15} color={keepwellTokens.colors.primary} />
             <Text className="ml-1 font-inter-semibold text-sm text-primary">Add reminder</Text>
           </Pressable>
         </>
@@ -301,7 +301,7 @@ export function ReminderPicker({
                 <Ionicons
                   name="notifications-outline"
                   size={15}
-                  color={hearthTokens.colors.primary}
+                  color={keepwellTokens.colors.primary}
                 />
                 <View className="ml-2 flex-1 pr-2">
                   <Text className="font-inter-semibold text-sm text-text-primary">{label}</Text>
@@ -320,7 +320,7 @@ export function ReminderPicker({
                     disabled && "opacity-60",
                   )}
                 >
-                  <Ionicons name="close" size={15} color={hearthTokens.colors.textPrimary} />
+                  <Ionicons name="close" size={15} color={keepwellTokens.colors.textPrimary} />
                 </Pressable>
               </View>
             );

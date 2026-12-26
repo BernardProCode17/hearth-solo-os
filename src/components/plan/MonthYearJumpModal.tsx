@@ -16,7 +16,7 @@ import {
   shiftPickerYearPage,
 } from "@/lib/calendarPickerRules";
 import { cn } from "@/lib/cn";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 
 export type MonthYearJumpModalProps = {
   visible: boolean;
@@ -106,7 +106,7 @@ export function MonthYearJumpModal({
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -124,7 +124,7 @@ export function MonthYearJumpModal({
                 hitSlop={8}
                 className="h-8 w-8 items-center justify-center rounded-full active:opacity-70"
               >
-                <Ionicons name="chevron-back" size={18} color={hearthTokens.colors.textPrimary} />
+                <Ionicons name="chevron-back" size={18} color={keepwellTokens.colors.textPrimary} />
               </Pressable>
               <Text className="font-inter-semibold text-sm text-text-primary">
                 {firstYear} – {lastYear}
@@ -136,7 +136,7 @@ export function MonthYearJumpModal({
                 hitSlop={8}
                 className="h-8 w-8 items-center justify-center rounded-full active:opacity-70"
               >
-                <Ionicons name="chevron-forward" size={18} color={hearthTokens.colors.textPrimary} />
+                <Ionicons name="chevron-forward" size={18} color={keepwellTokens.colors.textPrimary} />
               </Pressable>
             </View>
 

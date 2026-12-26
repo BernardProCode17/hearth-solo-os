@@ -11,7 +11,7 @@ import {
   selectCandidatesToImport,
   type ContactImportCandidate,
 } from "@/lib/contactImportRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { ContactRow } from "@/types/contracts";
 
 export type ContactImportModalProps = {
@@ -145,7 +145,7 @@ export function ContactImportModal({
               hitSlop={8}
               className="h-9 w-9 items-center justify-center rounded-full bg-surface-secondary active:opacity-80"
             >
-              <Ionicons name="close" size={20} color={hearthTokens.colors.textPrimary} />
+              <Ionicons name="close" size={20} color={keepwellTokens.colors.textPrimary} />
             </Pressable>
           </View>
 
@@ -196,7 +196,7 @@ export function ContactImportModal({
 
             {loading ? (
               <View className="items-center py-6">
-                <ActivityIndicator color={hearthTokens.colors.primary} />
+                <ActivityIndicator color={keepwellTokens.colors.primary} />
               </View>
             ) : null}
 
@@ -244,7 +244,7 @@ export function ContactImportModal({
               )}
             >
               {importing ? (
-                <ActivityIndicator color={hearthTokens.colors.surface} />
+                <ActivityIndicator color={keepwellTokens.colors.surface} />
               ) : (
                 <Text className="font-inter-semibold text-sm text-white">
                   {selectedCount > 0 ? `Import ${selectedCount}` : "Import"}
@@ -300,7 +300,7 @@ function ImportCandidateRow({
               : "ellipse-outline"
         }
         size={20}
-        color={checked ? hearthTokens.colors.primary : hearthTokens.colors.textSecondary}
+        color={checked ? keepwellTokens.colors.primary : keepwellTokens.colors.textSecondary}
       />
       <View className="ml-2 flex-1">
         <Text className="font-inter-medium text-sm text-text-primary" numberOfLines={1}>

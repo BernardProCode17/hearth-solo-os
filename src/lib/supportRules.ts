@@ -113,7 +113,7 @@ function pad2(value: number): string {
 }
 
 /**
- * Ticket reference like "HEA-261224-7F3A" (date + 4 random hex chars).
+ * Ticket reference like "KW-261224-7F3A" (date + 4 random hex chars).
  * Pass `random` (0–1) for deterministic checks.
  */
 export function buildSupportTicketReference(
@@ -126,7 +126,7 @@ export function buildSupportTicketReference(
     .toString(16)
     .toUpperCase()
     .padStart(4, "0");
-  return `HEA-${datePart}-${suffix}`;
+  return `KW-${datePart}-${suffix}`;
 }
 
 export interface SupportTicketMeta {
@@ -169,7 +169,7 @@ export interface SupportTicketEmailInput {
   senderName?: string | null;
 }
 
-/** Clean support email subject: "[Hearth 1.10.0] Bug — Title (HEA-…)". */
+/** Clean support email subject: "[Keepwell OS 1.10.0] Bug — Title (KW-…)". */
 export function buildSupportTicketEmailSubject(input: {
   reference: string;
   subject: string;
@@ -177,13 +177,13 @@ export function buildSupportTicketEmailSubject(input: {
   appVersion: string;
 }): string {
   const title = input.subject.trim() || "Support request";
-  return `[Hearth ${input.appVersion}] ${input.category} — ${title} (${input.reference})`;
+  return `[Keepwell OS ${input.appVersion}] ${input.category} — ${title} (${input.reference})`;
 }
 
 /** Structured plain-text support email body (ticket details + message). */
 export function buildSupportTicketEmailBody(input: SupportTicketEmailInput): string {
   const lines: string[] = [];
-  lines.push("Hello Hearth support,");
+  lines.push("Hello Keepwell OS support,");
   lines.push("");
   lines.push(input.message.trim());
   lines.push("");
@@ -191,7 +191,7 @@ export function buildSupportTicketEmailBody(input: SupportTicketEmailInput): str
   lines.push(`${"Reference".padEnd(12)} ${input.reference}`);
   lines.push(`${"Category".padEnd(12)} ${input.category}`);
   lines.push(`${"Subject".padEnd(12)} ${input.subject.trim()}`);
-  if (input.appVersion) lines.push(`${"App".padEnd(12)} Hearth ${input.appVersion}${input.platform ? ` (${input.platform})` : ""}`);
+  if (input.appVersion) lines.push(`${"App".padEnd(12)} Keepwell OS ${input.appVersion}${input.platform ? ` (${input.platform})` : ""}`);
   if (input.contactEmail) lines.push(`${"Account".padEnd(12)} ${input.contactEmail}`);
   lines.push(
     `${"Screenshot".padEnd(12)} ${
@@ -205,7 +205,7 @@ export function buildSupportTicketEmailBody(input: SupportTicketEmailInput): str
   if (input.senderName && input.senderName.trim().length > 0) lines.push(input.senderName.trim());
   if (input.contactEmail) lines.push(input.contactEmail);
   lines.push("");
-  lines.push("Sent from Hearth — Solo OS");
+  lines.push("Sent from Keepwell OS — Solo OS");
   return lines.join("\n");
 }
 

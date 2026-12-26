@@ -822,7 +822,7 @@ export function buildConditionReportHtml({
 <html>
 <head>
 <meta charset="utf-8" />
-<title>Hearth — Condition Report</title>
+<title>Keepwell OS — Condition Report</title>
 <style>
   body { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: #0F172A; margin: 32px; font-size: 13px; }
   h1 { font-size: 20px; margin: 0 0 4px 0; }
@@ -845,11 +845,11 @@ export function buildConditionReportHtml({
 </head>
 <body>
   <h1>Move-In / Move-Out Condition Report</h1>
-  <p class="meta">Generated ${escapeHtml(generatedLabel)} · Hearth — Solo OS</p>
+  <p class="meta">Generated ${escapeHtml(generatedLabel)} · Keepwell OS — Solo OS</p>
   ${leaseHtml}
   ${renderSection("move_in")}
   ${renderSection("move_out")}
-  <p class="footer">Keep a copy with your lease for the deposit walkthrough. Photos are stored privately in your Hearth Vault.</p>
+  <p class="footer">Keep a copy with your lease for the deposit walkthrough. Photos are stored privately in your Keepwell OS Vault.</p>
 </body>
 </html>`;
 }

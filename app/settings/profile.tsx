@@ -13,6 +13,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Ionicons } from "@expo/vector-icons";
 
 import { ConfirmEmailBanner } from "@/components/auth/ConfirmEmailBanner";
+import { AccessTagBadges } from "@/components/profile/AccessTagBadges";
 import { ProfileAvatar } from "@/components/profile/ProfileAvatar";
 import { QuickTextField, QuickToggleRow } from "@/components/quick-create/FormControls";
 import { DropdownField } from "@/components/settings/DropdownField";
@@ -65,7 +66,7 @@ import {
   parseCustomTaxRateInput,
   resolveRegionPreset,
 } from "@/lib/taxPresets";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { TaxMode } from "@/types/contracts";
 
 /**
@@ -363,8 +364,8 @@ export default function ProfileScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void handleRefresh()}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
@@ -396,7 +397,7 @@ export default function ProfileScreen() {
 
         {showSpinner ? (
           <View className="items-center py-10">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : (
           <>
@@ -446,6 +447,11 @@ export default function ProfileScreen() {
                     ) : null}
                   </View>
                 ) : null}
+                <AccessTagBadges
+                  accessTags={profile?.access_tags}
+                  isAdmin={profile?.is_admin}
+                  className="mt-2 justify-center"
+                />
                 <View className="mt-3 flex-row gap-2">
                   <Pressable
                     onPress={() => void handlePickPhoto()}
@@ -706,7 +712,7 @@ export default function ProfileScreen() {
                 <Ionicons
                   name={showAdvanced ? "chevron-up" : "chevron-down"}
                   size={16}
-                  color={hearthTokens.colors.textSecondary}
+                  color={keepwellTokens.colors.textSecondary}
                 />
               </Pressable>
 
@@ -751,7 +757,7 @@ export default function ProfileScreen() {
               icon="paw-outline"
               right={
                 savingPets ? (
-                  <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+                  <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
                 ) : undefined
               }
             >
@@ -776,7 +782,7 @@ export default function ProfileScreen() {
               icon="car-outline"
               right={
                 savingTransport ? (
-                  <ActivityIndicator size="small" color={hearthTokens.colors.primary} />
+                  <ActivityIndicator size="small" color={keepwellTokens.colors.primary} />
                 ) : undefined
               }
             >
@@ -851,7 +857,7 @@ export default function ProfileScreen() {
               )}
             >
               {saving ? (
-                <ActivityIndicator color={hearthTokens.colors.surface} />
+                <ActivityIndicator color={keepwellTokens.colors.surface} />
               ) : (
                 <Text className="font-inter-semibold text-base text-white">
                   {t("common.saveChanges")}

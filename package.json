@@ -1,6 +1,6 @@
 {
-  "name": "hearth-solo-os",
-  "version": "1.11.2",
+  "name": "keepwell-os",
+  "version": "1.12.0",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {

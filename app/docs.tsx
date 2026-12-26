@@ -6,7 +6,7 @@ import { AccordionCard, ScreenHeader } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { DOCS_SECTIONS, countDocsTopics } from "@/lib/docsContent";
 import { goBackOr } from "@/lib/navigation";
-import { hearthTokens, tabularNums } from "@/theme/tokens";
+import { keepwellTokens, tabularNums } from "@/theme/tokens";
 
 type IoniconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -54,7 +54,7 @@ export default function DocsScreen() {
                     <Ionicons
                       name={topic.icon as IoniconName}
                       size={14}
-                      color={hearthTokens.colors.primary}
+                      color={keepwellTokens.colors.primary}
                     />
                   </View>
                   <Text className="flex-1 font-inter-semibold text-sm text-text-primary">

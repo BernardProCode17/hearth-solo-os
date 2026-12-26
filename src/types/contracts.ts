@@ -1,5 +1,5 @@
 /**
- * Hearth — Solo OS | Data contracts
+ * Keepwell OS — Solo OS | Data contracts
  *
  * Mirrors `supabase/migrations/001_initial_schema.sql` and `CONTRACTS.md`.
  * Every table is owned by a single user and scoped by RLS (`auth.uid() = user_id`).
@@ -77,6 +77,13 @@ export type CurrencyCode = "CAD";
  * - `inclusive`: the price already includes tax (UK / AU / NZ / EU default).
  */
 export type TaxMode = "exclusive" | "inclusive";
+
+/**
+ * Server-managed access tags on `profiles.access_tags` (v1.12.0, migration 027):
+ * admin | promoter | tester. Managed on the server only — never editable by
+ * end users (the profiles guard trigger rejects the write).
+ */
+export type AccessTag = "admin" | "promoter" | "tester";
 
 // ============================================================
 // Shared primitives
@@ -163,6 +170,8 @@ export interface ProfileFields {
   property_name: string | null;
   /** Server-managed admin flag (v1.10.2, migration 025) — unlocks the Support Inbox. Never editable by users. */
   is_admin: boolean;
+  /** Server-managed access tags (v1.12.0, migration 027): admin | promoter | tester. Never editable by users. */
+  access_tags: AccessTag[];
 }
 export interface ProfileRow extends BaseRow, ProfileFields {}
 export type ProfileInsert = BaseInsert & Partial<ProfileFields>;

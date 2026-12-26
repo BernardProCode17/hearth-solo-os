@@ -5,7 +5,7 @@ import { StatusDot, type StatusDotTone } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import { countItemReminders } from "@/lib/itemReminderRules";
 import { getDueDateLabel, getRecurrenceLabel, isTaskOverdue } from "@/lib/taskRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { EnergyLevel, IsoDate, TaskRow as TaskRowData } from "@/types/contracts";
 
 export type TaskRowProps = {
@@ -74,11 +74,11 @@ export function TaskRow({ task, todayIso, pending, divider, onToggle, onPress }:
             <ActivityIndicator
               size="small"
               color={
-                task.completed ? hearthTokens.colors.surface : hearthTokens.colors.primary
+                task.completed ? keepwellTokens.colors.surface : keepwellTokens.colors.primary
               }
             />
           ) : task.completed ? (
-            <Ionicons name="checkmark" size={12} color={hearthTokens.colors.surface} />
+            <Ionicons name="checkmark" size={12} color={keepwellTokens.colors.surface} />
           ) : null}
         </View>
       </Pressable>
@@ -120,7 +120,7 @@ export function TaskRow({ task, todayIso, pending, divider, onToggle, onPress }:
             <Ionicons
               name="notifications-outline"
               size={11}
-              color={hearthTokens.colors.primary}
+              color={keepwellTokens.colors.primary}
               style={{ marginLeft: 6 }}
             />
           ) : null}

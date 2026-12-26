@@ -23,7 +23,7 @@ import {
   type JobPayload,
   type ShiftPayload,
 } from "@/lib/workRules";
-import { hearthTokens } from "@/theme/tokens";
+import { keepwellTokens } from "@/theme/tokens";
 import type { IncomeEntryRow, JobRow as JobRowData, WorkShiftRow } from "@/types/contracts";
 
 /**
@@ -194,8 +194,8 @@ export default function WorkScreen() {
             onRefresh={() => {
               void refresh();
             }}
-            tintColor={hearthTokens.colors.primary}
-            colors={[hearthTokens.colors.primary]}
+            tintColor={keepwellTokens.colors.primary}
+            colors={[keepwellTokens.colors.primary]}
           />
         }
       >
@@ -220,7 +220,7 @@ export default function WorkScreen() {
 
         {loading && jobs.length === 0 && incomeEntries.length === 0 ? (
           <View className="items-center py-10">
-            <ActivityIndicator color={hearthTokens.colors.primary} />
+            <ActivityIndicator color={keepwellTokens.colors.primary} />
           </View>
         ) : jobs.length === 0 ? (
           <>
@@ -254,7 +254,7 @@ export default function WorkScreen() {
                 hitSlop={6}
                 className="flex-row items-center py-1 active:opacity-70"
               >
-                <Ionicons name="add" size={15} color={hearthTokens.colors.primary} />
+                <Ionicons name="add" size={15} color={keepwellTokens.colors.primary} />
                 <Text className="ml-1 font-inter-semibold text-sm text-primary">Add job</Text>
               </Pressable>
             </View>
